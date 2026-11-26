@@ -31,6 +31,7 @@ extern THREADLOCAL line_t   *linedef;
 extern THREADLOCAL sector_t *frontsector;
 extern THREADLOCAL sector_t *backsector;
 extern THREADLOCAL int      rw_x;
+extern THREADLOCAL int      rw_startx;
 extern THREADLOCAL int      rw_stopx;
 extern THREADLOCAL boolean  segtextured;
 extern THREADLOCAL boolean  markfloor;      // false if the back side is the same plane

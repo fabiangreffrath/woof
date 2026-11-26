@@ -37,6 +37,7 @@
 //-----------------------------------------------------------------------------
 
 #include <limits.h>
+#include <stdalign.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,6 +52,7 @@
 #include "r_data.h"
 #include "r_defs.h"
 #include "r_draw.h"
+#include "r_jobs.h"
 #include "r_main.h"
 #include "r_plane.h"
 #include "r_sky.h"
@@ -66,13 +68,7 @@
 
 #define MAXVISPLANES 128    /* must be a power of 2 */
 
-// [MT] The whole visplane state is thread-local: each render context
-// collects planes for its own column slab during BSP traversal and draws
-// them right after, so visplanes never cross thread boundaries.
-static THREADLOCAL visplane_t *visplanes[MAXVISPLANES];   // killough
-static THREADLOCAL visplane_t *freetail;                  // killough
-static THREADLOCAL visplane_t **freehead;                 // killough
-THREADLOCAL visplane_t *floorplane, *ceilingplane;
+THREADLOCAL rasterregion_t *floorregion, *ceilingregion;
 
 // killough -- hash function for visplanes
 // Empirically verified to be fairly uniform:
@@ -140,33 +136,6 @@ static THREADLOCAL fixed_t *planecolsin = NULL;
 static THREADLOCAL int planeleap;
 static THREADLOCAL int planeleaplog2;
 
-static void R_FreeVisplanes(void)
-{
-    for (int i = 0; i < MAXVISPLANES; i++)
-    {
-        visplane_t *pl = visplanes[i];
-        while (pl)
-        {
-            visplane_t *next = pl->next;
-            free(pl->buffer);
-            free(pl);
-            pl = next;
-        }
-        visplanes[i] = NULL;
-    }
-
-    visplane_t *pl = freetail;
-    while (pl)
-    {
-        visplane_t *next = pl->next;
-        free(pl->buffer);
-        free(pl);
-        pl = next;
-    }
-    freetail = NULL;
-    freehead = &freetail;
-}
-
 static void R_AllocPlaneBuffers(void)
 {
     // RNR spantype selection: clamp(round(log2(height * 0.02)), 2..4),
@@ -232,22 +201,6 @@ void R_InitPlanesRes(void)
   yslope = Z_Calloc(video.height, sizeof(*yslope), PU_RENDERER, NULL);
 
   R_InitPlanes();
-}
-
-void R_InitVisplanesRes(void)
-{
-  int i;
-
-  // [MT] resets the calling (main) thread's visplane pool. Worker threads
-  // keep their own pools; planes are recycled every frame in
-  // R_ClearPlanes() and their top/bottom buffers grow on demand in
-  // new_visplane() when the context's slab widens.
-  R_FreeVisplanes();
-
-  for (i = 0; i < MAXVISPLANES; i++)
-  {
-    visplanes[i] = 0;
-  }
 }
 
 //
@@ -414,11 +367,6 @@ void R_ClearPlanes(void)
   // [MT] per-thread buffers, sized to the current video mode.
   R_AllocPlaneBuffers();
 
-  if (!freehead)
-  {
-    freehead = &freetail;
-  }
-
   // opening / clipping determination
   // [MT] only this context's columns; outside of them no spans are drawn.
   for (i = r_context->startcol; i < r_context->endcol; i++)
@@ -432,166 +380,43 @@ void R_ClearPlanes(void)
     planecolsin[i] = finesine[angle >> ANGLETOFINESHIFT];
   }
 
-  for (i=0;i<MAXVISPLANES;i++)    // new code -- killough
-    for (*freehead = visplanes[i], visplanes[i] = NULL; *freehead; )
-      freehead = &(*freehead)->next;
-
   lastopening = openings;
 
   // texture calculation happens per row in R_PreparePlaneRows() now.
 }
 
-// New function, by Lee Killough
-
-static visplane_t *new_visplane(unsigned hash)
+rasterregion_t *R_AddNewRasterRegion(fixed_t height, fixed_t xoffset,
+                                     fixed_t yoffset, angle_t rotation,
+                                     int32_t lightlevel, int32_t start,
+                                     int32_t stop)
 {
-  const int startcol = r_context->startcol;
-  const int width = MAX(r_context->endcol - startcol, 1);
+    rasterline_t defaultline = {.top = RASTER_INVALID, .bottom = 0};
+    int16_t width = stop - start + 1;
 
-  visplane_t *check = freetail;
-  if (!check)
-  {
-    // [MT] plain malloc: worker threads must not use the zone allocator.
-    check = malloc(sizeof(*check));
-    check->buffer = NULL;
-    check->allocwidth = 0;
-  }
-  else
-    if (!(freetail = freetail->next))
-      freehead = &freetail;
+    rasterregion_t *region =
+        R_FrameScratchAlloc(sizeof(rasterregion_t), alignof(rasterregion_t));
+    region->height = height;
+    region->xoffset = xoffset;
+    region->yoffset = yoffset;
+    region->rotation = rotation;
+    region->lightlevel = lightlevel;
+    region->minx = start;
+    region->maxx = stop;
+    region->miny = video.height;
+    region->maxy = -1;
+    region->lines = NULL;
 
-  // [MT] top/bottom cover only this context's slab instead of the whole
-  // screen width. The buffer is grow-only: it is enlarged when a wider slab
-  // needs it and reused as-is when the slab shrinks again, so the pool
-  // never has to be torn down when the load balancer moves slab borders.
-  if (check->allocwidth < width)
-  {
-    check->buffer =
-      I_Realloc(check->buffer, 2 * width * sizeof(*check->buffer));
-    check->allocwidth = width;
-  }
+    if (width > 0)
+    {
+        region->lines = R_FrameScratchAlloc(width * sizeof(rasterline_t),
+                                            alignof(rasterline_t));
+        for (size_t i = 0; i < width; i++)
+        {
+            region->lines[i] = defaultline;
+        }
+    }
 
-  check->top = check->buffer - startcol;
-  check->bottom = check->buffer + width - startcol;
-
-  check->next = visplanes[hash];
-  visplanes[hash] = check;
-  return check;
-}
-
-// cph 2003/04/18 - create duplicate of existing visplane and set initial range
-
-visplane_t *R_DupPlane(const visplane_t *pl, int start, int stop)
-{
-    unsigned hash = visplane_hash(pl->picnum, pl->lightlevel, pl->height, pl->tint);
-    visplane_t *new_pl = new_visplane(hash);
-
-    new_pl->height = pl->height;
-    new_pl->picnum = pl->picnum;
-    new_pl->lightlevel = pl->lightlevel;
-    new_pl->xoffs = pl->xoffs;           // killough 2/28/98
-    new_pl->yoffs = pl->yoffs;
-    new_pl->rotation = pl->rotation;
-    new_pl->minx = start;
-    new_pl->maxx = stop;
-    new_pl->miny = viewheight; // no rows covered yet
-    new_pl->maxy = -1;
-    new_pl->tint = pl->tint;
-    // [MT] only the context's slab is ever marked or scanned.
-    memset(new_pl->buffer, UCHAR_MAX,
-           (r_context->endcol - r_context->startcol) * sizeof(*new_pl->buffer));
-    return new_pl;
-}
-
-//
-// R_FindPlane
-//
-// killough 2/28/98: Add offsets
-
-visplane_t *R_FindPlane(fixed_t height, int picnum, int lightlevel,
-                        fixed_t xoffs, fixed_t yoffs, angle_t rotation,
-                        int tint)
-{
-  visplane_t *check;
-  unsigned hash;                      // killough
-
-  if (picnum == NO_TEXTURE)
-  {
-    lightlevel = 255;
-  }
-  else if (picnum == skyflatnum || picnum & PL_SKYFLAT)  // killough 10/98
-  {
-    lightlevel = 0;   // killough 7/19/98: most skies map together
-
-    // haleyjd 05/06/08: but not all. If height > viewpoint.z, set height to 1
-    // instead of 0, to keep ceilings mapping with ceilings, and floors mapping
-    // with floors.
-    if (height > viewz)
-      height = 1;
-    else
-      height = 0;
-  }
-
-  // New visplane algorithm uses hash table -- killough
-  hash = visplane_hash(picnum,lightlevel,height,tint);
-
-  for (check=visplanes[hash]; check; check=check->next)  // killough
-    if (height == check->height &&
-        picnum == check->picnum &&
-        lightlevel == check->lightlevel &&
-        xoffs == check->xoffs &&      // killough 2/28/98: Add offset checks
-        yoffs == check->yoffs &&
-        rotation == check->rotation &&
-        tint == check->tint)
-      return check;
-
-  check = new_visplane(hash);         // killough
-
-  check->height = height;
-  check->picnum = picnum;
-  check->lightlevel = lightlevel;
-  check->minx = viewwidth;            // Was SCREENWIDTH -- killough 11/98
-  check->maxx = -1;
-  check->miny = viewheight;           // no rows covered yet
-  check->maxy = -1;
-  check->xoffs = xoffs;               // killough 2/28/98: Save offsets
-  check->yoffs = yoffs;
-  check->rotation = rotation;
-  check->tint = tint;
-
-  // [MT] only the context's slab is ever marked or scanned.
-  memset(check->buffer, UCHAR_MAX,
-         (r_context->endcol - r_context->startcol) * sizeof(*check->buffer));
-
-  return check;
-}
-
-//
-// R_CheckPlane
-//
-visplane_t *R_CheckPlane(visplane_t *pl, int start, int stop)
-{
-  int intrl, intrh, unionl, unionh, x;
-
-  if (start < pl->minx)
-    intrl   = pl->minx, unionl = start;
-  else
-    unionl  = pl->minx,  intrl = start;
-
-  if (stop  > pl->maxx)
-    intrh   = pl->maxx, unionh = stop;
-  else
-    unionh  = pl->maxx, intrh  = stop;
-
-  for (x=intrl ; x <= intrh && pl->top[x] == USHRT_MAX; x++)
-    ;
-
-  if (x > intrh)
-    pl->minx = unionl, pl->maxx = unionh;
-  else
-    pl = R_DupPlane(pl, start, stop);
-
-  return pl;
+    return region;
 }
 
 static void DrawSkyTex(visplane_t *pl, sky_t *sky, skytex_t *skytex)
@@ -728,42 +553,43 @@ static void DrawSkyDef(visplane_t *pl, sky_t *sky)
 
 // New function, by Lee Killough
 
-static void do_draw_plane(visplane_t *pl)
+void R_DoDrawPlane(rasterregion_t *r)
 {
+    r_context->rendered_visplanes++; // [MT] per-context stat
     const byte *source = NULL;
 
-    if (pl->minx > pl->maxx)
+    if (r->minx > r->maxx)
     {
         return;
     }
 
-    if (pl->picnum != NO_TEXTURE)
+    if (r->picnum != NO_TEXTURE)
     {
         // sky flat
 
-        if (pl->picnum == skyflatnum)
+        if (r->picnum == skyflatnum)
         {
-            DrawSkyDef(pl, levelskies);
+            DrawSkyDef(r, levelskies);
             return;
         }
 
-        if (pl->picnum & PL_SKYFLAT)
+        if (r->picnum & PL_SKYFLAT)
         {
-            sky_t *const sky = R_GetLevelsky(pl->picnum & ~PL_SKYFLAT);
-            DrawSkyDef(pl, sky);
+            sky_t *const sky = R_GetLevelsky(r->picnum & ~PL_SKYFLAT);
+            DrawSkyDef(r, sky);
             return;
         }
 
         // regular flat
 
         // [crispy] add support for SMMU swirling flats
-        if (flattranslation[pl->picnum] == -1)
+        if (flattranslation[r->picnum] == -1)
         {
-            source = R_DistortedFlat(firstflat + pl->picnum);
+            source = R_DistortedFlat(firstflat + r->picnum);
         }
         else
         {
-            source = V_CacheFlatNum(firstflat + flattranslation[pl->picnum],
+            source = V_CacheFlatNum(firstflat + flattranslation[r->picnum],
                                     PU_STATIC);
         }
     }
@@ -772,74 +598,54 @@ static void do_draw_plane(visplane_t *pl)
         source = R_MissingFlat();
     }
 
-    xoffs = pl->xoffs; // killough 2/28/98: Add offsets
-    yoffs = pl->yoffs;
-    rotation = pl->rotation;
+    xoffs = r->xoffset; // killough 2/28/98: Add offsets
+    yoffs = r->yoffset;
+    rotation = r->rotation;
 
     // plane math updated for accounting flat rotation, thanks to Odamex
-    if (pl->rotation == 0)
+    if (r->rotation == 0)
     {
         viewx_trans = xoffs + viewx;
         viewy_trans = yoffs - viewy;
     }
     else
     {
-        const fixed_t sin = finesine[pl->rotation >> ANGLETOFINESHIFT];
-        const fixed_t cos = finecosine[pl->rotation >> ANGLETOFINESHIFT];
+        const fixed_t sin = finesine[r->rotation >> ANGLETOFINESHIFT];
+        const fixed_t cos = finecosine[r->rotation >> ANGLETOFINESHIFT];
 
         viewx_trans = xoffs + FixedMul(viewx, cos) - FixedMul(viewy, sin);
         viewy_trans = yoffs - (FixedMul(viewx, sin) + FixedMul(viewy, cos));
     }
 
-    planeheight = abs(pl->height - viewz);
+    planeheight = abs(r->height - viewz);
 
     // No rows were marked for this plane.
-    if (pl->maxy < 0)
+    if (r->maxy < 0)
     {
         return;
     }
 
-    int light = (pl->lightlevel >> LIGHTSEGSHIFT) + extralight;
+    int light = (r->lightlevel >> LIGHTSEGSHIFT) + extralight;
     light = CLAMP(light, 0, LIGHTLEVELS - 1);
 
     planezlightoffset = zlightoffset[light];
 
-    const lighttable_t * const thiscolormap = (pl->tint >= 0)
-                                            ? colormaps[pl->tint]
+    const lighttable_t * const thiscolormap = (r->tint >= 0)
+                                            ? colormaps[r->tint]
                                             : fullcolormap;
 
     // [RNR] once per plane: per-row distance and light cache, limited to the
     // rows this plane actually covers (maintained in R_RenderSegLoop).
-    R_PreparePlaneRows(thiscolormap, pl->miny, pl->maxy);
+    R_PreparePlaneRows(thiscolormap, r->miny, r->maxy);
 
     // [RNR] per-column perspective-correct rasterisation - the span
     // generation pass (R_MakeSpans over pl->top/pl->bottom) is gone.
-    for (int x = pl->minx; x <= pl->maxx; x++)
+    for (int x = r->minx; x <= r->maxx; x++)
     {
-        if (pl->top[x] != USHRT_MAX && pl->top[x] <= pl->bottom[x])
+        if (r->lines[x].top <= r->lines[x].bottom)
         {
-            const int top = pl->top[x];
-            const int bottom = pl->bottom[x];
-
-            R_RasterPlaneColumn(source, x, top, bottom);
+            R_RasterPlaneColumn(source, x, r->lines[x].top, r->lines[x].bottom);
         }
-    }
-}
-
-//
-// RDrawPlanes
-// At the end of each frame.
-//
-
-void R_DrawPlanes (void)
-{
-  visplane_t *pl;
-  int i;
-  for (i=0;i<MAXVISPLANES;i++)
-    for (pl=visplanes[i]; pl; pl=pl->next)
-    {
-      do_draw_plane(pl);
-      r_context->rendered_visplanes++; // [MT] per-context stat
     }
 }
 

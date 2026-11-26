@@ -1252,7 +1252,6 @@ static void ResetResolution(int height)
     adjust_aspect = video.aspect_v_factor != FRACUNIT;
 
     V_Init();
-    R_InitVisplanesRes();
     R_SetFuzzColumnMode();
     setsizeneeded = true; // run R_ExecuteSetViewSize
 

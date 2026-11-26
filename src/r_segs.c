@@ -64,6 +64,7 @@ THREADLOCAL fixed_t         rw_distance;
 // regular wall
 //
 THREADLOCAL int      rw_x;
+THREADLOCAL int      rw_startx;
 THREADLOCAL int      rw_stopx;
 static THREADLOCAL angle_t  rw_centerangle;
 static THREADLOCAL int32_t  rw_lightlevel;
@@ -295,6 +296,8 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
   r_context->rendered_segs++; // [MT] per-context stat
 
+  rw_startx = rw_x;
+
   for ( ; rw_x < rw_stopx ; rw_x++)
     {
       const fixed_t fracscale = RendFixedToFixed(rw_scale);
@@ -317,13 +320,14 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
           if (top <= bottom)
             {
-              ceilingplane->top[rw_x] = top;
-              ceilingplane->bottom[rw_x] = bottom;
+              rasterline_t* line = &ceilingregion->lines[rw_x - rw_startx];
+              line->top = top;
+              line->bottom = bottom;
               // covered row range for the rasteriser
-              if (top < ceilingplane->miny)
-                ceilingplane->miny = top;
-              if (bottom > ceilingplane->maxy)
-                ceilingplane->maxy = bottom;
+              if (top < ceilingregion->miny)
+                ceilingregion->miny = top;
+              if (bottom > ceilingregion->maxy)
+                ceilingregion->maxy = bottom;
             }
         }
 
@@ -338,13 +342,14 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
           top  = yh < ceilingclip[rw_x] ? ceilingclip[rw_x] : yh;
           if (++top <= bottom)
             {
-              floorplane->top[rw_x] = top;
-              floorplane->bottom[rw_x] = bottom;
+              rasterline_t* line = &floorregion->lines[rw_x - rw_startx];
+              line->top = top;
+              line->bottom = bottom;
               // covered row range for the rasteriser
-              if (top < floorplane->miny)
-                floorplane->miny = top;
-              if (bottom > floorplane->maxy)
-                floorplane->maxy = bottom;
+              if (top < floorregion->miny)
+                floorregion->miny = top;
+              if (bottom > floorregion->maxy)
+                floorregion->maxy = bottom;
             }
         }
 
@@ -851,22 +856,27 @@ void R_StoreWallRange(const int start, const int stop,
   // render it
   if (markceiling)
   {
-    if (ceilingplane)   // killough 4/11/98: add NULL ptr checks
-      ceilingplane = R_CheckPlane (ceilingplane, rw_x, rw_stopx-1);
-    else
-      markceiling = 0;
+      ceilingregion = R_AddNewRasterRegion(
+          frontsector->ceilingheight, frontsector->ceiling_xoffs,
+          frontsector->ceiling_yoffs, frontsector->ceiling_rotation,
+          (frontsector), rw_startx, rw_stopx - 1);
   }
 
   if (markfloor)
   {
-    if (floorplane)     // killough 4/11/98: add NULL ptr checks
-      // cph 2003/04/18  - ceilingplane and floorplane might be the same visplane (e.g. if both skies)
-      if (markceiling && ceilingplane == floorplane)
-      floorplane = R_DupPlane (floorplane, rw_x, rw_stopx-1);
-      else
-      floorplane = R_CheckPlane (floorplane, rw_x, rw_stopx-1);
-    else
-      markfloor = 0;
+    ceilingregion = R_AddNewRasterRegion(
+          frontsector->floorheight, frontsector->floor_xoffs,
+          frontsector->floor_yoffs, frontsector->floor_rotation,
+          frontsector->lightlevel, rw_startx, rw_stopx - 1);  }
+
+  if (ceilingregion)
+  {
+    R_DoDrawPlane(ceilingregion);
+  }
+
+  if (floorregion)
+  {
+    R_DoDrawPlane(floorregion);
   }
 
   didsolidcol = false;

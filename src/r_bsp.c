@@ -697,39 +697,6 @@ static void R_Subsector(int num)
   frontsector = R_FakeFlat(frontsector, &tempsec, &floorlightlevel,
                            &ceilinglightlevel, false);   // killough 4/11/98
 
-  // killough 3/7/98: Add (x,y) offsets to flats, add deep water check
-  // killough 3/16/98: add floorlightlevel
-  // killough 10/98: add support for skies transferred from sidedefs
-
-  floorplane = frontsector->interpfloorheight < viewz || // killough 3/7/98
-    (frontsector->heightsec != -1 &&
-     sectors[frontsector->heightsec].ceilingpic == skyflatnum) ?
-    R_FindPlane(frontsector->interpfloorheight,
-		frontsector->floorpic == skyflatnum &&  // kilough 10/98
-		frontsector->floorsky & PL_SKYFLAT ? frontsector->floorsky :
-                frontsector->floorpic,
-                floorlightlevel,                // killough 3/16/98
-                frontsector->interp_floor_xoffs,       // killough 3/7/98
-                frontsector->interp_floor_yoffs,
-                frontsector->floor_rotation,
-                GetFloorTint(frontsector)
-                ) : NULL;
-
-  ceilingplane = frontsector->interpceilingheight > viewz ||
-    frontsector->ceilingpic == skyflatnum ||
-    (frontsector->heightsec != -1 &&
-     sectors[frontsector->heightsec].floorpic == skyflatnum) ?
-    R_FindPlane(frontsector->interpceilingheight,     // killough 3/8/98
-		frontsector->ceilingpic == skyflatnum &&  // kilough 10/98
-		frontsector->ceilingsky & PL_SKYFLAT ? frontsector->ceilingsky :
-                frontsector->ceilingpic,
-                ceilinglightlevel,              // killough 4/11/98
-                frontsector->interp_ceiling_xoffs,     // killough 3/7/98
-                frontsector->interp_ceiling_yoffs,
-                frontsector->ceiling_rotation,
-                GetCeilingTint(frontsector)
-                ) : NULL;
-
   // killough 9/18/98: Fix underwater slowdown, by passing real sector
   // instead of fake one. Improve sprite lighting by basing sprite
   // lightlevels on floor & ceiling lightlevels in the surrounding area.

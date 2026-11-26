@@ -130,12 +130,8 @@ extern angle_t          *linearskyangle;
 // angle to line origin
 extern THREADLOCAL int  rw_angle1;
 
-// Segs count?
-extern int              sscount;
-
-// [MT] set per subsector during parallel BSP traversal.
-extern THREADLOCAL visplane_t *floorplane;
-extern THREADLOCAL visplane_t *ceilingplane;
+extern THREADLOCAL rasterregion_t *floorregion;
+extern THREADLOCAL rasterregion_t *ceilingregion;
 
 #endif
 

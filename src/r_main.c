@@ -1400,8 +1400,6 @@ void R_RenderViewContext(rendercontext_t *context)
         return;
     }
 
-    R_DrawPlanes();
-
     R_DrawMasked();
 
     context->timetaken = I_GetTimeUS() - starttime;

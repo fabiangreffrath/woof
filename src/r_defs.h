@@ -549,6 +549,42 @@ typedef struct visplane_s
   unsigned short *bottom;
 } visplane_t;
 
+#define RASTER_INVALID ((uint16_t)0xFFFF)
+
+typedef struct rastercache_s
+{
+    lighttable_t *colormap;
+    fixed_t distance;
+} rastercache_t;
+
+typedef struct rasterline_s
+{
+    uint16_t top;
+    uint16_t bottom;
+} rasterline_t;
+
+typedef struct rasterregion_s rasterregion_t;
+
+struct rasterregion_s
+{
+    rasterline_t *lines;
+    int32_t picnum;
+
+    fixed_t height;
+    fixed_t xoffset;
+    fixed_t yoffset;
+
+    angle_t rotation;
+    int32_t lightlevel;
+
+    int16_t minx;
+    int16_t maxx;
+    int16_t miny;
+    int16_t maxy;
+
+    rasterregion_t *nextregion;
+};
+
 #endif
 
 //----------------------------------------------------------------------------

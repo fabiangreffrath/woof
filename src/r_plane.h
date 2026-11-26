@@ -40,7 +40,7 @@ extern fixed_t *yslope;
 
 void R_InitPlanes(void);
 void R_ClearPlanes(void);
-void R_DrawPlanes (void);
+void R_DoDrawPlane(rasterregion_t *pl);
 
 // killough 2/28/98: add x-y offsets
 struct visplane_s *R_FindPlane(fixed_t height, int picnum, int lightlevel,
@@ -52,9 +52,12 @@ struct visplane_s *R_CheckPlane(struct visplane_s *pl, int start, int stop);
 // cph 2003/04/18 - create duplicate of existing visplane and set initial range
 struct visplane_s *R_DupPlane(const struct visplane_s *pl, int start, int stop);
 
-void R_InitPlanesRes(void);
+rasterregion_t *R_AddNewRasterRegion(fixed_t height, fixed_t xoffset,
+                                     fixed_t yoffset, angle_t rotation,
+                                     int32_t lightlevel, int32_t start,
+                                     int32_t stop);
 
-void R_InitVisplanesRes(void);
+void R_InitPlanesRes(void);
 
 #endif
 
