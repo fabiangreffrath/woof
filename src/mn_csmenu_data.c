@@ -54,7 +54,7 @@ mn_menu_t csmenu_menu = {
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W,
     .layout = {.max_width = MN_PX(250),
-               .value_column = MN_PX(99),
+               .value_column = MN_PX(104),
                .item_spacing = 1},
     .pages = csmenu_pages,
     .num_pages = arrlen(csmenu_pages),

@@ -986,85 +986,85 @@ static void AppendText(char *buffer, int size, int *offset, const char *text)
     buffer[*offset] = '\0';
 }
 
+enum
+{
+    INPUT_SEG_NUM = 4,
+};
+
 static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
     const input_t *inputs = M_Input(item->input_id);
     const int count = array_size(inputs);
-    char buffer[128];
-    int offset = 0;
 
-    buffer[0] = '\0';
+    const int seg_w =
+        ((item->rect.w - ctx->w) - INPUT_SEG_NUM * MN_PAD) / INPUT_SEG_NUM;
+    int x = ctx->value_x + MN_PAD;
 
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < INPUT_SEG_NUM; ++i)
     {
-        const char *name = NULL;
-        char key_name[2] = {0, 0};
-        int key = inputs[i].value;
+        V_ShadeRect(video.deltaw + x, ctx->y, seg_w, ctx->h, 60);
 
-        switch (inputs[i].type)
+        if (i < count)
         {
-            case INPUT_KEY:
-                if (key >= 33 && key <= 126)
-                {
-                    // Match the legacy display of shifted key names.
-                    switch (key)
+            const char *name = NULL;
+            char key_name[2] = {0};
+            int val = inputs[i].value;
+
+            switch (inputs[i].type)
+            {
+                case INPUT_KEY:
+                    if (val >= 33 && val <= 126)
                     {
-                        case '=':
-                            key = '+';
-                            break;
-                        case ',':
-                            key = '<';
-                            break;
-                        case '.':
-                            key = '>';
-                            break;
-                        case '`':
-                            key = '\'';
-                            break;
-                        default:
-                            break;
+                        // Match the legacy display of shifted key names.
+                        switch (val)
+                        {
+                            case '=':
+                                val = '+';
+                                break;
+                            case ',':
+                                val = '<';
+                                break;
+                            case '.':
+                                val = '>';
+                                break;
+                            case '`':
+                                val = '\'';
+                                break;
+                            default:
+                                break;
+                        }
+
+                        key_name[0] = val;
+                        name = key_name;
                     }
+                    else
+                    {
+                        name = M_GetShortNameForKey(val);
+                    }
+                    break;
 
-                    key_name[0] = key;
-                    name = key_name;
-                }
-                else
-                {
-                    name = M_GetNameForKey(key);
-                }
-                break;
+                case INPUT_MOUSEB:
+                    name = M_GetShortNameForMouseB(val);
+                    break;
 
-            case INPUT_MOUSEB:
-                name = M_GetNameForMouseB(key);
-                break;
+                case INPUT_JOYB:
+                    name = M_GetPlatformName(val);
+                    break;
 
-            case INPUT_JOYB:
-                name = M_GetPlatformName(key);
-                break;
+                default:
+                    break;
+            }
 
-            default:
-                break;
+            if (name)
+            {
+                MN_DrawStringCR(x + (seg_w - MN_GetPixelWidth(name)) / 2,
+                                ctx->y + (ctx->h - MN_FNT_H) / 2,
+                                xlat[CR_GREEN].table, ValueColor(ctx), name);
+            }
         }
 
-        if (!name)
-        {
-            continue;
-        }
-
-        if (offset > 0)
-        {
-            AppendText(buffer, sizeof(buffer), &offset, " + ");
-        }
-
-        AppendText(buffer, sizeof(buffer), &offset, name);
+        x += seg_w + MN_PAD;
     }
-
-    if (offset == 0)
-    {
-        M_snprintf(buffer, sizeof(buffer), "NONE");
-    }
-
-    DrawValueString(ctx, buffer);
 }
 
 static boolean InputRespond(mn_item_t *item, menu_action_t action, int ch)

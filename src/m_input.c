@@ -14,10 +14,9 @@
 // DESCRIPTION:
 //      Custom input
 
-#include <string.h>
-
 #include "d_event.h"
 #include "doomkeys.h"
+#include "doomtype.h"
 #include "g_game.h"
 #include "m_input.h"
 #include "m_config.h"
@@ -30,7 +29,7 @@ static input_t *composite_inputs[NUM_INPUT_ID];
 
 static event_t *event;
 
-static boolean InputMatch(int id, input_type_t type, int value)
+static boolean InputMatch(input_id_t id, input_type_t type, int value)
 {
     input_t *inputs = composite_inputs[id];
 
@@ -44,7 +43,7 @@ static boolean InputMatch(int id, input_type_t type, int value)
     return false;
 }
 
-static void InputRemove(int id, input_type_t type, int value)
+static void InputRemove(input_id_t id, input_type_t type, int value)
 {
     input_t *inputs = composite_inputs[id];
 
@@ -57,7 +56,7 @@ static void InputRemove(int id, input_type_t type, int value)
     }
 }
 
-static boolean InputAdd(int id, input_type_t type, int value)
+static boolean InputAdd(input_id_t id, input_type_t type, int value)
 {
     if (InputMatch(id, type, value))
     {
@@ -77,22 +76,22 @@ static boolean InputAdd(int id, input_type_t type, int value)
     return true;
 }
 
-const input_t *M_Input(int id)
+const input_t *M_Input(input_id_t id)
 {
     return composite_inputs[id];
 }
 
-boolean M_InputAddKey(int id, int value)
+boolean M_InputAddKey(input_id_t id, int value)
 {
     return InputAdd(id, INPUT_KEY, value);
 }
 
-boolean M_InputAddMouseB(int id, int value)
+boolean M_InputAddMouseB(input_id_t id, int value)
 {
     return InputAdd(id, INPUT_MOUSEB, value);
 }
 
-boolean M_InputAddJoyB(int id, int value)
+boolean M_InputAddJoyB(input_id_t id, int value)
 {
     return InputAdd(id, INPUT_JOYB, value);
 }
@@ -102,7 +101,7 @@ void M_InputTrackEvent(event_t *ev)
     event = ev;
 }
 
-boolean M_InputActivated(int id)
+boolean M_InputActivated(input_id_t id)
 {
     switch (event->type)
     {
@@ -117,7 +116,7 @@ boolean M_InputActivated(int id)
     }
 }
 
-boolean M_InputDeactivated(int id)
+boolean M_InputDeactivated(input_id_t id)
 {
     switch (event->type)
     {
@@ -132,7 +131,7 @@ boolean M_InputDeactivated(int id)
     }
 }
 
-boolean M_InputAddActivated(int id)
+boolean M_InputAddActivated(input_id_t id)
 {
     switch (event->type)
     {
@@ -147,7 +146,7 @@ boolean M_InputAddActivated(int id)
     }
 }
 
-void M_InputRemoveActivated(int id)
+void M_InputRemoveActivated(input_id_t id)
 {
     switch (event->type)
     {
@@ -179,14 +178,14 @@ static boolean InputActive(boolean *buttons, int id, input_type_t type)
     return false;
 }
 
-boolean M_InputGameActive(int id)
+boolean M_InputGameActive(input_id_t id)
 {
     return InputActive(gamekeydown, id, INPUT_KEY)
            || InputActive(mousebuttons, id, INPUT_MOUSEB)
            || InputActive(joybuttons, id, INPUT_JOYB);
 }
 
-void M_InputGameDeactivate(int id)
+void M_InputGameDeactivate(input_id_t id)
 {
     input_t *inputs = composite_inputs[id];
 
@@ -209,13 +208,13 @@ void M_InputGameDeactivate(int id)
     }
 }
 
-void M_InputReset(int id)
+void M_InputReset(input_id_t id)
 {
     input_t *inputs = composite_inputs[id];
     array_clear(inputs);
 }
 
-static void InputSet(int id, input_t *inputs, int size)
+static void InputSet(input_id_t id, input_t *inputs, int size)
 {
     input_t *local_inputs = composite_inputs[id];
 
@@ -239,58 +238,59 @@ static const struct
 {
     int key;
     const char *name;
+    const char *short_name;
 } key_names[] = {
-    {0,              "none"      },
-    {KEY_TAB,        "tab"       },
-    {KEY_ENTER,      "enter"     },
-    {KEY_ESCAPE,     "esc"       },
-    {' ',            "spacebar"  },
-    {KEY_BACKSPACE,  "backspace" },
-    {KEY_RCTRL,      "ctrl"      },
-    {KEY_LEFTARROW,  "leftarrow" },
-    {KEY_UPARROW,    "uparrow"   },
-    {KEY_RIGHTARROW, "rightarrow"},
-    {KEY_DOWNARROW,  "downarrow" },
-    {KEY_RSHIFT,     "shift"     },
-    {KEY_RALT,       "alt"       },
-    {KEY_CAPSLOCK,   "capslock"  },
-    {KEY_F1,         "f1"        },
-    {KEY_F2,         "f2"        },
-    {KEY_F3,         "f3"        },
-    {KEY_F4,         "f4"        },
-    {KEY_F5,         "f5"        },
-    {KEY_F6,         "f6"        },
-    {KEY_F7,         "f7"        },
-    {KEY_F8,         "f8"        },
-    {KEY_F9,         "f9"        },
-    {KEY_F10,        "f10"       },
-    {KEY_F11,        "f11"       },
-    {KEY_F12,        "f12"       },
-    {KEY_SCRLCK,     "scrolllock"},
-    {KEY_HOME,       "home"      },
-    {KEY_PGUP,       "pageup"    },
-    {KEY_END,        "end"       },
-    {KEY_PGDN,       "pagedown"  },
-    {KEY_INS,        "insert"    },
-    {KEY_PAUSE,      "pause"     },
-    {KEY_DEL,        "del"       },
-    {KEY_PRTSCR,     "prtscr"    },
-    {KEYP_0,         "num0"      },
-    {KEYP_1,         "num1"      },
-    {KEYP_2,         "num2"      },
-    {KEYP_3,         "num3"      },
-    {KEYP_4,         "num4"      },
-    {KEYP_5,         "num5"      },
-    {KEYP_6,         "num6"      },
-    {KEYP_7,         "num7"      },
-    {KEYP_8,         "num8"      },
-    {KEYP_9,         "num9"      },
-    {KEYP_DIVIDE,    "num/"      },
-    {KEYP_PLUS,      "num+"      },
-    {KEYP_MINUS,     "num-"      },
-    {KEYP_MULTIPLY,  "num*"      },
-    {KEYP_PERIOD,    "num."      },
-    {KEYP_BACKSLASH, "num\\"     },
+    {0,              "none",       "none"  },
+    {KEY_TAB,        "tab",        "tab"   },
+    {KEY_ENTER,      "enter",      "enter" },
+    {KEY_ESCAPE,     "esc",        "esc"   },
+    {' ',            "spacebar",   "space" },
+    {KEY_BACKSPACE,  "backspace",  "bksp"  },
+    {KEY_RCTRL,      "ctrl",       "ctrl"  },
+    {KEY_LEFTARROW,  "leftarrow",  "left"  },
+    {KEY_UPARROW,    "uparrow",    "up"    },
+    {KEY_RIGHTARROW, "rightarrow", "right" },
+    {KEY_DOWNARROW,  "downarrow",  "down"  },
+    {KEY_RSHIFT,     "shift",      "shift" },
+    {KEY_RALT,       "alt",        "alt"   },
+    {KEY_CAPSLOCK,   "capslock",   "caps"  },
+    {KEY_F1,         "f1",         "f1"    },
+    {KEY_F2,         "f2",         "f2"    },
+    {KEY_F3,         "f3",         "f3"    },
+    {KEY_F4,         "f4",         "f4"    },
+    {KEY_F5,         "f5",         "f5"    },
+    {KEY_F6,         "f6",         "f6"    },
+    {KEY_F7,         "f7",         "f7"    },
+    {KEY_F8,         "f8",         "f8"    },
+    {KEY_F9,         "f9",         "f9"    },
+    {KEY_F10,        "f10",        "f10"   },
+    {KEY_F11,        "f11",        "f11"   },
+    {KEY_F12,        "f12",        "f12"   },
+    {KEY_SCRLCK,     "scrolllock", "scrlk" },
+    {KEY_HOME,       "home",       "home"  },
+    {KEY_PGUP,       "pageup",     "pgup"  },
+    {KEY_END,        "end",        "end"   },
+    {KEY_PGDN,       "pagedown",   "pgdn"  },
+    {KEY_INS,        "insert",     "insert"},
+    {KEY_PAUSE,      "pause",      "pause" },
+    {KEY_DEL,        "del",        "del"   },
+    {KEY_PRTSCR,     "prtscr",     "prtscr"},
+    {KEYP_0,         "num0",       "num0"  },
+    {KEYP_1,         "num1",       "num1"  },
+    {KEYP_2,         "num2",       "num2"  },
+    {KEYP_3,         "num3",       "num3"  },
+    {KEYP_4,         "num4",       "num4"  },
+    {KEYP_5,         "num5",       "num5"  },
+    {KEYP_6,         "num6",       "num6"  },
+    {KEYP_7,         "num7",       "num7"  },
+    {KEYP_8,         "num8",       "num8"  },
+    {KEYP_9,         "num9",       "num9"  },
+    {KEYP_DIVIDE,    "num/",       "num/"  },
+    {KEYP_PLUS,      "num+",       "num+"  },
+    {KEYP_MINUS,     "num-",       "num-"  },
+    {KEYP_MULTIPLY,  "num*",       "num*"  },
+    {KEYP_PERIOD,    "num.",       "num."  },
+    {KEYP_BACKSLASH, "num\\",      "num\\" },
 };
 
 #define JOYB_LEN 16
@@ -460,16 +460,19 @@ void M_UpdatePlatform(joy_platform_t platform)
     }
 }
 
-static const char *mouseb_names[] = {
-    [MOUSE_BUTTON_LEFT]       = "mouse1",
-    [MOUSE_BUTTON_RIGHT]      = "mouse2",
-    [MOUSE_BUTTON_MIDDLE]     = "mouse3",
-    [MOUSE_BUTTON_X1]         = "mouse4",
-    [MOUSE_BUTTON_X2]         = "mouse5",
-    [MOUSE_BUTTON_WHEELUP]    = "wheelup",
-    [MOUSE_BUTTON_WHEELDOWN]  = "wheeldown",
-    [MOUSE_BUTTON_WHEELLEFT]  = "wheelleft",
-    [MOUSE_BUTTON_WHEELRIGHT] = "wheelright",
+static struct {
+    const char *name;
+    const char *short_name;
+} mouseb_names[NUM_MOUSE_BUTTONS] = {
+    [MOUSE_BUTTON_LEFT]       = {"mouse1",     "mouse1"},
+    [MOUSE_BUTTON_RIGHT]      = {"mouse2",     "mouse2"},
+    [MOUSE_BUTTON_MIDDLE]     = {"mouse3",     "mouse3"},
+    [MOUSE_BUTTON_X1]         = {"mouse4",     "mouse4"},
+    [MOUSE_BUTTON_X2]         = {"mouse5",     "mouse5"},
+    [MOUSE_BUTTON_WHEELUP]    = {"wheelup",    "whlup" },
+    [MOUSE_BUTTON_WHEELDOWN]  = {"wheeldown",  "whldn" },
+    [MOUSE_BUTTON_WHEELLEFT]  = {"wheelleft",  "whllf" },
+    [MOUSE_BUTTON_WHEELRIGHT] = {"wheelright", "whlrt" },
 };
 
 const char *M_GetNameForKey(int key)
@@ -479,6 +482,18 @@ const char *M_GetNameForKey(int key)
         if (key_names[i].key == key)
         {
             return key_names[i].name;
+        }
+    }
+    return NULL;
+}
+
+const char *M_GetShortNameForKey(int key)
+{
+    for (int i = 0; i < arrlen(key_names); ++i)
+    {
+        if (key_names[i].key == key)
+        {
+            return key_names[i].short_name;
         }
     }
     return NULL;
@@ -530,7 +545,16 @@ const char *M_GetNameForMouseB(int mouseb)
 {
     if (mouseb >= 0 && mouseb < arrlen(mouseb_names))
     {
-        return mouseb_names[mouseb];
+        return mouseb_names[mouseb].name;
+    }
+    return NULL;
+}
+
+const char *M_GetShortNameForMouseB(int mouseb)
+{
+    if (mouseb >= 0 && mouseb < arrlen(mouseb_names))
+    {
+        return mouseb_names[mouseb].short_name;
     }
     return NULL;
 }
@@ -539,7 +563,7 @@ int M_GetMouseBForName(const char *name)
 {
     for (int i = 0; i < arrlen(mouseb_names); ++i)
     {
-        if (strcasecmp(name, mouseb_names[i]) == 0)
+        if (strcasecmp(name, mouseb_names[i].name) == 0)
         {
             return i;
         }
@@ -850,4 +874,6 @@ void M_BindInputVariables(void)
     BIND_INPUT(input_notarget, "No-target mode");
     BIND_INPUT(input_freeze, "Freeze mode");
     BIND_INPUT(input_avj, "Fake Archvile Jump");
+
+#undef BIND_INPUT
 }

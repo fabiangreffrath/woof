@@ -1511,10 +1511,14 @@ static void DrawItems(const mn_menu_t *menu)
 
         item->draw_value_x = value_x;
 
+        const int rect_w = (item->type == ItemType_Input)
+                               ? item->rect.w - menu->layout.value_column.value
+                               : item->rect.w;
+
         mn_draw_ctx_t ctx = {
             .x = x,
             .y = y,
-            .w = item->rect.w,
+            .w = rect_w,
             .h = item->rect.h,
             .value_x = value_x,
             .mouse_x = last_mouse_x,
@@ -1735,29 +1739,20 @@ static const char *ConfirmKeyName(boolean pad)
 
 static const char *BackKeyName(boolean pad)
 {
-    if (pad)
-    {
-        return M_GetPlatformName(gamepad_cancel);
-    }
-    return "BKSP";
+    return pad ? M_GetPlatformName(gamepad_cancel)
+               : "BKSP";
 }
 
 static const char *DefaultsKeyName(boolean pad)
 {
-    if (pad)
-    {
-        return M_GetPlatformName(GAMEPAD_SOUTH);
-    }
-    return "R";
+    return pad ? M_GetPlatformName(GAMEPAD_SOUTH)
+               : "R";
 }
 
 static const char *ApplyKeyName(boolean pad)
 {
-    if (pad)
-    {
-        return M_GetPlatformName(GAMEPAD_NORTH);
-    }
-    return "F";
+    return pad ? M_GetPlatformName(GAMEPAD_NORTH)
+               : "F";
 }
 
 static void DrawInstructions(const mn_menu_t *menu)
