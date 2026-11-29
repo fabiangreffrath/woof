@@ -762,7 +762,7 @@ static input_t default_inputs[NUM_INPUT_ID][NUM_INPUTS] =
     [input_msgreview]   = { {INPUT_KEY, KEY_ENTER} },
 };
 
-void M_InputSetDefault(int id)
+void M_InputSetDefault(input_id_t id)
 {
     InputSet(id, default_inputs[id], NUM_INPUTS);
 }

@@ -500,8 +500,6 @@ static const char *layout_strings[] = {
     "Flick Stick Southpaw",
 };
 
-static const char *movement_type_strings[] = {"Normalized", "Faster Diagonals"};
-
 static const char *curve_strings[] = {
     "",       "",    "",    "",        "",    "",    "",
     "",       "",    "", // Dummy values, start at 1.0.

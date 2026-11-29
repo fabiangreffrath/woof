@@ -967,25 +967,6 @@ static boolean ActionRespond(mn_item_t *item, menu_action_t action, int ch)
 // Input Item
 //---------------------------------------------------------------------------
 
-static void AppendText(char *buffer, int size, int *offset, const char *text)
-{
-    if (!text || *offset >= size - 1)
-    {
-        return;
-    }
-
-    int len = strlen(text);
-
-    if (*offset + len > size - 1)
-    {
-        len = size - 1 - *offset;
-    }
-
-    memcpy(buffer + *offset, text, len);
-    *offset += len;
-    buffer[*offset] = '\0';
-}
-
 enum
 {
     INPUT_SEG_NUM = 4,
