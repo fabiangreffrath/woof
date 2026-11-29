@@ -34,6 +34,7 @@
 #include "m_array.h"
 #include "m_config.h"
 #include "m_fixed.h"
+#include "m_misc.h"
 #include "sounds.h"
 #include "w_wad.h"
 #include "z_zone.h"
@@ -178,10 +179,27 @@ void I_OAL_ShutdownSound(void)
     oal = NULL;
 }
 
+enum
+{
+    RESAMPLER_NEAREST,
+    RESAMPLER_LINEAR,
+    RESAMPLER_CUBIC,
+};
+
+static struct
+{
+    const char *name;
+    int num;
+} resamplers[] = {
+    [RESAMPLER_NEAREST] = {"Nearest", -1},
+    [RESAMPLER_LINEAR]  = {"Linear",  -1},
+    [RESAMPLER_CUBIC]   = {"Cubic",   -1}
+};
+
 void I_OAL_SetResampler(void)
 {
     LPALGETSTRINGISOFT alGetStringiSOFT = NULL;
-    ALint i, num_resamplers, def_resampler;
+    ALint num_resamplers;
 
     if (alIsExtensionPresent("AL_SOFT_source_resampler") != AL_TRUE)
     {
@@ -205,29 +223,27 @@ void I_OAL_SetResampler(void)
         return;
     }
 
-    def_resampler = alGetInteger(AL_DEFAULT_RESAMPLER_SOFT);
-
-    for (i = 0; i < num_resamplers; i++)
+    for (int i = 0; i < num_resamplers; i++)
     {
-        if (!strcasecmp("Linear", alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT, i)))
+        const char *name = alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT, i);
+        for (int k = 0; k < arrlen(resamplers); ++k)
         {
-            def_resampler = i;
-            break;
+            if (M_strcasestr(name, resamplers[k].name))
+            {
+                resamplers[k].num = i;
+            }
         }
     }
 
-    if (snd_resampler >= num_resamplers)
+    for (int i = 0; i < MAX_CHANNELS; i++)
     {
-        snd_resampler = def_resampler;
-    }
-
-    for (i = 0; i < MAX_CHANNELS; i++)
-    {
-        alSourcei(oal->sources[i], AL_SOURCE_RESAMPLER_SOFT, snd_resampler);
+        alSourcei(oal->sources[i], AL_SOURCE_RESAMPLER_SOFT,
+                  resamplers[snd_resampler].num);
     }
 
     I_Printf(VB_DEBUG, " Using '%s' resampler.",
-             alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT, snd_resampler));
+             alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT,
+                              resamplers[snd_resampler].num));
 }
 
 void I_OAL_ResetSource2D(int channel)
@@ -305,34 +321,6 @@ void I_OAL_UpdateListenerParams(const ALfloat *position,
     alListenerfv(AL_POSITION, position);
     alListenerfv(AL_VELOCITY, velocity);
     alListenerfv(AL_ORIENTATION, orientation);
-}
-
-const char **I_OAL_GetResamplerStrings(void)
-{
-    LPALGETSTRINGISOFT alGetStringiSOFT = NULL;
-    ALint i, num_resamplers;
-    const char **strings = NULL;
-
-    if (alIsExtensionPresent("AL_SOFT_source_resampler") != AL_TRUE)
-    {
-        return NULL;
-    }
-
-    ALFUNC(LPALGETSTRINGISOFT, alGetStringiSOFT);
-
-    if (!alGetStringiSOFT)
-    {
-        return NULL;
-    }
-
-    num_resamplers = alGetInteger(AL_NUM_RESAMPLERS_SOFT);
-
-    for (i = 0; i < num_resamplers; i++)
-    {
-        array_push(strings, alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT, i));
-    }
-
-    return strings;
 }
 
 static void UpdateUserSoundSettings(void)
@@ -443,8 +431,8 @@ void I_OAL_BindSoundVariables(void)
 {
     BIND_BOOL(snd_hrtf, false,
         "[OpenAL 3D] Headphones mode");
-    BIND_NUM(snd_resampler, 1, 0, UL,
-        "Sound resampler (0 = Nearest; 1 = Linear; ...)");
+    BIND_NUM(snd_resampler, RESAMPLER_LINEAR, RESAMPLER_NEAREST, RESAMPLER_CUBIC,
+        "Sound resampler (0 = Nearest; 1 = Linear; 2 = Cubic)");
     BIND_NUM(snd_absorption, 0, 0, 10,
         "[OpenAL 3D] Air absorption effect (0 = Off; 10 = Max)");
     BIND_NUM(snd_doppler, 0, 0, 10,

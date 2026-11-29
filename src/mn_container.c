@@ -60,6 +60,7 @@ int warning_about_changes, print_warning_about_changes;
     (warning_about_changes = (x), print_warning_about_changes = 2)
 
 static menu_help_t menu_help;
+static boolean menu_hints;
 
 mn_menu_t *MN_ContainerGetCurrentMenu(void)
 {
@@ -332,7 +333,7 @@ static void LayoutMenu(mn_menu_t *menu)
 
     menu->hint_rect = (mrect_t){0};
 
-    if ((menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
+    if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
     {
         // Hint sizes resolve percentages against the content box.
         const int gap = menu->layout.hint_gap > 0 ? menu->layout.hint_gap : 16;
@@ -1540,18 +1541,15 @@ static void DrawItems(const mn_menu_t *menu)
 }
 
 static mn_menu_t *all_menus[] = {
-    &display_menu,
     &video_menu,
     &audio_menu,
-    &equalizer_menu,
     &controls_menu,
-    &advanced_gamepad_menu,
     &input_bindings_menu,
     &interface_menu,
     &gameplay_menu,
     &options_menu,
-    &multiplayer_menu,
 
+    &multiplayer_menu,
     &csmenu_menu,
 };
 
@@ -1647,10 +1645,19 @@ int MN_WrapText(char *buffer, int width)
 void MN_TruncateText(char *buffer, int width)
 {
     int len = strlen(buffer);
+    boolean truncated = false;
 
     while (len > 0 && MN_GetPixelWidth(buffer) > width)
     {
         buffer[--len] = '\0';
+        truncated = true;
+    }
+
+    if (truncated && len > 3)
+    {
+        buffer[len - 3] = '.';
+        buffer[len - 2] = '.';
+        buffer[len - 1] = '.';
     }
 }
 
@@ -1694,7 +1701,7 @@ static void DrawHints(const mn_menu_t *menu)
 {
     const mrect_t *rect = &menu->hint_rect;
 
-    if (rect->w <= 0)
+    if (!menu_hints || rect->w <= 0)
     {
         return;
     }
@@ -1745,7 +1752,7 @@ static const char *BackKeyName(boolean pad)
 
 static const char *DefaultsKeyName(boolean pad)
 {
-    return pad ? M_GetPlatformName(GAMEPAD_SOUTH)
+    return pad ? M_GetPlatformName(GAMEPAD_WEST)
                : "R";
 }
 
@@ -2000,4 +2007,5 @@ void MN_BindMenuVariables(void)
 {
     BIND_NUM(menu_help, MENU_HELP_AUTO, MENU_HELP_OFF, MENU_HELP_PAD,
         "Menu help (0 = Off; 1 = Auto; 2 = Always Keyboard; 3 = Always Gamepad)");
+    BIND_BOOL(menu_hints, true, "Menu hints (0 = Off; 1 = Auto)");
 }

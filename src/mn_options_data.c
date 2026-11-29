@@ -122,31 +122,11 @@ const char *gamma_strings[] = {
     "0.5", "1", "1.5", "2", "2.5", "3", "3.5", "4"
 };
 
-static mn_item_t display_items[] = {
+static mn_item_t video_general_items[] = {
     MN_CHOICE_ACT("Window Mode", "fullscreen",
         window_mode_strings, MN_OptionsUpdateFullscreen,
         "Window Mode\n\nWindowed: Runs in a resizable window.\n\n"
         "Borderless: Fullscreen borderless window."),
-    MN_TOGGLE_ACT(
-        "Vertical Sync", "use_vsync", I_ToggleVsync,
-        "Vertical Sync\n\nSynchronizes frame rate with monitor refresh rate."),
-};
-
-static mn_page_t display_pages[] = {
-    {.items = display_items, .num_items = arrlen(display_items)}
-};
-
-mn_menu_t display_menu = {
-    .title_patch = "",
-    .title_text = "Display",
-    .background = "FLOOR4_6",
-    .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
-    .layout = MN_LAYOUT,
-    .pages = display_pages,
-    .num_pages = arrlen(display_pages)
-};
-
-static mn_item_t video_general_items[] = {
     MN_SLIDER_ACT_DYN_DEFER(
         "Resolution Scale", "resolution_scale",
         MN_GetResolutionScaleStrings, MN_OptionsUpdateResolutionScale,
@@ -171,13 +151,15 @@ static mn_item_t video_general_items[] = {
      .flags = MN_ITEM_DEFER_ACTION,
      .description = "Aspect Ratio\n\nAuto: Detects from resolution."},
     MN_TOGGLE_ACT(
+        "VSync", "use_vsync", I_ToggleVsync,
+        "VSync\n\nSynchronizes frame rate with monitor refresh rate."),
+    MN_TOGGLE_ACT(
         "Uncapped FPS", "uncapped", MN_OptionsUpdateFPSLimit,
         "Uncapped FPS\n\nRemoves the original frame rate limit 35 FPS."),
     MN_NUMBER_ACT(
         "Target FPS", "fpslimit", NULL, MN_OptionsUpdateFPSLimit,
         "Target FPS\n\nSets the maximum frame rate limit.\n\n"
         "Target frame rate for Dynamic Resolution scaling."),
-    MN_SUBMENU("Display Options", &display_menu),
     MN_TITLE("Preferences"),
     MN_SLIDER_ACT(
         "Field of View", "fov", MN_OptionsUpdateFOV,
@@ -201,7 +183,6 @@ static const char *sky_projection_strings[] = {"Vanilla", "Linear", "Cylindrical
 static const char *palette_changes_strings[] = {"Off", "On", "Reduced"};
 
 static mn_item_t video_graphics_items[] = {
-    MN_TOGGLE("Voxels", "voxels_rendering", NULL),
     MN_TITLE("Sprites"),
     MN_TOGGLE("Translucency", "translucency", NULL),
     MN_TOGGLE("Mirrored Corpses", "flipcorpses", NULL),
@@ -232,6 +213,8 @@ static mn_item_t video_graphics_items[] = {
         "Projection\n\nVanilla: Original flat sky.\n\n"
         "Linear: Perspective-corrected.\n\n"
         "Cylindrical: Panoramic cylindrical mapping."),
+    MN_TITLE("Add-ons"),
+    MN_TOGGLE("Voxels", "voxels_rendering", NULL),
 };
 
 static const char *sound_module_strings[] = {
@@ -243,7 +226,7 @@ static const char *sound_module_strings[] = {
 
 static const char *extra_music_strings[] = {"Off", "Remix", "Original"};
 static const char *equalizer_preset_strings[] = {
-    "Off", "Classical", "Rock", "Vocal", "Custom"
+    "Off", "Classical", "Rock", "Vocal"
 };
 static const char *percent_strings[] = {
     "Off", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"
@@ -279,54 +262,8 @@ static mn_item_t audio_general_items[] = {
      .flags = MN_ITEM_DEFER_ACTION | MN_ITEM_TWO_LINES},
 };
 
-static mn_item_t equalizer_items[] = {
-    MN_CHOICE_ACT("Preset", "snd_equalizer",
-        equalizer_preset_strings, I_OAL_EqualizerPreset,
-        "Preset\n\nOff: No equalization.\n\nClassical: Enhanced dynamics.\n\n"
-        "Rock: Boosted lows and highs.\n\nVocal: Enhanced midrange.\n\n"
-        "Custom: Manual settings below."),
-    MN_SLIDER_ACT("  Preamp", "snd_eq_preamp", I_OAL_EqualizerPreset,
-                  "Preamp\n\nOverall gain adjustment for all frequencies."),
-    MN_SLIDER_ACT("  Low Gain", "snd_eq_low_gain", I_OAL_EqualizerPreset,
-                  "Low Gain\n\nAdjusts bass frequencies (20-250 Hz)."),
-    MN_SLIDER_ACT(
-        "  Mid 1 Gain", "snd_eq_mid1_gain", I_OAL_EqualizerPreset,
-        "Mid 1 Gain\n\nAdjusts lower mid frequencies (250-1000 Hz)."),
-    MN_SLIDER_ACT("  Mid 2 Gain", "snd_eq_mid2_gain", I_OAL_EqualizerPreset,
-                  "Mid 2 Gain\n\nAdjusts upper mid frequencies (1-4 kHz)."),
-    MN_SLIDER_ACT("  High Gain", "snd_eq_high_gain", I_OAL_EqualizerPreset,
-                  "High Gain\n\nAdjusts treble frequencies (4-20 kHz)."),
-    MN_NUMBER_ACT("  Low Cutoff", "snd_eq_low_cutoff", "Hz",
-                  I_OAL_EqualizerPreset,
-                  "Low Cutoff\n\nFrequency boundary for low band."),
-    MN_NUMBER_ACT("  Mid 1 Center", "snd_eq_mid1_center", "Hz",
-                  I_OAL_EqualizerPreset,
-                  "Mid 1 Center\n\nCenter frequency for lower mid band."),
-    MN_NUMBER_ACT("  Mid 2 Center", "snd_eq_mid2_center", "Hz",
-                  I_OAL_EqualizerPreset,
-                  "Mid 2 Center\n\nCenter frequency for upper mid band."),
-    MN_NUMBER_ACT("  High Cutoff", "snd_eq_high_cutoff", "Hz",
-                  I_OAL_EqualizerPreset,
-                  "High Cutoff\n\nFrequency boundary for high band."),
-};
-
-static mn_page_t equalizer_pages[] = {
-    {.items = equalizer_items, .num_items = arrlen(equalizer_items)}
-};
-
-mn_menu_t equalizer_menu = {
-    .title_patch = "",
-    .title_text = "Equalizer",
-    .background = "FLOOR4_6",
-    .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
-    .layout = MN_LAYOUT,
-    .pages = equalizer_pages,
-    .num_pages = arrlen(equalizer_pages)
-};
-
-static const char *native_midi_reset_strings[] = {
-    "No SysEx", "GM", "GS", "XG"
-};
+static const char *resampler_strings[] = {"Nearest", "Linear", "Cubic"};
+static const char *native_midi_reset_strings[] = {"No SysEx", "GM", "GS", "XG"};
 
 static mn_item_t audio_advanced_items[] = {
     MN_TITLE("Sound"),
@@ -338,12 +275,16 @@ static mn_item_t audio_advanced_items[] = {
     {.label = "Resampler",
      .cfg = "snd_resampler",
      .type = ItemType_Choice,
-     .get_choices = MN_GetResamplerStrings,
-     .choice_size = 18,
+     .choices = resampler_strings,
+     .num_choices = arrlen(resampler_strings),
+     .choice_size = MN_CHOICE_SIZE,
      .action = I_OAL_SetResampler,
      .flags = MN_ITEM_DEFER_ACTION,
      .description = "Resampler\n\nSelects the sample rate conversion algorithm."},
-    MN_SUBMENU("Equalizer", &equalizer_menu),
+    MN_CHOICE_ACT("Equalizer", "snd_equalizer",
+        equalizer_preset_strings, I_OAL_EqualizerPreset,
+        "Preset\n\nOff: No equalization.\n\nClassical: Enhanced dynamics.\n\n"
+        "Rock: Boosted lows and highs.\n\nVocal: Enhanced midrange."),
     MN_TITLE("Music"),
     MN_TOGGLE_ACT("Auto Gain", "auto_gain", MN_OptionsResetAutoGain,
         "Auto Gain\n\nAutomatically normalizes music volume across tracks."),
@@ -363,7 +304,7 @@ static mn_item_t audio_advanced_items[] = {
 };
 
 static mn_page_t video_pages[] = {
-    MN_TAB("General", video_general_items),
+    MN_TAB("Display", video_general_items),
     MN_TAB("Graphics", video_graphics_items)
 };
 
@@ -406,12 +347,15 @@ static mn_item_t input_bindings_action_items[] = {
     MN_INPUT("180 Turn", input_reverse, m_scrn),
     MN_INPUT("Jump", input_jump, m_scrn),
     MN_INPUT("Gyro", input_gyro, m_gyro),
+    MN_TITLE("Toggles"),
     MN_INPUT("Autorun", input_autorun, m_scrn),
     MN_INPUT("Free Look", input_freelook, m_scrn),
     MN_INPUT("Vertmouse", input_novert, m_scrn),
 };
 
 static mn_item_t input_bindings_weapon_items[] = {
+    MN_INPUT("Previous", input_prevweapon, m_scrn),
+    MN_INPUT("Next", input_nextweapon, m_scrn),
     MN_INPUT("Fist", input_weapon1, m_scrn),
     MN_INPUT("Pistol", input_weapon2, m_scrn),
     MN_INPUT("Shotgun", input_weapon3, m_scrn),
@@ -423,8 +367,6 @@ static mn_item_t input_bindings_weapon_items[] = {
     MN_INPUT("SSG", input_weapon9, m_scrn),
     MN_INPUT("Best", input_weapontoggle, m_scrn),
     MN_INPUT("Last", input_lastweapon, m_scrn),
-    MN_INPUT("Previous", input_prevweapon, m_scrn),
-    MN_INPUT("Next", input_nextweapon, m_scrn),
 };
 
 static mn_item_t input_bindings_misc_items[] = {
@@ -434,7 +376,7 @@ static mn_item_t input_bindings_misc_items[] = {
     MN_INPUT("Next Map", input_menu_nextlevel, m_scrn),
     MN_INPUT("Stats/Time", input_hud_timestats, m_scrn),
     MN_TITLE("Demos"),
-    MN_INPUT("Fast-FWD Demo", input_demo_fforward, m_scrn),
+    MN_INPUT("Fast-Fwd", input_demo_fforward, m_scrn),
     MN_INPUT("Finish Demo", input_demo_quit, m_scrn),
     MN_INPUT("Join Demo", input_demo_join, m_scrn),
     MN_TITLE("Game Speed"),
@@ -442,7 +384,11 @@ static mn_item_t input_bindings_misc_items[] = {
     MN_INPUT("Decrease", input_speed_down, m_scrn),
     MN_INPUT("Default", input_speed_default, m_scrn),
     MN_TITLE("Multiplayer"),
-    MN_INPUT("Begin Chat", input_chat, m_scrn),
+    MN_INPUT("Send Message", input_chat, m_scrn),
+    MN_INPUT("  to Player 1", input_chat_dest0, m_scrn),
+    MN_INPUT("  to Player 2", input_chat_dest1, m_scrn),
+    MN_INPUT("  to Player 3", input_chat_dest2, m_scrn),
+    MN_INPUT("  to Player 4", input_chat_dest3, m_scrn),
     MN_INPUT("Stats", input_netgame_stats, m_scrn),
 };
 
@@ -459,26 +405,26 @@ static mn_item_t input_bindings_func_items[] = {
     MN_INPUT("Quit", input_quit, m_scrn),
     MN_INPUT("Gamma Fix", input_gamma, m_scrn),
     MN_INPUT("Spy", input_spy, m_scrn),
-    MN_INPUT("Screenshot", input_screenshot, m_scrn),
-    MN_INPUT("Clean Screenshot", input_clean_screenshot, m_scrn),
     MN_INPUT("Larger View", input_zoomin, m_scrn),
     MN_INPUT("Smaller View", input_zoomout, m_scrn),
+    MN_INPUT("Screenshot", input_screenshot, m_scrn),
+    MN_INPUT("Clean Shot", input_clean_screenshot, m_scrn),
 };
 
 static mn_item_t input_bindings_automap_items[] = {
-    MN_INPUT("Toggle Automap", input_map, m_map),
+    MN_INPUT("Toggle", input_map, m_map),
     MN_INPUT("Follow", input_map_follow, m_map),
-    MN_INPUT("Overlay", input_map_overlay, m_map),
     MN_INPUT("Rotate", input_map_rotate, m_map),
+    MN_INPUT("Overlay", input_map_overlay, m_map),
     MN_INPUT("Minimap", input_map_mini, m_map),
-    MN_INPUT("Zoom In", input_map_zoomin, m_map),
     MN_INPUT("Zoom Out", input_map_zoomout, m_map),
-    MN_INPUT("Shift Up", input_map_up, m_map),
-    MN_INPUT("Shift Down", input_map_down, m_map),
-    MN_INPUT("Shift Left", input_map_left, m_map),
-    MN_INPUT("Shift Right", input_map_right, m_map),
+    MN_INPUT("Zoom In", input_map_zoomin, m_map),
+    MN_INPUT("Pan Up", input_map_up, m_map),
+    MN_INPUT("Pan Down", input_map_down, m_map),
+    MN_INPUT("Pan Left", input_map_left, m_map),
+    MN_INPUT("Pan Right", input_map_right, m_map),
     MN_INPUT("Mark Place", input_map_mark, m_map),
-    MN_INPUT("Clear Last Mark", input_map_clear, m_map),
+    MN_INPUT("Clear Mark", input_map_clear, m_map),
     MN_INPUT("Full/Zoom", input_map_gobig, m_map),
     MN_INPUT("Grid", input_map_grid, m_map),
 };
@@ -490,12 +436,12 @@ static mn_item_t input_bindings_cheat_items[] = {
     MN_INPUT("No Clipping", input_idclip, m_scrn),
     MN_INPUT("Health", input_idbeholdh, m_scrn),
     MN_INPUT("Armor", input_idbeholdm, m_scrn),
-    MN_INPUT("Invulnerability", input_idbeholdv, m_scrn),
+    MN_INPUT("Invuln.", input_idbeholdv, m_scrn),
     MN_INPUT("Berserk", input_idbeholds, m_scrn),
-    MN_INPUT("Partial Invisibility", input_idbeholdi, m_scrn),
-    MN_INPUT("Radiation Suit", input_idbeholdr, m_scrn),
+    MN_INPUT("Partial Invis.", input_idbeholdi, m_scrn),
+    MN_INPUT("Rad. Suit", input_idbeholdr, m_scrn),
     MN_INPUT("Reveal Map", input_iddt, m_scrn),
-    MN_INPUT("Light Amplification", input_idbeholdl, m_scrn),
+    MN_INPUT("Light Amp", input_idbeholdl, m_scrn),
     MN_INPUT("No Target", input_notarget, m_scrn),
     MN_INPUT("Freeze", input_freeze, m_scrn),
     MN_INPUT("Archvile Jump", input_avj, m_scrn),
@@ -564,42 +510,13 @@ static const char *curve_strings[] = {
     "2.4",    "2.5", "2.6", "2.7",     "2.8", "2.9", "Cubed"
 };
 
-static mn_item_t advanced_gamepad_items[] = {
-    MN_CHOICE_ACT(
-        "Movement Type", "joy_movement_type", movement_type_strings,
-        I_ResetGamepad,
-        "Movement Type\n\nNormalized: Consistent speed in all directions.\n\n"
-        "Faster Diagonals: Original Doom diagonal speed boost."),
-    MN_SLIDER_ACT_DYN(
-        "Forward Sensitivity", "joy_forward_sensitivity",
-        MN_GetMovementSensitivityStrings, I_ResetGamepad,
-        "Forward Sensitivity\n\nLeft stick forward movement sensitivity."),
-    MN_SLIDER_ACT_DYN(
-        "Strafe Sensitivity", "joy_strafe_sensitivity",
-        MN_GetMovementSensitivityStrings, I_ResetGamepad,
-        "Strafe Sensitivity\n\nLeft stick strafe movement sensitivity."),
-};
-
-static mn_page_t advanced_gamepad_pages[] = {
-    {.items = advanced_gamepad_items, .num_items = arrlen(advanced_gamepad_items)}
-};
-
-mn_menu_t advanced_gamepad_menu = {
-    .title_patch = "",
-    .title_text = "Advanced Gamepad",
-    .background = "FLOOR4_6",
-    .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
-    .layout = MN_LAYOUT,
-    .pages = advanced_gamepad_pages,
-    .num_pages = arrlen(advanced_gamepad_pages)
-};
-
 static mn_item_t gamepad_items[] = {
     {.label = "Device",
      .cfg = "joy_device",
      .type = ItemType_Choice,
      .get_choices = MN_GetGamepadDeviceStrings,
-     .choice_size = MN_CHOICE_SIZE,
+     .choice_size = 14,
+     .offset = 5 * 8,
      .action = MN_OptionsUpdateGamepadDevice,
      .flags = MN_ITEM_DEFER_ACTION,
      .description = "Device\n\nSelects the active gamepad device."},
@@ -653,7 +570,7 @@ static const char *gyro_action_strings[] = {
 static mn_item_t gyro_items[] = {
     MN_TOGGLE_ACT("Gyro Aiming", "gyro_enable", MN_OptionsUpdateGyroAiming,
         "Gyro Aiming\n\nEnables motion-controlled aiming using gyroscope."),
-    {.label = "Calibrate...",
+    {.label = "Calibrate",
      .type = ItemType_Action,
      .action = I_UpdateGyroCalibrationState,
      .description = "Calibrate Gyro\n\nCalibrates the gyroscope. Place "
@@ -743,7 +660,6 @@ static mn_page_t controls_pages[] = {
     MN_TAB("Gamepad", gamepad_items),
     {.tab = "Gyro", .items = gyro_items, .num_items = arrlen(gyro_items),
      .draw = MN_DrawGyroPage},
-    MN_TAB("Groups", slots_items),
 };
 
 mn_menu_t controls_menu = {
@@ -773,7 +689,8 @@ static mn_item_t hud_items[] = {
      .cfg = "hud_layout",
      .type = ItemType_Choice,
      .get_choices = MN_GetHudLayoutStrings,
-     .choice_size = MN_CHOICE_SIZE,
+     .choice_size = 14,
+     .offset = 5 * 8,
      .action = MN_OptionsViewSize,
      .description = "HUD Layout\n\nChoose alternative HUD."},
     MN_TOGGLE_ACT(
@@ -783,7 +700,7 @@ static mn_item_t hud_items[] = {
     MN_CHOICE_ACT(
         "HUD Anchoring", "hud_anchoring",
         hud_anchoring_strings, I_UpdateHudAnchoring,
-        "HUD Anchoring\n\nWide: Anchors to screen edges."),
+        "HUD Anchoring\n\nMoves the HUD edges closer to the center of the screen."),
     MN_CHOICE("Use Doom Font", "hud_widget_font", show_widgets_strings, NULL),
     MN_TITLE("HUD Components"),
     MN_TOGGLE("Weapon Carousel", "weapon_carousel", NULL),
@@ -842,7 +759,7 @@ static mn_item_t messages_items[] = {
 };
 
 static const char *automap_thickness_strings[] = {
-    "Auto", "1", "2", "3", "4", "5", "6"
+    "Auto", "1x", "2x", "3x", "4x", "5x", "6x"
 };
 static const char *overlay_strings[] = {"Off", "On", "Dark"};
 static const char *automap_preset_strings[] = {"Vanilla", "Crispy", "Boom", "ZDoom"};
@@ -855,7 +772,7 @@ static mn_item_t automap_items[] = {
     MN_CHOICE("Overlay Automap", "automapoverlay", overlay_strings, NULL),
     MN_TOGGLE("Show Minimap", "minimap", NULL),
     MN_TITLE("Automap Appearance"),
-    MN_SLIDER_ACT_STR(
+    MN_CHOICE_ACT(
         "Line Thickness", "map_line_thickness",
         automap_thickness_strings, AM_ResetThickness,
         "Line Thickness\n\nAuto: Automatic based on resolution.\n\n"
@@ -868,10 +785,18 @@ static mn_item_t automap_items[] = {
 };
 
 static const char *newgame_stings[] = {"Classic", "Extended"};
+static const char *menu_hints_stings[] = {"Off", "Auto"};
+static const char *menu_help_strings[] = {
+    "Off", "Auto", "Always Keyboard", "Always Gamepad"
+};
 static const char *endoom_strings[] = {"Off", "PWAD Only", "Always"};
 
 static mn_item_t custom_menu_items[] = {
     MN_CHOICE("New Game Menu", "menu_extended_newgame", newgame_stings, NULL),
+    MN_CHOICE_ACT(
+        "Menu Hints", "menu_hints",
+        menu_hints_stings, MN_ContainerRelayout, NULL),
+    MN_CHOICE("Menu Prompts", "menu_help", menu_help_strings, NULL),
     MN_TOGGLE("Menu Pauses Demos", "menu_pause_demos", NULL),
     MN_TITLE("Quit Game"),
     MN_TOGGLE("Show Quit Prompt", "quit_prompt", NULL),
@@ -904,7 +829,6 @@ static const char *death_use_action_strings[] = {"Default", "Last Save", "Nothin
 static const char *overunder_strings[] = {"Off", "Player", "All"};
 
 static mn_item_t gameplay_items[] = {
-    MN_TITLE("Player"),
     MN_TEXT(
         "Player Name", "player_name", MAXPLAYERNAME - 1,
         "Player Name\n\nName shown to other players."),
@@ -950,7 +874,7 @@ static mn_item_t weapons_items[] = {
 static mn_page_t gameplay_pages[] = {
     MN_TAB("General", gameplay_items),
     MN_TAB("Weapons", weapons_items),
-    MN_TAB("Automap", automap_items),
+    MN_TAB("Groups", slots_items),
 };
 
 mn_menu_t gameplay_menu = {
@@ -965,8 +889,8 @@ mn_menu_t gameplay_menu = {
 
 static mn_item_t options_items[] = {
     MN_MENU("Controls", &controls_menu),
-    MN_MENU("Gameplay", &gameplay_menu),
     MN_MENU("Input Bindings", &input_bindings_menu),
+    MN_MENU("Gameplay", &gameplay_menu),
     MN_MENU("Interface", &interface_menu),
     MN_MENU("Video", &video_menu),
     MN_MENU("Audio", &audio_menu),

@@ -1338,12 +1338,6 @@ void MN_GetMidiPlayerStrings(mn_item_t *item)
     item->num_choices = array_size(item->choices);
 }
 
-void MN_GetResamplerStrings(mn_item_t *item)
-{
-    item->choices = I_OAL_GetResamplerStrings();
-    item->num_choices = array_size(item->choices);
-}
-
 void MN_OptionsSetMidiPlayer(void)
 {
     S_StopMusic();
@@ -1355,13 +1349,6 @@ void MN_OptionsSetMidiPlayer(void)
 void MN_OptionsEqualizerPreset(void)
 {
     MN_DisableItem(!I_OAL_EqualizerInitialized(), "snd_equalizer");
-
-    const boolean condition = !I_OAL_CustomEqualizer();
-
-    MN_DisableItem(
-        condition, "snd_eq_preamp", "snd_eq_low_gain", "snd_eq_low_cutoff",
-        "snd_eq_mid1_gain", "snd_eq_mid1_center", "snd_eq_mid2_gain",
-        "snd_eq_mid2_center", "snd_eq_high_gain", "snd_eq_high_cutoff");
 }
 
 static void UpdateGainItems(void)
@@ -1471,9 +1458,7 @@ static void UpdateGamepadItems(void)
 
     MN_DisableItem(!gamepad, "joy_stick_layout");
     // !!! TODO? MN_DisableItem(!flick, "joy_flick_time");
-    MN_DisableItem(condition, "joy_movement_type",
-        "joy_forward_sensitivity", "joy_strafe_sensitivity",
-        "joy_outer_turn_speed");
+    MN_DisableItem(condition, "joy_outer_turn_speed");
     MN_DisableItem(!ramp, "joy_outer_ramp_time");
     MN_DisableItem(condition, "joy_camera_curve");
 }
@@ -1534,7 +1519,7 @@ static void UpdateGyroItems(void)
     MN_DisableItem(!gamepad || !I_GyroSupported(), "gyro_enable");
     MN_DisableItem(condition, "gyro_button_action", "gyro_stick_action",
                    "gyro_turn_sensitivity", "gyro_look_sensitivity",
-                   "Calibrate...");
+                   "Calibrate");
     MN_DisableItem(condition, "gyro_space", "gyro_acceleration",
                    "gyro_smooth_threshold");
     MN_DisableItem(!acceleration, "gyro_accel_min_threshold",
@@ -1798,12 +1783,9 @@ void MN_OptionsUpdateCenteredWeaponItem(void)
 //---------------------------------------------------------------------------
 
 static mn_menu_t *all_menus[] = {
-    &display_menu,
     &video_menu,
     &audio_menu,
-    &equalizer_menu,
     &controls_menu,
-    &advanced_gamepad_menu,
     &input_bindings_menu,
     &interface_menu,
     &gameplay_menu,

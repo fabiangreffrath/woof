@@ -50,8 +50,6 @@ void I_OAL_UpdateListenerParams(const ALfloat *position,
                                 const ALfloat *velocity,
                                 const ALfloat *orientation);
 
-const char **I_OAL_GetResamplerStrings(void);
-
 boolean I_OAL_InitSound(int snd_module);
 
 boolean I_OAL_ReinitSound(int snd_module);

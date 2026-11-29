@@ -32,12 +32,8 @@ typedef enum
 } setup_group;
 
 extern mn_menu_t video_menu;
-extern mn_menu_t display_menu;
 extern mn_menu_t audio_menu;
-extern mn_menu_t equalizer_menu;
 extern mn_menu_t controls_menu;
-extern mn_menu_t advanced_gamepad_menu;
-extern mn_menu_t advanced_gyro_menu;
 extern mn_menu_t input_bindings_menu;
 extern mn_menu_t interface_menu;
 extern mn_menu_t gameplay_menu;
@@ -63,7 +59,6 @@ void MN_OptionsRestartMusic(void);
 void MN_OptionsEqualizerPreset(void);
 void MN_GetMidiPlayerStrings(mn_item_t *item);
 void MN_OptionsSetMidiPlayer(void);
-void MN_GetResamplerStrings(mn_item_t *item);
 void MN_OptionsResetAutoGain(void);
 void MN_OptionsUpdateAdvancedSoundItems(boolean toggle);
 
