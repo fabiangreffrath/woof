@@ -228,39 +228,44 @@ Copyright:
  © 1997-2025 Sam Lantinga.  
 License: [zlib](https://opensource.org/license/zlib)
 
-Files: `base/all-all/sprites/pls*, man/simplecpp`  
+Files: `base/sprites/pls*`  
 Copyright:  
  © 2001-2019 Contributors to the Freedoom project.  
 License: [BSD-3-Clause](https://opensource.org/licenses/BSD-3-Clause)
 
-Files: `base/all-all/dsdg*, base/all-all/sprites/dog*`  
+Files: `base/sounds/dsdg*, base/sprites/dog*`  
 Copyright:  
  © 2017 Nash Muhandes;  
  © apolloaiello;  
  © TobiasKosmos.  
 License: [CC-BY-3.0](https://creativecommons.org/licenses/by/3.0/) and [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
-Files: `base/all-all/sprites/bon*`  
+Files: `base/sprites/bon*`  
 Copyright:  
  © 2026 Amaruq Wulfe.  
 License: [CC-BY-3.0](https://creativecommons.org/licenses/by/3.0/)
 
-Files: `base/all-all/sbardef.lmp`  
+Files: `ui/input_icons/*`  
+Copyright:  
+ © 2026 ceski.  
+License: [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Files: `base/sbardef.lmp`  
 Copyright:  
  © 2024 Ethan Watson.  
 License: [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
-Files: `base/all-all/dmxopl.op2`  
+Files: `base/dmxopl.op2`  
 Copyright:  
  © 2017 Shannon Freeman.  
 License: [MIT](https://github.com/sneakernets/DMXOPL/blob/DMXOPL3/LICENSE)
 
-Files: `base/all-all/sm*.png, data/woof.ico, data/woof.png, src/icon.c`  
+Files: `base/graphics/sm*.png, data/woof.ico, data/woof.png, src/icon.c`  
 Copyright:  
  © 2020-2026 Julia Nechaevskaya.  
 License: [CC-BY-3.0](https://creativecommons.org/licenses/by/3.0/)
 
-Files: `base/id1.wad/sm*.png`  
+Files: `base/autoload/id1.wad/sm*.png`  
 Copyright:  
  © 2026 DragonKnightKX.  
 License: [CC-BY-3.0](https://creativecommons.org/licenses/by/3.0/)

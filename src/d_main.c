@@ -2109,7 +2109,6 @@ void D_DoomMain(void)
 
     I_Printf(VB_INFO, "ST_Init: Init status bar.");
     ST_Init();
-    MN_SetHUFontKerning();
 
     // andrewj: voxel support
     I_Printf(VB_INFO, "VX_Init: ");

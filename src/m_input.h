@@ -188,10 +188,12 @@ int M_GetKeyForName(const char *name);
 void M_UpdatePlatform(joy_platform_t platform);
 const char *M_GetPlatformName(int joyb);
 const char *M_GetNameForJoyB(int joyb);
+const char *M_GetIconForJoyB(int joyb);
 int M_GetJoyBForName(const char *name);
 
 const char *M_GetNameForMouseB(int mouseb);
 const char *M_GetShortNameForMouseB(int mouseb);
+const char *M_GetIconForMouseB(int mouseb);
 int M_GetMouseBForName(const char *name);
 
 boolean M_IsMouseWheel(int mouseb);

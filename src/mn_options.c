@@ -26,7 +26,6 @@
 #include "hu_crosshair.h"
 #include "i_gyro.h"
 #include "i_oalequalizer.h"
-#include "i_oalsound.h"
 #include "i_input.h"
 #include "i_rumble.h"
 #include "i_sound.h"
@@ -55,7 +54,9 @@
 #include "v_trans.h"
 #include "v_video.h"
 #include "m_swap.h"
+#include "w_wad.h"
 #include "ws_stuff.h"
+#include "z_zone.h"
 
 static int ItemMin(const mn_item_t *item)
 {
@@ -1096,6 +1097,7 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
         if (i < count)
         {
             const char *name = NULL;
+            const char *icon = NULL;
             char key_name[2] = {0};
             int val = inputs[i].value;
 
@@ -1133,18 +1135,35 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
                     break;
 
                 case INPUT_MOUSEB:
-                    name = M_GetShortNameForMouseB(val);
+                    {
+                        name = M_GetShortNameForMouseB(val);
+                        icon = M_GetIconForMouseB(val);
+                    }
                     break;
 
                 case INPUT_JOYB:
-                    name = M_GetPlatformName(val);
+                    {
+                        name = M_GetPlatformName(val);
+                        icon = M_GetIconForJoyB(val);
+                    }
                     break;
 
                 default:
                     break;
             }
 
-            if (name)
+            if (icon)
+            {
+                int lump = W_CheckNumForLongName(icon);
+                if (lump < 0)
+                {
+                    I_Error("Path not found: %s", icon);
+                }
+                const patch_t *patch = V_CachePatchNum(lump, PU_CACHE);
+                V_DrawPatch(x + (seg_w - SHORT(patch->width)) / 2,
+                            ctx->y + (ctx->h - SHORT(patch->height)) / 2, patch);
+            }
+            else if (name)
             {
                 MN_DrawStringCR(x + (seg_w - MN_GetPixelWidth(name)) / 2,
                                 ctx->y + (ctx->h - MN_FNT_H) / 2,

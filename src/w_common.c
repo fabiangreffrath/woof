@@ -34,6 +34,7 @@ static const w_dir_spec_t subdirs[] =
     {"music",     NULL,        NULL,       ns_global,    false},
     {"patches",   NULL,        NULL,       ns_global,    false},
     {"sounds",    NULL,        NULL,       ns_global,    false},
+    {"ui",        NULL,        NULL,       ns_global,    false},
     {"sprites",   "S_START",   "S_END",    ns_sprites,   false},
     {"textures",  "TX_START",  "TX_END",   ns_textures,  false},
     {"voxels",    "VX_START",  "VX_END",   ns_voxels,    false},

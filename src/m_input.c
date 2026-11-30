@@ -297,44 +297,47 @@ static const struct
 #define JOYB_COPY(x, y) M_StringCopy(joyb_platform_names[(x)], (y), JOYB_LEN)
 static char joyb_platform_names[NUM_GAMEPAD_BUTTONS][JOYB_LEN];
 
-static const char joyb_names[NUM_GAMEPAD_BUTTONS][JOYB_LEN] = {
-    [GAMEPAD_SOUTH]                = "pada",
-    [GAMEPAD_EAST]                 = "padb",
-    [GAMEPAD_WEST]                 = "padx",
-    [GAMEPAD_NORTH]                = "pady",
-    [GAMEPAD_BACK]                 = "back",
-    [GAMEPAD_GUIDE]                = "guide",
-    [GAMEPAD_START]                = "start",
-    [GAMEPAD_LEFT_STICK]           = "ls",
-    [GAMEPAD_RIGHT_STICK]          = "rs",
-    [GAMEPAD_LEFT_SHOULDER]        = "lb",
-    [GAMEPAD_RIGHT_SHOULDER]       = "rb",
-    [GAMEPAD_DPAD_UP]              = "padup",
-    [GAMEPAD_DPAD_DOWN]            = "paddown",
-    [GAMEPAD_DPAD_LEFT]            = "padleft",
-    [GAMEPAD_DPAD_RIGHT]           = "padright",
-    [GAMEPAD_MISC1]                = "misc1",
-    [GAMEPAD_RIGHT_PADDLE1]        = "rpaddle1",
-    [GAMEPAD_LEFT_PADDLE1]         = "lpaddle1",
-    [GAMEPAD_RIGHT_PADDLE2]        = "rpaddle2",
-    [GAMEPAD_LEFT_PADDLE2]         = "lpaddle2",
-    [GAMEPAD_TOUCHPAD_PRESS]       = "tppress",
-    [GAMEPAD_MISC2]                = "misc2",
-    [GAMEPAD_MISC3]                = "misc3",
-    [GAMEPAD_MISC4]                = "misc4",
-    [GAMEPAD_MISC5]                = "misc5",
-    [GAMEPAD_MISC6]                = "misc6",
-    [GAMEPAD_TOUCHPAD_TOUCH]       = "tptouch",
-    [GAMEPAD_LEFT_TRIGGER]         = "lt",
-    [GAMEPAD_RIGHT_TRIGGER]        = "rt",
-    [GAMEPAD_LEFT_STICK_UP]        = "lsup",
-    [GAMEPAD_LEFT_STICK_DOWN]      = "lsdown",
-    [GAMEPAD_LEFT_STICK_LEFT]      = "lsleft",
-    [GAMEPAD_LEFT_STICK_RIGHT]     = "lsright",
-    [GAMEPAD_RIGHT_STICK_UP]       = "rsup",
-    [GAMEPAD_RIGHT_STICK_DOWN]     = "rsdown",
-    [GAMEPAD_RIGHT_STICK_LEFT]     = "rsleft",
-    [GAMEPAD_RIGHT_STICK_RIGHT]    = "rsright",
+static struct {
+    const char *name;
+    const char *icon;
+} joyb_names[NUM_GAMEPAD_BUTTONS] = {
+    [GAMEPAD_SOUTH]                = {"pada",     "ui/input_icons/default/south.png"},
+    [GAMEPAD_EAST]                 = {"padb",     "ui/input_icons/default/east.png"},
+    [GAMEPAD_WEST]                 = {"padx",     "ui/input_icons/default/west.png"},
+    [GAMEPAD_NORTH]                = {"pady",     "ui/input_icons/default/north.png"},
+    [GAMEPAD_BACK]                 = {"back",     "ui/input_icons/default/back.png"},
+    [GAMEPAD_GUIDE]                = {"guide",    "ui/input_icons/default/guide.png"},
+    [GAMEPAD_START]                = {"start",    "ui/input_icons/default/start.png"},
+    [GAMEPAD_LEFT_STICK]           = {"ls",       "ui/input_icons/default/left_stick.png"},
+    [GAMEPAD_RIGHT_STICK]          = {"rs",       "ui/input_icons/default/right_stick.png"},
+    [GAMEPAD_LEFT_SHOULDER]        = {"lb",       "ui/input_icons/default/left_shoulder.png"},
+    [GAMEPAD_RIGHT_SHOULDER]       = {"rb",       "ui/input_icons/default/right_shoulder.png"},
+    [GAMEPAD_DPAD_UP]              = {"padup",    "ui/input_icons/default/dpad_up.png"},
+    [GAMEPAD_DPAD_DOWN]            = {"paddown",  "ui/input_icons/default/dpad_down.png"},
+    [GAMEPAD_DPAD_LEFT]            = {"padleft",  "ui/input_icons/default/dpad_left.png"},
+    [GAMEPAD_DPAD_RIGHT]           = {"padright", "ui/input_icons/default/dpad_right.png"},
+    [GAMEPAD_MISC1]                = {"misc1",    "ui/input_icons/default/misc1.png"},
+    [GAMEPAD_RIGHT_PADDLE1]        = {"rpaddle1", "ui/input_icons/default/right_paddle1.png"},
+    [GAMEPAD_LEFT_PADDLE1]         = {"lpaddle1", "ui/input_icons/default/left_paddle1.png"},
+    [GAMEPAD_RIGHT_PADDLE2]        = {"rpaddle2", "ui/input_icons/default/right_paddle2.png"},
+    [GAMEPAD_LEFT_PADDLE2]         = {"lpaddle2", "ui/input_icons/default/left_paddle2.png"},
+    [GAMEPAD_TOUCHPAD_PRESS]       = {"tppress",  "ui/input_icons/default/touchpad_press.png"},
+    [GAMEPAD_MISC2]                = {"misc2",    "ui/input_icons/default/misc2.png"},
+    [GAMEPAD_MISC3]                = {"misc3",    "ui/input_icons/default/misc3.png"},
+    [GAMEPAD_MISC4]                = {"misc4",    "ui/input_icons/default/misc4.png"},
+    [GAMEPAD_MISC5]                = {"misc5",    "ui/input_icons/default/misc5.png"},
+    [GAMEPAD_MISC6]                = {"misc6",    "ui/input_icons/default/misc6.png"},
+    [GAMEPAD_TOUCHPAD_TOUCH]       = {"tptouch",  "ui/input_icons/default/touchpad_touch.png"},
+    [GAMEPAD_LEFT_TRIGGER]         = {"lt",       "ui/input_icons/default/left_trigger.png"},
+    [GAMEPAD_RIGHT_TRIGGER]        = {"rt",       "ui/input_icons/default/right_trigger.png"},
+    [GAMEPAD_LEFT_STICK_UP]        = {"lsup",     "ui/input_icons/default/left_stick_up.png"},
+    [GAMEPAD_LEFT_STICK_DOWN]      = {"lsdown",   "ui/input_icons/default/left_stick_down.png"},
+    [GAMEPAD_LEFT_STICK_LEFT]      = {"lsleft",   "ui/input_icons/default/left_stick_left.png"},
+    [GAMEPAD_LEFT_STICK_RIGHT]     = {"lsright",  "ui/input_icons/default/left_stick_right.png"},
+    [GAMEPAD_RIGHT_STICK_UP]       = {"rsup",     "ui/input_icons/default/right_stick_up.png"},
+    [GAMEPAD_RIGHT_STICK_DOWN]     = {"rsdown",   "ui/input_icons/default/right_stick_down.png"},
+    [GAMEPAD_RIGHT_STICK_LEFT]     = {"rsleft",   "ui/input_icons/default/right_stick_left.png"},
+    [GAMEPAD_RIGHT_STICK_RIGHT]    = {"rsright",  "ui/input_icons/default/right_stick_right.png"},
 };
 
 static void UpdateConfirmCancel(boolean swap_confirm);
@@ -366,7 +369,7 @@ void M_UpdatePlatform(joy_platform_t platform)
 
     for (int i = 0; i < arrlen(joyb_names); i++)
     {
-        JOYB_COPY(i, joyb_names[i]);
+        JOYB_COPY(i, joyb_names[i].name);
     }
 
     switch ((int)platform)
@@ -463,16 +466,17 @@ void M_UpdatePlatform(joy_platform_t platform)
 static struct {
     const char *name;
     const char *short_name;
+    const char *icon;
 } mouseb_names[NUM_MOUSE_BUTTONS] = {
-    [MOUSE_BUTTON_LEFT]       = {"mouse1",     "mouse1"},
-    [MOUSE_BUTTON_RIGHT]      = {"mouse2",     "mouse2"},
-    [MOUSE_BUTTON_MIDDLE]     = {"mouse3",     "mouse3"},
-    [MOUSE_BUTTON_X1]         = {"mouse4",     "mouse4"},
-    [MOUSE_BUTTON_X2]         = {"mouse5",     "mouse5"},
-    [MOUSE_BUTTON_WHEELUP]    = {"wheelup",    "whlup" },
-    [MOUSE_BUTTON_WHEELDOWN]  = {"wheeldown",  "whldn" },
-    [MOUSE_BUTTON_WHEELLEFT]  = {"wheelleft",  "whllf" },
-    [MOUSE_BUTTON_WHEELRIGHT] = {"wheelright", "whlrt" },
+    [MOUSE_BUTTON_LEFT]       = {"mouse1",     "mouse1", "ui/input_icons/mouse/mouse1.png"},
+    [MOUSE_BUTTON_RIGHT]      = {"mouse2",     "mouse2", "ui/input_icons/mouse/mouse2.png"},
+    [MOUSE_BUTTON_MIDDLE]     = {"mouse3",     "mouse3", "ui/input_icons/mouse/mouse3.png"},
+    [MOUSE_BUTTON_X1]         = {"mouse4",     "mouse4", "ui/input_icons/mouse/mouse4.png"},
+    [MOUSE_BUTTON_X2]         = {"mouse5",     "mouse5", "ui/input_icons/mouse/mouse5.png"},
+    [MOUSE_BUTTON_WHEELUP]    = {"wheelup",    "whlup",  "ui/input_icons/mouse/wheel_up.png" },
+    [MOUSE_BUTTON_WHEELDOWN]  = {"wheeldown",  "whldn",  "ui/input_icons/mouse/wheel_down.png" },
+    [MOUSE_BUTTON_WHEELLEFT]  = {"wheelleft",  "whllf",  "ui/input_icons/mouse/wheel_left.png" },
+    [MOUSE_BUTTON_WHEELRIGHT] = {"wheelright", "whlrt",  "ui/input_icons/mouse/wheel_right.png" },
 };
 
 const char *M_GetNameForKey(int key)
@@ -524,7 +528,16 @@ const char *M_GetNameForJoyB(int joyb)
 {
     if (joyb >= 0 && joyb < arrlen(joyb_names))
     {
-        return joyb_names[joyb];
+        return joyb_names[joyb].name;
+    }
+    return NULL;
+}
+
+const char *M_GetIconForJoyB(int joyb)
+{
+    if (joyb >= 0 && joyb < arrlen(joyb_names))
+    {
+        return joyb_names[joyb].icon;
     }
     return NULL;
 }
@@ -533,7 +546,7 @@ int M_GetJoyBForName(const char *name)
 {
     for (int i = 0; i < arrlen(joyb_names); ++i)
     {
-        if (strcasecmp(name, joyb_names[i]) == 0)
+        if (strcasecmp(name, joyb_names[i].name) == 0)
         {
             return i;
         }
@@ -555,6 +568,15 @@ const char *M_GetShortNameForMouseB(int mouseb)
     if (mouseb >= 0 && mouseb < arrlen(mouseb_names))
     {
         return mouseb_names[mouseb].short_name;
+    }
+    return NULL;
+}
+
+const char *M_GetIconForMouseB(int mouseb)
+{
+    if (mouseb >= 0 && mouseb < arrlen(mouseb_names))
+    {
+        return mouseb_names[mouseb].icon;
     }
     return NULL;
 }

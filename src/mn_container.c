@@ -1812,11 +1812,6 @@ static void DrawInstructions(const mn_menu_t *menu)
                                : M_GetNameForKey(KEY_DEL));
                 break;
 
-            case ItemType_Toggle:
-                M_snprintf(buffer, sizeof(buffer), "[ %s ] Toggle",
-                           ConfirmKeyName(pad));
-                break;
-
             case ItemType_Text:
                 M_snprintf(buffer, sizeof(buffer),
                            GOLD_S "%s:" GRAY_S " Edit" ORIG_S
