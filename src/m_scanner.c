@@ -323,6 +323,7 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
     int integer_base = 10;
     boolean float_has_decimal = false;
     boolean float_has_exponent = false;
+    boolean octal_invalid = false;
     boolean string_finished =
         false; // Strings are the only things that can have 0 length tokens.
 
@@ -401,11 +402,12 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
                     break;
 
                 case TK_IntConst:
-                    if (cur == '.' || (s->scanpos - 1 != start && cur == 'e'))
+                    if (cur == '.'
+                        || ((cur == 'e' || cur == 'E') && integer_base != 16))
                     {
                         s->nextstate.token = TK_FloatConst;
                     }
-                    else if ((cur == 'x' || cur == 'X')
+                    else if ((cur == 'x' || cur == 'X') && integer_base == 8
                              && s->scanpos - 1 == start)
                     {
                         integer_base = 16;
@@ -422,7 +424,12 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
                                 }
                                 break;
                             case 8:
-                                if (cur < '0' || cur > '7')
+                                if (cur == '8' || cur == '9')
+                                {
+                                    integer_base = 10;
+                                    octal_invalid = true;
+                                }
+                                else if (cur < '0' || cur > '7')
                                 {
                                     end = s->scanpos;
                                 }
@@ -447,7 +454,8 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
                             float_has_decimal = true;
                             break;
                         }
-                        else if (!float_has_exponent && cur == 'e')
+                        else if (!float_has_exponent
+                                 && (cur == 'e' || cur == 'E'))
                         {
                             float_has_decimal = true;
                             float_has_exponent = true;
@@ -514,7 +522,7 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
         CopyString(&s->nextstate, s->data + start, end - start);
         if (s->nextstate.token == TK_FloatConst)
         {
-            if (float_has_decimal && strlen(s->nextstate.string) == 1)
+            if (!strcmp(s->nextstate.string, "."))
             {
                 // Don't treat a lone '.' as a decimal.
                 s->nextstate.token = '.';
@@ -527,6 +535,11 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
         else if (s->nextstate.token == TK_IntConst)
         {
             SetInteger(&s->nextstate, integer_base);
+            if (octal_invalid)
+            {
+                s->nextstate.warning =
+                    "Invalid octal constant, parsed as decimal.";
+            }
         }
         else if (s->nextstate.token == TK_Identifier)
         {
