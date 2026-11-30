@@ -718,10 +718,10 @@ static void DrawSkyDef(visplane_t *pl, sky_t *sky)
     {
         // Special tranmap to avoid custom render path to render sky
         // transparently. See id24 SKYDEFS spec.
-        tranmap = skytran;
+        dc_tranmap = skytran;
         colfunc = R_DrawTLColumn;
         DrawSkyTex(pl, sky, &sky->foreground);
-        tranmap = main_tranmap;
+        dc_tranmap = main_tranmap;
         colfunc = R_DrawColumn;
     }
 }

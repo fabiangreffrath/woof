@@ -229,6 +229,7 @@ void R_DrawTLColumn(void)
     fixed_t frac = dc_texturemid + (dc_yl - centery) * fracstep;
 
     const byte *const restrict source = dc_source;
+    const byte *const restrict tranmap = dc_tranmap;
     const lighttable_t *const restrict colormap = dc_colormap;
     int heightmask = dc_texheight - 1;
 
@@ -1007,6 +1008,7 @@ void R_DrawTRTLColumn(void)
 
     const byte *const restrict source = dc_source;
     const byte *const restrict translation = dc_translation;
+    const byte *const restrict tranmap = dc_tranmap;
     const lighttable_t *const restrict colormap = dc_colormap;
     int heightmask = dc_texheight - 1;
 

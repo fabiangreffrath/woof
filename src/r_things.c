@@ -607,17 +607,17 @@ void R_DrawVisSprite(vissprite_t *vis, int x1, int x2)
     if (translucency && !(strictmode && demo_compatibility)
         && vis->tranmap) // phares // ID24
     {
-      tranmap = vis->tranmap;   // ID24
+      dc_tranmap = vis->tranmap;   // ID24
     }
     else
     {
-      tranmap = NULL;
+      dc_tranmap = NULL;
     }
 
-    colfunc = (dc_translation && tranmap) ? R_DrawTRTLColumn
-            : (dc_translation)            ? R_DrawTranslatedColumn
-            : (tranmap)                   ? R_DrawTLColumn
-            :                               R_DrawColumn;
+    colfunc = (dc_translation && dc_tranmap) ? R_DrawTRTLColumn
+            : (dc_translation)               ? R_DrawTranslatedColumn
+            : (dc_tranmap)                   ? R_DrawTLColumn
+            :                                  R_DrawColumn;
   }
 
   dc_iscale = vis->yiscale;
@@ -629,7 +629,7 @@ void R_DrawVisSprite(vissprite_t *vis, int x1, int x2)
 
   // [Alaux] Try copying columns of opaque sprites with 20% or more repetition
   const boolean try_copy_column =
-    dc_iscale <= FRACUNIT*5/6 && vis->colormap[0] && !tranmap;
+    dc_iscale <= FRACUNIT*5/6 && vis->colormap[0] && !dc_tranmap;
 
   int lastcolumn = -1;
 
