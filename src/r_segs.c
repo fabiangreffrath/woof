@@ -485,7 +485,7 @@ static fixed_t R_ScaleFromGlobalAngle (angle_t visangle)
 // A wall segment will be drawn
 //  between start and stop pixels (inclusive).
 //
-void R_StoreWallRange(const int start, const int stop)
+void R_StoreWallRange(const int start, const int stop, int wallstart, int wallstop)
 {
   // [FG] fix long wall wobble
   int64_t dx, dy, dx1, dy1, dist;
@@ -547,21 +547,37 @@ void R_StoreWallRange(const int start, const int stop)
   // guaranteed to be big enough
 
   // calculate scale at both ends and step
-  ds_p->scale1 = R_ScaleFromGlobalAngle (viewangle + xtoviewangle[start]);
 
-  rw_scale = FixedToRendFixed(ds_p->scale1);
+  // [Alaux] When using multithreading with load balancing, when the slabs are resized,
+  // the walls may shimmer because the texture-mapping parameters differ slightly
+  // depending on where the wall begins and ends on the screen
+  //
+  // To mitigate this, we calculate the scales at the edges of the wall (which are the same for all slabs)
+  // and use the step between them to calculate the scales at the edges
+  // of the slice of wall that this slab is going to draw
 
   if (stop > start)
     {
-      ds_p->scale2 = R_ScaleFromGlobalAngle (viewangle + xtoviewangle[stop]);
+      const rend_fixed_t
+        scale1 = FixedToRendFixed(R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstart])),
+        scale2 = FixedToRendFixed(R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstop]));
 
       ds_p->scalestep = rw_scalestep =
-        FixedToRendFixed(ds_p->scale2 - ds_p->scale1) / (stop - start);
+        (scale2 - scale1) / (wallstop - wallstart);
+
+      rw_scale = scale1 + rw_scalestep * (start - wallstart);
+
+      ds_p->scale1 = RendFixedToFixed(rw_scale);
+      ds_p->scale2 = RendFixedToFixed(scale2 - rw_scalestep * (wallstop - stop));
     }
   else
     {
+      ds_p->scale1 = R_ScaleFromGlobalAngle (viewangle + xtoviewangle[start]);
       ds_p->scale2 = ds_p->scale1;
+
       ds_p->scalestep = rw_scalestep = 0;
+
+      rw_scale = FixedToRendFixed(ds_p->scale1);
     }
 
   // calculate texture boundaries
