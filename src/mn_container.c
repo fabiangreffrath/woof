@@ -181,17 +181,9 @@ static int ResolveLength(const mn_length_t *length, int base, int fallback)
 // keeps the label-width geometry.
 static int ResolveValueColumn(const mn_menu_t *menu, int label_width)
 {
-    const int width = menu->viewport.w;
-
-    switch (menu->layout.value_column.unit)
-    {
-        case MN_UNIT_PX:
-            return width - menu->layout.value_column.value;
-        case MN_UNIT_PERCENT:
-            return width - width * menu->layout.value_column.value / 100;
-        default:
-            return label_width + 12;
-    }
+    return menu->viewport.w
+           - ResolveLength(&menu->layout.value_column, menu->viewport.w,
+                           label_width + 12);
 }
 
 static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
@@ -294,11 +286,10 @@ static void LayoutMenu(mn_menu_t *menu)
     // with the non-widescreen part centered by video.deltaw.
     const int avail = video.unscaledw;
 
-    // Margins and the layout bounds resolve percentages against the full
-    // logical width, like CSS margins against the containing block.
+    // Margins and max_width resolve percentages against the full logical
+    // width, like CSS margins against the containing block.
     const int margin_left = ResolveLength(&menu->layout.margin_left, avail, 12);
     const int margin_right = ResolveLength(&menu->layout.margin_right, avail, 12);
-    const int min_width = ResolveLength(&menu->layout.min_width, avail, 0);
     const int max_width = ResolveLength(&menu->layout.max_width, avail, 0);
 
     int width = avail - margin_left - margin_right;
@@ -306,12 +297,6 @@ static void LayoutMenu(mn_menu_t *menu)
     if (max_width > 0 && width > max_width)
     {
         width = max_width;
-    }
-
-    // As in CSS, the minimum wins when both bounds conflict.
-    if (min_width > 0 && width < min_width)
-    {
-        width = MIN(min_width, avail);
     }
 
     width = CLAMP(width, 0, avail);
@@ -335,22 +320,9 @@ static void LayoutMenu(mn_menu_t *menu)
 
     if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
     {
-        // Hint sizes resolve percentages against the content box.
-        const int gap = menu->layout.hint_gap > 0 ? menu->layout.hint_gap : 16;
-        const int hint_min =
-            ResolveLength(&menu->layout.hint_min_width, width, 96);
-        const int hint_max =
-            ResolveLength(&menu->layout.hint_max_width, width, 0);
+        const int gap = 16;
+        int hint_w = MAX(96, width / 3);
 
-        int hint_w =
-            ResolveLength(&menu->layout.hint_width, width, MAX(96, width / 3));
-
-        if (hint_max > 0)
-        {
-            hint_w = MIN(hint_w, hint_max);
-        }
-
-        hint_w = MAX(hint_w, hint_min);
         hint_w = CLAMP(hint_w, 0, MAX(0, width - gap));
 
         // Check if items column would be too narrow
@@ -1451,7 +1423,9 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         return;
     }
 
-    V_ShadeRect(ctx->x + video.deltaw, ctx->y, ctx->w, ctx->h, 60);
+    V_ShadeRect(ctx->x + video.deltaw, ctx->y,
+                (item->type == ItemType_Input) ? ctx->value_x - ctx->x : ctx->w,
+                ctx->h, 60);
 
     byte *cr = ctx->disabled   ? cr_dark
                : ctx->active   ? xlat[CR_GRAY].table
@@ -1512,14 +1486,10 @@ static void DrawItems(const mn_menu_t *menu)
 
         item->draw_value_x = value_x;
 
-        const int rect_w = (item->type == ItemType_Input)
-                               ? item->rect.w - menu->layout.value_column.value
-                               : item->rect.w;
-
         mn_draw_ctx_t ctx = {
             .x = x,
             .y = y,
-            .w = rect_w,
+            .w = item->rect.w,
             .h = item->rect.h,
             .value_x = value_x,
             .mouse_x = last_mouse_x,

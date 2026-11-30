@@ -977,8 +977,10 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const input_t *inputs = M_Input(item->input_id);
     const int count = array_size(inputs);
 
-    const int seg_w =
-        ((item->rect.w - ctx->w) - INPUT_SEG_NUM * MN_PAD) / INPUT_SEG_NUM;
+    // The value area spans from the value column to the right edge of the
+    // items box.
+    const int w = (ctx->x + ctx->w) - ctx->value_x;
+    const int seg_w = (w - INPUT_SEG_NUM * MN_PAD) / INPUT_SEG_NUM;
     int x = ctx->value_x + MN_PAD;
 
     for (int i = 0; i < INPUT_SEG_NUM; ++i)

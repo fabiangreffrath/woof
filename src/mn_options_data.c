@@ -461,9 +461,8 @@ mn_menu_t input_bindings_menu = {
     .title_text = "Input Bindings",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
-    .layout = {.max_width = MN_PX(400),
-               .items_min_width = MN_PX(300),
-               .value_column = MN_PX(200),
+    .layout = {.max_width = MN_PX(350),
+               .value_column = MN_PCT(70),
                .item_spacing = 1},
     .pages = input_bindings_pages,
     .num_pages = arrlen(input_bindings_pages),
@@ -785,7 +784,7 @@ static mn_item_t automap_items[] = {
 static const char *newgame_stings[] = {"Classic", "Extended"};
 static const char *menu_hints_stings[] = {"Off", "Auto"};
 static const char *menu_help_strings[] = {
-    "Off", "Auto", "Always Keyboard", "Always Gamepad"
+    "Off", "Auto", "Keyboard", "Gamepad"
 };
 static const char *endoom_strings[] = {"Off", "PWAD Only", "Always"};
 

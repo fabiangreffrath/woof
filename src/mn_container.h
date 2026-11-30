@@ -177,22 +177,17 @@ typedef struct
 #define MN_PX(v)  {.value = (v), .unit = MN_UNIT_PX}
 #define MN_PCT(v) {.value = (v), .unit = MN_UNIT_PERCENT}
 
-// Margins and the layout width resolve percentages against the full logical
-// screen width, hint sizes resolve them against the resulting content box.
+// Margins and max_width resolve percentages against the full logical screen
+// width; items_min_width resolves against the resulting content box.
 // value_column is the distance from the right edge of the items box to the
 // item values. MN_UNIT_AUTO fields keep the original hard-coded geometry.
 typedef struct
 {
     mn_length_t margin_left;
     mn_length_t margin_right;
-    mn_length_t min_width;
     mn_length_t max_width;
     mn_length_t value_column;
-    mn_length_t hint_width;
-    mn_length_t hint_min_width;
-    mn_length_t hint_max_width;
     mn_length_t items_min_width;
-    int hint_gap;
     int item_spacing;
 } mn_layout_t;
 
