@@ -106,7 +106,6 @@ static THREADLOCAL fixed_t viewx_trans, viewy_trans;
 
 fixed_t *yslope = NULL;
 
-// [Nugget] Sky projection
 skyprojection_t sky_projection;
 static angle_t *xtoskyangle;
 
@@ -217,7 +216,6 @@ static void R_AllocPlaneBuffers(void)
 //
 void R_InitPlanes (void)
 {
-  // [Nugget] Sky projection
   xtoskyangle = (sky_projection == SKYPROJ_LINEAR) ? linearskyangle : xtoviewangle;
   skytran = W_CacheLumpName("SKYTRAN", PU_STATIC);
 
@@ -675,7 +673,6 @@ static void DrawSkyTex(visplane_t *pl, sky_t *sky, skytex_t *skytex)
 
     const angle_t an = viewangle + deltax;
 
-    // [Nugget] Sky projection
     const fixed_t base_iscale = dc_iscale;
 
     for (int x = pl->minx; x <= pl->maxx; x++)
@@ -684,7 +681,7 @@ static void DrawSkyTex(visplane_t *pl, sky_t *sky, skytex_t *skytex)
         dc_yl = pl->top[x];
         dc_yh = pl->bottom[x];
 
-        // [Nugget] Sky projection
+        // [Alaux]
         if (sky_projection == SKYPROJ_CYLINDRICAL)
         {
             dc_iscale = FixedMul(base_iscale, finecosine[xtoviewangle[x] >> ANGLETOFINESHIFT]);
@@ -721,10 +718,10 @@ static void DrawSkyDef(visplane_t *pl, sky_t *sky)
     {
         // Special tranmap to avoid custom render path to render sky
         // transparently. See id24 SKYDEFS spec.
-        tranmap = skytran;
+        dc_tranmap = skytran;
         colfunc = R_DrawTLColumn;
         DrawSkyTex(pl, sky, &sky->foreground);
-        tranmap = main_tranmap;
+        dc_tranmap = main_tranmap;
         colfunc = R_DrawColumn;
     }
 }
@@ -795,11 +792,6 @@ static void do_draw_plane(visplane_t *pl)
     }
 
     planeheight = abs(pl->height - viewz);
-
-    if (adjust_aspect)
-    {
-        planeheight = FixedMul(planeheight, video.aspect_v_factor);
-    }
 
     // No rows were marked for this plane.
     if (pl->maxy < 0)

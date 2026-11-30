@@ -189,7 +189,7 @@ void R_RenderMaskedSegRange(drawseg_t *ds, int x1, int x2)
   if (line->tranmap)
   {
     colfunc = R_DrawTLColumn;
-    tranmap = line->tranmap;
+    dc_tranmap = line->tranmap;
   }
   // killough 4/11/98: end translucent 2s normal code
 
