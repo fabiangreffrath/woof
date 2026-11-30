@@ -106,6 +106,45 @@ static void OptionSetValue(mn_item_t *item, int value)
     MN_ContainerItemChanged(item);
 }
 
+static boolean ItemIsFloat(const mn_item_t *item)
+{
+    return item->def && item->def->type == cfg_float;
+}
+
+static double ItemMinF(const mn_item_t *item)
+{
+    return item->def ? item->def->float_limit.min : 0.0;
+}
+
+static double ItemMaxF(const mn_item_t *item)
+{
+    return item->def ? item->def->float_limit.max : 1.0;
+}
+
+static double OptionValueF(const mn_item_t *item)
+{
+    return item->def ? *item->def->location.d : 0.0;
+}
+
+static void OptionSetValueF(mn_item_t *item, double value)
+{
+    if (!item->def)
+    {
+        return;
+    }
+
+    value = CLAMP(value, ItemMinF(item), ItemMaxF(item));
+
+    if (*item->def->location.d == value)
+    {
+        return;
+    }
+
+    *item->def->location.d = value;
+    M_StartSound(sfx_mnusli);
+    MN_ContainerItemChanged(item);
+}
+
 enum
 {
     SLIDER_PATCH_W = 8,
@@ -126,8 +165,9 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
     const int size = item->slider_size ? item->slider_size : 8;
     const int bar_x = item->draw_value_x + SLIDER_PATCH_W + MN_PAD;
     const int bar_w = size * SLIDER_PATCH_W;
-    const int min = ItemMin(item);
-    const int max = ItemMax(item);
+    const boolean is_float = ItemIsFloat(item);
+    const double min = is_float ? ItemMinF(item) : ItemMin(item);
+    const double max = is_float ? ItemMaxF(item) : ItemMax(item);
 
     if (bar_w <= 0 || max <= min)
     {
@@ -135,9 +175,16 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
     }
 
     const int rel = mouse_x - video.deltaw - bar_x;
-    const int value = min + rel * (max - min) / bar_w;
+    const double value = min + rel * (max - min) / bar_w;
 
-    OptionSetValue(item, value);
+    if (is_float)
+    {
+        OptionSetValueF(item, value);
+    }
+    else
+    {
+        OptionSetValue(item, (int)value);
+    }
 }
 
 static byte *ValueColor(const mn_draw_ctx_t *ctx)
@@ -225,6 +272,22 @@ static void ValueFormat(const mn_item_t *item, char *buffer, int size)
         return;
     }
 
+    if (ItemIsFloat(item))
+    {
+        const double value = OptionValueF(item);
+
+        if (item->suffix)
+        {
+            M_snprintf(buffer, size, "%.2f %s", value, item->suffix);
+        }
+        else
+        {
+            M_snprintf(buffer, size, "%.2f", value);
+        }
+
+        return;
+    }
+
     const int value = OptionValue(item);
 
     if (item->choices && value >= 0 && value < item->num_choices)
@@ -263,7 +326,14 @@ static void ValueEditEnd(mn_item_t *item, boolean commit)
 
     if (commit && item->gather_count)
     {
-        OptionSetValue(item, atoi(item->gather));
+        if (ItemIsFloat(item))
+        {
+            OptionSetValueF(item, strtod(item->gather, NULL));
+        }
+        else
+        {
+            OptionSetValue(item, atoi(item->gather));
+        }
     }
 
     item->gathering = false;
@@ -288,7 +358,9 @@ static void ValueEditKey(mn_item_t *item, menu_action_t action, int ch)
             ValueEditEnd(item, false);
         }
     }
-    else if ((ch >= '0' && ch <= '9') || (ch == '-' && item->gather_count == 0))
+    else if ((ch >= '0' && ch <= '9') || (ch == '-' && item->gather_count == 0)
+             || (ch == '.' && ItemIsFloat(item)
+                 && !strchr(item->gather, '.')))
     {
         if (item->gather_count < (int)sizeof(item->gather) - 1)
         {
@@ -787,11 +859,33 @@ enum
     SLIDER_STEP_MAX_REPEAT = 60,
 };
 
-static int SliderStep(mn_item_t *item, boolean right)
+static double SliderBaseStep(const mn_item_t *item)
+{
+    if (item->slider_step > 0)
+    {
+        return item->slider_step;
+    }
+
+    if (ItemIsFloat(item))
+    {
+        const double range = ItemMaxF(item) - ItemMinF(item);
+
+        // Float sliders step by 1/64 of their range unless a step is set.
+        return range > 0 ? range / 64 : 1;
+    }
+
+    return 1;
+}
+
+static double SliderStep(mn_item_t *item, boolean right)
 {
     const int now = I_GetTimeMS();
     const int dir = right ? 1 : -1;
-    const int cap = (ItemMax(item) - ItemMin(item)) / SLIDER_STEP_RANGE_DIV;
+    const double base = SliderBaseStep(item);
+    const double range = ItemIsFloat(item)
+                             ? ItemMaxF(item) - ItemMinF(item)
+                             : ItemMax(item) - ItemMin(item);
+    const double cap = MAX(base, range / SLIDER_STEP_RANGE_DIV);
 
     if (item->step_dir == dir && now - item->step_ms <= SLIDER_STEP_GAP_MS)
     {
@@ -806,7 +900,7 @@ static int SliderStep(mn_item_t *item, boolean right)
     item->step_dir = dir;
     item->step_ms = now;
 
-    int step = 1;
+    double step = base;
 
     for (int i = 0;
          i < item->step_repeat / SLIDER_STEP_LEVEL_REPEATS && step < cap; ++i)
@@ -814,15 +908,16 @@ static int SliderStep(mn_item_t *item, boolean right)
         step *= 2;
     }
 
-    return MIN(step, MAX(1, cap));
+    return MIN(step, cap);
 }
 
 static void DrawThermo(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
     const int size = item->slider_size ? item->slider_size : 8;
-    const int value = OptionValue(item);
-    const int min = ItemMin(item);
-    const int max = ItemMax(item);
+    const boolean is_float = ItemIsFloat(item);
+    const double value = is_float ? OptionValueF(item) : OptionValue(item);
+    const double min = is_float ? ItemMinF(item) : ItemMin(item);
+    const double max = is_float ? ItemMaxF(item) : ItemMax(item);
     byte *cr = ctx->disabled                    ? cr_dark
                : (ctx->selected || ctx->active) ? xlat[CR_BRIGHT].table
                                                 : NULL;
@@ -844,7 +939,8 @@ static void DrawThermo(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     if (max > min)
     {
-        const int dot = (value - min) * size * SLIDER_PATCH_W / (max - min);
+        const int dot =
+            (int)((value - min) * size * SLIDER_PATCH_W / (max - min));
 
         V_DrawPatchTranslated(ctx->value_x + SLIDER_PATCH_W + dot, ctx->y,
                               V_CachePatchName("M_THERMO", PU_CACHE), cr);
@@ -897,9 +993,19 @@ static boolean SliderRespond(mn_item_t *item, menu_action_t action, int ch)
     }
 
     const boolean right = (action == MENU_RIGHT);
-    const int step = SliderStep(item, right);
+    const double step = SliderStep(item, right);
 
-    OptionSetValue(item, OptionValue(item) + (right ? step : -step));
+    if (ItemIsFloat(item))
+    {
+        OptionSetValueF(item, OptionValueF(item) + (right ? step : -step));
+    }
+    else
+    {
+        const int istep = (int)step;
+
+        OptionSetValue(item, OptionValue(item) + (right ? istep : -istep));
+    }
+
     return true;
 }
 
@@ -1452,44 +1558,10 @@ void MN_OptionsUpdateGamepad(void)
     I_ResetGamepad();
 }
 
-#define MS_TIME_STRINGS_SIZE (100 + 1)
-
-void MN_GetMsTimeStrings(mn_item_t *item)
-{
-    static const char *strings[MS_TIME_STRINGS_SIZE];
-    char buf[8];
-
-    for (int i = 0; i < MS_TIME_STRINGS_SIZE; ++i)
-    {
-        M_snprintf(buf, sizeof(buf), "%d ms", i * 10);
-        strings[i] = M_StringDuplicate(buf);
-    }
-
-    item->choices = strings;
-    item->num_choices = MS_TIME_STRINGS_SIZE;
-}
-
 void MN_OptionsUpdateRumble(void)
 {
     I_UpdateRumbleEnabled();
     I_RumbleMenuFeedback();
-}
-
-#define MOVEMENT_SENSITIVITY_STRINGS_SIZE (40 + 1)
-
-void MN_GetMovementSensitivityStrings(mn_item_t *item)
-{
-    static const char *strings[MOVEMENT_SENSITIVITY_STRINGS_SIZE];
-    char buf[8];
-
-    for (int i = 0; i < MOVEMENT_SENSITIVITY_STRINGS_SIZE; i++)
-    {
-        M_snprintf(buf, sizeof(buf), "%1d.%1d", i / 10, i % 10);
-        strings[i] = M_StringDuplicate(buf);
-    }
-
-    item->choices = strings;
-    item->num_choices = MOVEMENT_SENSITIVITY_STRINGS_SIZE;
 }
 
 static void UpdateGyroItems(void)
@@ -1515,42 +1587,6 @@ void MN_OptionsUpdateGyroAiming(void)
     UpdateGyroItems();
     I_SetSensorsEnabled(I_GyroEnabled());
     I_ResetGamepad();
-}
-
-#define GYRO_SENS_STRINGS_SIZE (500 + 1)
-
-void MN_GetGyroSensitivityStrings(mn_item_t *item)
-{
-    static const char *strings[GYRO_SENS_STRINGS_SIZE];
-    char buf[8];
-
-    for (int i = 0; i < GYRO_SENS_STRINGS_SIZE; i++)
-    {
-        M_snprintf(buf, sizeof(buf), "%1d.%1d", i / 10, i % 10);
-        strings[i] = M_StringDuplicate(buf);
-    }
-    
-    item->choices = strings;
-    item->num_choices = GYRO_SENS_STRINGS_SIZE;
-}
-
-#define GYRO_ACCEL_STRINGS_SIZE (200 + 1)
-
-void MN_GetGyroAccelStrings(mn_item_t *item)
-{
-    static const char *strings[GYRO_ACCEL_STRINGS_SIZE] = {
-        "", "", "", "", "", "", "", "", "", "", "Off"
-    };
-    char buf[8];
-
-    for (int i = 11; i < GYRO_ACCEL_STRINGS_SIZE; i++)
-    {
-        M_snprintf(buf, sizeof(buf), "%1d.%1d", i / 10, i % 10);
-        strings[i] = M_StringDuplicate(buf);
-    }
-    
-    item->choices = strings;
-    item->num_choices = GYRO_ACCEL_STRINGS_SIZE;
 }
 
 void MN_OptionsUpdateGyroSteadying(void)

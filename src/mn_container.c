@@ -627,6 +627,15 @@ static void ResetItem(mn_menu_t *menu, int index)
                 *def->current.i = *def->location.i;
             }
         }
+        else if (def->type == cfg_float)
+        {
+            *def->location.d = def->defaultvalue.dvalue;
+
+            if (def->current.d)
+            {
+                *def->current.d = *def->location.d;
+            }
+        }
         else if (def->type == cfg_string)
         {
             free(*def->location.s);

@@ -92,6 +92,7 @@ struct mn_item_s
         int slider_size;
         int choice_size;
     };
+    double slider_step; // 0 = item-type default
     int offset;
     mn_item_flags_t flags;
     const char *description;
@@ -109,7 +110,7 @@ struct mn_item_s
 
     boolean gathering;
     int gather_count;
-    char gather[8];
+    char gather[16];
 
     boolean disabled;
     boolean action_pending;

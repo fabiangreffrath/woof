@@ -66,7 +66,7 @@
      .description = (desc)}
 
 #define MN_SLIDER_INTERNAL(label_, cfg_, get_choices_, choices_, num_choices_, \
-                           flags_, action_, suffix_, desc_)                    \
+                           flags_, action_, suffix_, step_, desc_)             \
     {.label = (label_),                                                        \
      .cfg = (cfg_),                                                            \
      .type = ItemType_Slider,                                                  \
@@ -74,36 +74,45 @@
      .choices = (choices_),                                                    \
      .num_choices = (num_choices_),                                            \
      .slider_size = MN_SLIDER_SIZE,                                            \
+     .slider_step = (step_),                                                   \
      .flags = (flags_),                                                        \
      .action = (action_),                                                      \
      .suffix = (suffix_),                                                      \
      .description = (desc_)}
 
 #define MN_SLIDER(lbl, key, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, 0, desc)
+
+#define MN_SLIDER_STEP(lbl, key, step, desc) \
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, step, desc)
+
+#define MN_SLIDER_STEP_ACT(lbl, key, step, act, desc) \
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, step, desc)
 
 #define MN_SLIDER_STR(lbl, key, strs, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, NULL, NULL, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, NULL, NULL, 0, \
+                       desc)
 
 #define MN_SLIDER_ACT(lbl, key, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, 0, desc)
 
 #define MN_SLIDER_ACT_SUFFIX(lbl, key, act, sfx, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, sfx, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, sfx, 0, desc)
 
 #define MN_SLIDER_ACT_STR(lbl, key, strs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, \
+                       desc)
 
 #define MN_SLIDER_ACT_STR_DEFER(lbl, key, strs, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), \
-                       MN_ITEM_DEFER_ACTION, act, NULL, desc)
+                       MN_ITEM_DEFER_ACTION, act, NULL, 0, desc)
 
 #define MN_SLIDER_ACT_DYN(lbl, key, getstrs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, desc)
+    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, desc)
 
 #define MN_SLIDER_ACT_DYN_DEFER(lbl, key, getstrs, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, MN_ITEM_DEFER_ACTION, \
-                       act, NULL, desc)
+                       act, NULL, 0, desc)
 
 static const char *window_mode_strings[] = {"Windowed", "Borderless"};
 static const char *widescreen_strings[] = {
@@ -228,9 +237,6 @@ static const char *extra_music_strings[] = {"Off", "Remix", "Original"};
 static const char *equalizer_preset_strings[] = {
     "Off", "Classical", "Rock", "Vocal"
 };
-static const char *percent_strings[] = {
-    "Off", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"
-};
 
 static mn_item_t audio_general_items[] = {
     MN_SLIDER_ACT("Sound Volume", "sfx_volume", MN_OptionsUpdateSfxVolume, NULL),
@@ -245,10 +251,8 @@ static mn_item_t audio_general_items[] = {
     MN_TOGGLE_ACT(
         "  Headphones Mode", "snd_hrtf", MN_OptionsSetSoundModule,
         "Headphones Mode\n\nEnables HRTF for better 3D audio on headphones."),
-    // !!! TODO Should be On/Off
-    MN_SLIDER_ACT_STR_DEFER(
-        "  Doppler Effect", "snd_doppler", percent_strings,
-        MN_OptionsSetSoundModule,
+    MN_TOGGLE_ACT(
+        "  Doppler Effect", "snd_doppler", MN_OptionsSetSoundModule,
         "Doppler Effect\n\nSimulates pitch shift from moving sound sources."),
     MN_CHOICE_ACT("Extra Soundtrack", "extra_music", extra_music_strings,
                   MN_OptionsRestartMusic, NULL),
@@ -499,14 +503,6 @@ static const char *layout_strings[] = {
     "Flick Stick Southpaw",
 };
 
-static const char *curve_strings[] = {
-    "",       "",    "",    "",        "",    "",    "",
-    "",       "",    "", // Dummy values, start at 1.0.
-    "Linear", "1.1", "1.2", "1.3",     "1.4", "1.5", "1.6",
-    "1.7",    "1.8", "1.9", "Squared", "2.1", "2.2", "2.3",
-    "2.4",    "2.5", "2.6", "2.7",     "2.8", "2.9", "Cubed"
-};
-
 static mn_item_t gamepad_items[] = {
     {.label = "Device",
      .cfg = "joy_device",
@@ -530,20 +526,20 @@ static mn_item_t gamepad_items[] = {
         "  Invert Look", "joy_invert_look", I_ResetGamepad,
         "Invert Look\n\nInverts vertical camera look direction."),
     MN_SLIDER_ACT(
-        "Extra Turn Speed", "joy_outer_turn_speed", MN_OptionsUpdateGamepad,
+        "Extra Turn Speed", "joy_outer_turn_speed",
+        MN_OptionsUpdateGamepad,
         "Extra Turn Speed\n\nAdditional turn speed when stick is at outer edge."),
-    MN_SLIDER_ACT_DYN(
-        "  Ramp Time", "joy_outer_ramp_time",
-        MN_GetMsTimeStrings, I_ResetGamepad,
+    MN_SLIDER_STEP_ACT(
+        "  Ramp Time", "joy_outer_ramp_time", 0.01, I_ResetGamepad,
         "Extra Ramp Time\n\nTime to reach extra turn speed at outer edge."),
-    MN_SLIDER_ACT_STR(
-        "Response Curve", "joy_camera_curve", curve_strings, I_ResetGamepad,
+    MN_SLIDER_STEP_ACT(
+        "Response Curve", "joy_camera_curve", 0.1, I_ResetGamepad,
         "Response Curve\n\nLinear: Direct stick-to-turn mapping.\n\n"
         "Squared/Cubed: Exponential curves for precision.\n\n"
         "1.1-2.9: Custom exponential curves."),
     MN_SLIDER_ACT_SUFFIX(
-        "Movement Deadzone", "joy_movement_inner_deadzone", I_ResetGamepad,
-        "%", "Movement Deadzone\n\nInner deadzone for movement stick."),
+        "Movement Deadzone", "joy_movement_inner_deadzone", I_ResetGamepad, "%",
+        "Movement Deadzone\n\nInner deadzone for movement stick."),
     MN_SLIDER_ACT_SUFFIX(
         "Camera Deadzone", "joy_camera_inner_deadzone", I_ResetGamepad, "%",
         "Camera Deadzone\n\nInner deadzone for camera stick."),
@@ -564,6 +560,10 @@ static const char *gyro_action_strings[] = {
     "Reset / Invert Gyro"
 };
 
+static const char *gyro_stick_effect_strings[] = {
+    "None", "Disable Gyro", "Enable Gyro"
+};
+
 static mn_item_t gyro_items[] = {
     MN_TOGGLE_ACT("Gyro Aiming", "gyro_enable", MN_OptionsUpdateGyroAiming,
         "Gyro Aiming\n\nEnables motion-controlled aiming using gyroscope."),
@@ -574,35 +574,33 @@ static mn_item_t gyro_items[] = {
                     "controller on a flat surface."},
     MN_CHOICE_ACT("Button Mode", "gyro_button_action",
                   gyro_action_strings, I_ResetGamepad, NULL),
-    MN_CHOICE_ACT("Camera Stick", "gyro_stick_action",
-                  gyro_action_strings, I_ResetGamepad, NULL),
-    // !!! TODO Stick Effect?
-    MN_CHOICE_ACT("Orientation", "gyro_space",
+    MN_CHOICE_ACT("Stick Effect", "gyro_stick_action",
+                  gyro_stick_effect_strings, I_ResetGamepad, NULL),
+    MN_CHOICE_ACT(
+        "Orientation", "gyro_space",
         gyro_space_strings, I_ResetGamepad,
         "Gyro Orientation\n\nLocal: Relative to controller orientation.\n\n"
         "Player: Relative to player view direction."),
-    // !!! TODO Local Roll?
-    MN_SLIDER_ACT_DYN(
-        "Turn Sensitivity", "gyro_turn_sensitivity",
-        MN_GetGyroSensitivityStrings, I_ResetGamepad,
+    MN_CHOICE_ACT(
+        "  Local Roll", "gyro_local_roll",
+        gyro_space_strings, I_ResetGamepad, NULL),
+    MN_SLIDER_STEP_ACT(
+        "Turn Sensitivity", "gyro_turn_sensitivity", 0.1, I_ResetGamepad,
         "Turn Sensitivity\n\nHorizontal gyro aiming sensitivity."),
-    MN_SLIDER_ACT_DYN(
-        "Look Sensitivity", "gyro_look_sensitivity",
-        MN_GetGyroSensitivityStrings, I_ResetGamepad,
+    MN_SLIDER_STEP_ACT(
+        "Look Sensitivity", "gyro_look_sensitivity", 0.1, I_ResetGamepad,
         "Look Sensitivity\n\nVertical gyro aiming sensitivity."),
-    MN_SLIDER_ACT_DYN(
-        "Acceleration", "gyro_acceleration",
-        MN_GetGyroAccelStrings, MN_OptionsUpdateGyroAcceleration,
+    MN_SLIDER_STEP_ACT(
+        "Acceleration", "gyro_acceleration", 0.1, MN_OptionsUpdateGyroAcceleration,
         "Gyro Acceleration\n\nIncreases sensitivity for fast movements."),
-    MN_SLIDER_ACT(
-        "  Lower Threshold", "gyro_accel_min_threshold", I_ResetGamepad,
+    MN_SLIDER_STEP_ACT(
+        "  Lower Threshold", "gyro_accel_min_threshold", 0.1, I_ResetGamepad,
         "Lower Threshold\n\nMinimum speed for acceleration to begin."),
-    MN_SLIDER_ACT(
-        "  Upper Threshold", "gyro_accel_max_threshold", I_ResetGamepad,
+    MN_SLIDER_STEP_ACT(
+        "  Upper Threshold", "gyro_accel_max_threshold", 0.1, I_ResetGamepad,
         "Upper Threshold\n\nMaximum speed for full acceleration."),
-    MN_SLIDER_ACT_DYN(
-        "Steadying", "gyro_smooth_threshold",
-        MN_GetGyroSensitivityStrings, MN_OptionsUpdateGyroSteadying,
+    MN_SLIDER_STEP_ACT(
+        "Steadying", "gyro_smooth_threshold", 0.1, MN_OptionsUpdateGyroSteadying,
         "Gyro Steadying\n\nSmooths small gyro movements for stability."),
 };
 

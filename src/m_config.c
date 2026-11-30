@@ -83,16 +83,28 @@ void M_BindNum(const char *name, void *location, void *current,
                int default_val, int min_val, int max_val, wad_allowed_t wad,
                const char *help)
 {
-    default_t item = { name, {.i = location}, {.i = current},
-                       {.number = default_val}, {min_val, max_val},
-                       cfg_number, wad, help };
+    default_t item = {
+        .name = name,
+        .location = {.i = location},
+        .current = {.i = current},
+        .defaultvalue = {.number = default_val},
+        .limit = {min_val, max_val},
+        .type = cfg_number,
+        .wad_allowed = wad,
+        .help = help
+    };
     array_push(defaults, item);
 }
 
 void M_BindMenuNum(const char *name, void *location, int min_val, int max_val)
 {
-    default_t item = { name, {.i = location}, {0}, {0}, {min_val, max_val},
-                      cfg_menu, wad_no, NULL };
+    default_t item = {
+        .name = name,
+        .location = {.i = location},
+        .limit = {min_val, max_val},
+        .type = cfg_menu,
+        .wad_allowed = wad_no
+    };
     array_push(defaults, item);
 }
 
@@ -105,6 +117,23 @@ void M_BindBool(const char *name, boolean *location, boolean *current,
                 boolean default_val, wad_allowed_t wad, const char *help)
 {
     M_BindNum(name, location, current, (int)default_val, 0, 1, wad, help);
+}
+
+void M_BindFloat(const char *name, double *location, double *current,
+                 double default_val, double min_val, double max_val,
+                 wad_allowed_t wad, const char *help)
+{
+    default_t item = {
+        .name = name,
+        .location = {.d = location},
+        .current = {.d = current},
+        .defaultvalue = {.dvalue = default_val},
+        .float_limit = {min_val, max_val},
+        .type = cfg_float,
+        .wad_allowed = wad,
+        .help = help,
+    };
+    array_push(defaults, item);
 }
 
 void M_BindStr(char *name, const char **location, const char *default_val,
@@ -303,7 +332,11 @@ void M_SaveDefaults(void)
         {
             if ((dp->type == cfg_string
                      ? fprintf(f, "[(\"%s\")]", (char *)dp->defaultvalue.string)
-                     : dp->limit.min == UL
+                     : dp->type == cfg_float
+                        ? fprintf(f, "[%g-%g(%g)]", dp->float_limit.min,
+                                  dp->float_limit.max,
+                                  dp->defaultvalue.dvalue)
+                        : dp->limit.min == UL
                         ? dp->limit.max == UL
                            ? fprintf(f, "[?-?(%d)]", dp->defaultvalue.number)
                            : fprintf(f, "[?-%d(%d)]", dp->limit.max,
@@ -339,12 +372,30 @@ void M_SaveDefaults(void)
                 value.number = *dp->location.i;
             }
         }
+        else if (dp->type == cfg_float)
+        {
+            if (dp->modified)
+            {
+                value.dvalue = dp->orig_default.dvalue;
+            }
+            else
+            {
+                value.dvalue = *dp->location.d;
+            }
+        }
 
         // jff 4/10/98 kill super-hack on pointer value
         //  killough 3/6/98:
         //  use spaces instead of tabs for uniform justification
 
-        if (dp->type != cfg_input)
+        if (dp->type == cfg_float)
+        {
+            if (fprintf(f, "%-*s %g\n", maxlen, dp->name, value.dvalue) == EOF)
+            {
+                goto error;
+            }
+        }
+        else if (dp->type != cfg_input)
         {
             if (dp->type == cfg_number
                     ? fprintf(f, "%-*s %i\n", maxlen, dp->name, value.number) == EOF
@@ -558,6 +609,33 @@ boolean M_ParseOption(const char *p, boolean wad)
             *dp->location.i = parm; // Change default
         }
     }
+    else if (dp->type == cfg_float)
+    {
+        double fparm;
+
+        if (sscanf(strparm, "%lf", &fparm) != 1)
+        {
+            return 1; // Not A Number
+        }
+
+        if (fparm >= dp->float_limit.min && fparm <= dp->float_limit.max)
+        {
+            if (wad)
+            {
+                if (!dp->modified) // First time it's modified by wad
+                {
+                    dp->modified = 1; // Mark it as modified
+                    // Save original default
+                    dp->orig_default.dvalue = *dp->location.d;
+                }
+                if (dp->current.d) // Change current value
+                {
+                    *dp->current.d = fparm;
+                }
+            }
+            *dp->location.d = fparm; // Change default
+        }
+    }
     else if (dp->type == cfg_input)
     {
         char buffer[80];
@@ -691,6 +769,10 @@ void M_LoadDefaults(void)
         else if (dp->type == cfg_number)
         {
             *dp->location.i = dp->defaultvalue.number;
+        }
+        else if (dp->type == cfg_float)
+        {
+            *dp->location.d = dp->defaultvalue.dvalue;
         }
         else if (dp->type == cfg_input)
         {

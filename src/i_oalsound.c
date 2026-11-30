@@ -53,8 +53,7 @@
 
 static int snd_resampler;
 static boolean snd_hrtf;
-static int snd_absorption;
-static int snd_doppler;
+static boolean snd_doppler;
 
 static int oal_snd_module;
 boolean oal_use_doppler;
@@ -253,11 +252,6 @@ void I_OAL_ResetSource2D(int channel)
         return;
     }
 
-    if (oal->EXT_EFX)
-    {
-        alSourcef(oal->sources[channel], AL_AIR_ABSORPTION_FACTOR, 0.0f);
-    }
-
     if (oal->EXT_SOURCE_RADIUS)
     {
         alSourcef(oal->sources[channel], AL_SOURCE_RADIUS, 0.0f);
@@ -277,12 +271,6 @@ void I_OAL_ResetSource3D(int channel, boolean point_source,
     if (!oal)
     {
         return;
-    }
-
-    if (oal->EXT_EFX)
-    {
-        alSourcef(oal->sources[channel], AL_AIR_ABSORPTION_FACTOR,
-                  oal->absorption);
     }
 
     if (oal->EXT_SOURCE_RADIUS)
@@ -330,13 +318,11 @@ static void UpdateUserSoundSettings(void)
 
     if (oal_snd_module == SND_MODULE_3D)
     {
-        oal->absorption = (ALfloat)snd_absorption;
-        alDopplerFactor((ALfloat)snd_doppler / 5.0f);
-        oal_use_doppler = (snd_doppler > 0);
+        alDopplerFactor(snd_doppler ? 1.0f : 0.0f);
+        oal_use_doppler = true;
     }
     else
     {
-        oal->absorption = 0.0f;
         alDopplerFactor(0.0f);
         oal_use_doppler = false;
     }
@@ -433,10 +419,7 @@ void I_OAL_BindSoundVariables(void)
         "[OpenAL 3D] Headphones mode");
     BIND_NUM(snd_resampler, RESAMPLER_LINEAR, RESAMPLER_NEAREST, RESAMPLER_CUBIC,
         "Sound resampler (0 = Nearest; 1 = Linear; 2 = Cubic)");
-    BIND_NUM(snd_absorption, 0, 0, 10,
-        "[OpenAL 3D] Air absorption effect (0 = Off; 10 = Max)");
-    BIND_NUM(snd_doppler, 0, 0, 10,
-        "[OpenAL 3D] Doppler effect (0 = Off; 10 = Max)");
+    BIND_BOOL(snd_doppler, false, "[OpenAL 3D] Doppler effect");
 }
 
 boolean I_OAL_InitSound(int snd_module)

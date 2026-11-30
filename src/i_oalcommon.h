@@ -40,7 +40,6 @@ typedef struct oal_system_s
     boolean SOFT_source_spatialize;
     boolean EXT_EFX;
     boolean EXT_SOURCE_RADIUS;
-    ALfloat absorption;
 } oal_system_t;
 
 extern oal_system_t *oal;
