@@ -89,10 +89,6 @@
 #define MN_SLIDER_STEP_ACT(lbl, key, step, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, step, desc)
 
-#define MN_SLIDER_STR(lbl, key, strs, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, NULL, NULL, 0, \
-                       desc)
-
 #define MN_SLIDER_ACT(lbl, key, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, 0, desc)
 
@@ -102,13 +98,6 @@
 #define MN_SLIDER_ACT_STR(lbl, key, strs, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, \
                        desc)
-
-#define MN_SLIDER_ACT_STR_DEFER(lbl, key, strs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), \
-                       MN_ITEM_DEFER_ACTION, act, NULL, 0, desc)
-
-#define MN_SLIDER_ACT_DYN(lbl, key, getstrs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, desc)
 
 #define MN_SLIDER_ACT_DYN_DEFER(lbl, key, getstrs, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, MN_ITEM_DEFER_ACTION, \
@@ -829,7 +818,7 @@ static mn_item_t gameplay_items[] = {
     MN_TEXT(
         "Player Name", "player_name", MAXPLAYERNAME - 1,
         "Player Name\n\nName shown to other players."),
-    MN_SLIDER_STR(
+    MN_CHOICE(
         "View Bobbing", "view_bobbing_pct", bobbing_pct_strings,
         "View Bobbing\n\nAmount of camera bobbing when moving."),
     MN_TOGGLE("Always Run", "autorun", NULL),
@@ -854,7 +843,7 @@ static mn_item_t gameplay_items[] = {
 static const char *center_weapon_strings[] = {"Off", "Centered", "Bobbing"};
 
 static mn_item_t weapons_items[] = {
-    MN_SLIDER_ACT_STR(
+    MN_CHOICE_ACT(
         "Weapon Bobbing", "weapon_bobbing_pct", bobbing_pct_strings,
         MN_OptionsUpdateCenteredWeaponItem,
         "Weapon Bobbing\n\nAmount of weapon sprite bobbing when moving."),

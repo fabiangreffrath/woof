@@ -284,7 +284,7 @@ void M_SaveDefaults(void)
     // killough 10/98: use executable's name
 
     if (config_help
-        && fprintf(f,
+        && M_fprintf(f,
                    ";%s.cfg format:\n"
                    ";[min-max(default)] description of variable\n"
                    ";* at end indicates variable is settable in wads\n"
@@ -331,23 +331,23 @@ void M_SaveDefaults(void)
         if (config_help)
         {
             if ((dp->type == cfg_string
-                     ? fprintf(f, "[(\"%s\")]", (char *)dp->defaultvalue.string)
+                     ? M_fprintf(f, "[(\"%s\")]", (char *)dp->defaultvalue.string)
                      : dp->type == cfg_float
-                        ? fprintf(f, "[%g-%g(%g)]", dp->float_limit.min,
+                        ? M_fprintf(f, "[%g-%g(%g)]", dp->float_limit.min,
                                   dp->float_limit.max,
                                   dp->defaultvalue.dvalue)
                         : dp->limit.min == UL
                         ? dp->limit.max == UL
-                           ? fprintf(f, "[?-?(%d)]", dp->defaultvalue.number)
-                           : fprintf(f, "[?-%d(%d)]", dp->limit.max,
+                           ? M_fprintf(f, "[?-?(%d)]", dp->defaultvalue.number)
+                           : M_fprintf(f, "[?-%d(%d)]", dp->limit.max,
                                      dp->defaultvalue.number)
                         : dp->limit.max == UL
-                           ? fprintf(f, "[%d-?(%d)]", dp->limit.min,
+                           ? M_fprintf(f, "[%d-?(%d)]", dp->limit.min,
                                      dp->defaultvalue.number)
-                           : fprintf(f, "[%d-%d(%d)]", dp->limit.min, dp->limit.max,
+                           : M_fprintf(f, "[%d-%d(%d)]", dp->limit.min, dp->limit.max,
                                      dp->defaultvalue.number))
                        == EOF
-                || fprintf(f, " %s%s\n", dp->help, dp->wad_allowed ? " *" : "")
+                || M_fprintf(f, " %s%s\n", dp->help, dp->wad_allowed ? " *" : "")
                        == EOF)
             {
                 goto error;
@@ -390,7 +390,7 @@ void M_SaveDefaults(void)
 
         if (dp->type == cfg_float)
         {
-            if (fprintf(f, "%-*s %g\n", maxlen, dp->name, value.dvalue) == EOF)
+            if (M_fprintf(f, "%-*s %g\n", maxlen, dp->name, value.dvalue) == EOF)
             {
                 goto error;
             }
@@ -398,8 +398,8 @@ void M_SaveDefaults(void)
         else if (dp->type != cfg_input)
         {
             if (dp->type == cfg_number
-                    ? fprintf(f, "%-*s %i\n", maxlen, dp->name, value.number) == EOF
-                    : fprintf(f, "%-*s \"%s\"\n", maxlen, dp->name, value.string)
+                    ? M_fprintf(f, "%-*s %i\n", maxlen, dp->name, value.number) == EOF
+                    : M_fprintf(f, "%-*s \"%s\"\n", maxlen, dp->name, value.string)
                           == EOF)
             {
                 goto error;
@@ -411,13 +411,13 @@ void M_SaveDefaults(void)
             int i;
             const input_t *inputs = M_Input(dp->input_id);
 
-            fprintf(f, "%-*s ", maxlen, dp->name);
+            M_fprintf(f, "%-*s ", maxlen, dp->name);
 
             for (i = 0; i < array_size(inputs); ++i)
             {
                 if (i > 0)
                 {
-                    fprintf(f, ", ");
+                    M_fprintf(f, ", ");
                 }
 
                 switch (inputs[i].type)
@@ -444,14 +444,14 @@ void M_SaveDefaults(void)
                                 c = '+';
                             }
 
-                            fprintf(f, "%c", c);
+                            M_fprintf(f, "%c", c);
                         }
                         else
                         {
                             s = M_GetNameForKey(inputs[i].value);
                             if (s)
                             {
-                                fprintf(f, "%s", s);
+                                M_fprintf(f, "%s", s);
                             }
                         }
                         break;
@@ -460,7 +460,7 @@ void M_SaveDefaults(void)
                             s = M_GetNameForMouseB(inputs[i].value);
                             if (s)
                             {
-                                fprintf(f, "%s", s);
+                                M_fprintf(f, "%s", s);
                             }
                         }
                         break;
@@ -469,7 +469,7 @@ void M_SaveDefaults(void)
                             s = M_GetNameForJoyB(inputs[i].value);
                             if (s)
                             {
-                                fprintf(f, "%s", s);
+                                M_fprintf(f, "%s", s);
                             }
                         }
                         break;
@@ -480,10 +480,10 @@ void M_SaveDefaults(void)
 
             if (i == 0)
             {
-                fprintf(f, "%s", "NONE");
+                M_fprintf(f, "%s", "NONE");
             }
 
-            fprintf(f, "\n");
+            M_fprintf(f, "\n");
         }
     }
 
