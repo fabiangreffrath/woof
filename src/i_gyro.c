@@ -822,8 +822,8 @@ void I_BindGyroVaribales(void)
     BIND_NUM(gyro_stick_action,
         ACTION_NONE, ACTION_NONE, ACTION_ENABLE,
         "Camera stick action (0 = None; 1 = Disable Gyro; 2 = Enable Gyro)");
-    BIND_FLOAT(gyro_turn_sensitivity, 0.25, 0.0, 20.0, "Gyro turn sensitivity");
-    BIND_FLOAT(gyro_look_sensitivity, 0.25, 0.0, 20.0, "Gyro look sensitivity");
+    BIND_FLOAT(gyro_turn_sensitivity, 2.5, 0.0, 20.0, "Gyro turn sensitivity");
+    BIND_FLOAT(gyro_look_sensitivity, 2.5, 0.0, 20.0, "Gyro look sensitivity");
     BIND_FLOAT(gyro_acceleration, 1.0, 1.0, 20.0, "Gyro acceleration multiplier");
     BIND_NUM(gyro_accel_min_threshold, 0, 0, 300,
         "Lower threshold for applying gyro acceleration [degrees/second]");

@@ -66,6 +66,7 @@ boolean M_StringCaseEndsWith(const char *s, const char *suffix);
 int M_vsnprintf(char *buf, size_t buf_len, const char *s, va_list args) PRINTF_ATTR(3, 0);
 int M_snprintf(char *buf, size_t buf_len, const char *s, ...) PRINTF_ATTR(3, 4);
 char *M_strcasestr(const char *haystack, const char *needle);
+double M_strtod(const char *str, char **endp);
 
 void M_CopyLumpName(char *dest, const char *src);
 char *AddDefaultExtension(const char *path, const char *ext);

@@ -328,7 +328,7 @@ static void ValueEditEnd(mn_item_t *item, boolean commit)
     {
         if (ItemIsFloat(item))
         {
-            OptionSetValueF(item, strtod(item->gather, NULL));
+            OptionSetValueF(item, M_strtod(item->gather, NULL));
         }
         else
         {

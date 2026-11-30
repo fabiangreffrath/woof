@@ -319,12 +319,7 @@ static void UpdateUserSoundSettings(void)
     if (oal_snd_module == SND_MODULE_3D)
     {
         alDopplerFactor(snd_doppler ? 1.0f : 0.0f);
-        oal_use_doppler = true;
-    }
-    else
-    {
-        alDopplerFactor(0.0f);
-        oal_use_doppler = false;
+        oal_use_doppler = snd_doppler;
     }
 }
 

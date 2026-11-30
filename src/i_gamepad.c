@@ -519,8 +519,6 @@ void I_BindGamepadVariables(void)
         "Movement type (0 = Normalized; 1 = Faster Diagonals)");
     BIND_NUM(joy_movement_curve, 10, 10, 30,
         "Movement response curve (10 = Linear; 20 = Squared; 30 = Cubed)");
-    // BIND_NUM(joy_camera_curve, 20, 10, 30,
-    //     "Camera response curve (10 = Linear; 20 = Squared; 30 = Cubed)");
     BIND_FLOAT(joy_camera_curve, 2.0, 1.0, 3.0,
         "Camera response curve (1.0 = Linear; 2.0 = Squared; 3.0 = Cubed)");
     BIND_NUM(joy_movement_deadzone_type, 1, 0, 1,

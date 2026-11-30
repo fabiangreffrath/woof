@@ -549,6 +549,8 @@ static mn_item_t gamepad_items[] = {
 
 static const char *gyro_space_strings[] = {"Local", "Player"};
 
+static const char *gyro_local_roll_strings[] = {"Off", "On", "Player"};
+
 static const char *gyro_action_strings[] = {
     "None",
     "Disable Gyro",
@@ -583,7 +585,7 @@ static mn_item_t gyro_items[] = {
         "Player: Relative to player view direction."),
     MN_CHOICE_ACT(
         "  Local Roll", "gyro_local_roll",
-        gyro_space_strings, I_ResetGamepad, NULL),
+        gyro_local_roll_strings, I_ResetGamepad, NULL),
     MN_SLIDER_STEP_ACT(
         "Turn Sensitivity", "gyro_turn_sensitivity", 0.1, I_ResetGamepad,
         "Turn Sensitivity\n\nHorizontal gyro aiming sensitivity."),
