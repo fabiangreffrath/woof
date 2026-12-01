@@ -50,8 +50,8 @@ int joy_device, last_joy_device;
 joy_platform_t joy_platform;
 joy_confirm_t joy_confirm;
 static int joy_stick_layout;
-static int joy_forward_sensitivity;
-static int joy_strafe_sensitivity;
+static double joy_forward_sensitivity;
+static double joy_strafe_sensitivity;
 static int joy_turn_speed;
 static int joy_look_speed;
 static int joy_outer_turn_speed;
@@ -459,8 +459,8 @@ static void RefreshSettings(void)
     CalcMovement = axes_func[joy_movement_deadzone_type];
     CalcCamera = axes_func[joy_camera_deadzone_type];
 
-    movement.x.sens = joy_strafe_sensitivity / 10.0f;
-    movement.y.sens = joy_forward_sensitivity / 10.0f;
+    movement.x.sens = joy_strafe_sensitivity;
+    movement.y.sens = joy_forward_sensitivity;
 
     camera.x.sens = joy_turn_speed / (float)DEFAULT_SPEED;
     camera.y.sens = joy_look_speed / (float)DEFAULT_SPEED;
@@ -501,10 +501,10 @@ void I_BindGamepadVariables(void)
     BIND_NUM(joy_stick_layout, LAYOUT_DEFAULT, 0, NUM_LAYOUTS - 1,
         "Analog stick layout (0 = Off; 1 = Default; 2 = Southpaw; 3 = Legacy; "
         "4 = Legacy Southpaw; 5 = Flick Stick; 6 = Flick Stick Southpaw)");
-    BIND_NUM(joy_forward_sensitivity, 10, 0, 40,
-        "Forward sensitivity (0 = 0.0x; 40 = 4.0x)");
-    BIND_NUM(joy_strafe_sensitivity, 10, 0, 40,
-        "Strafe sensitivity (0 = 0.0x; 40 = 4.0x)");
+    BIND_FLOAT(joy_forward_sensitivity, 1.0, 0.0, 4.0,
+        "Forward sensitivity");
+    BIND_FLOAT(joy_strafe_sensitivity, 1.0, 0.0, 4.0,
+        "Strafe sensitivity");
     BIND_NUM(joy_turn_speed, DEFAULT_SPEED, 0, 720,
         "Turn speed [degrees/second]");
     BIND_NUM(joy_look_speed, DEFAULT_SPEED * 9 / 16, 0, 720,
