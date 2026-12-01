@@ -65,6 +65,17 @@
      .action = (act),                           \
      .description = (desc)}
 
+#define MN_CHOICE_ACT_DEFER(lbl, key, strs, act, desc) \
+    {.label = (lbl),                                   \
+     .cfg = (key),                                     \
+     .type = ItemType_Choice,                          \
+     .choices = (strs),                                \
+     .num_choices = arrlen(strs),                      \
+     .choice_size = MN_CHOICE_SIZE,                    \
+     .action = (act),                                  \
+     .flags = MN_ITEM_DEFER_ACTION,                    \
+     .description = (desc)}
+
 #define MN_SLIDER_INTERNAL(label_, cfg_, get_choices_, choices_, num_choices_, \
                            flags_, action_, suffix_, step_, desc_)             \
     {.label = (label_),                                                        \
@@ -289,7 +300,7 @@ static mn_item_t audio_advanced_items[] = {
     MN_SLIDER_ACT_SUFFIX(
         "  OPL3 Gain", "opl_gain", MN_OptionsUpdateMusicVolume, "dB",
         "OPL3 Gain\n\nAdjusts OPL3 FM synthesis volume in decibels."),
-    MN_CHOICE_ACT(
+    MN_CHOICE_ACT_DEFER(
         "MIDI Reset Type", "midi_reset_type", native_midi_reset_strings,
         MN_OptionsSetMidiPlayer,
         "MIDI Reset Type\n\nNo SysEx: No reset sent.\n\n"

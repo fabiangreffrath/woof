@@ -643,7 +643,7 @@ static void ResetItem(mn_menu_t *menu, int index)
         else if (def->type == cfg_string)
         {
             free(*def->location.s);
-            *def->location.s = strdup(def->defaultvalue.string);
+            *def->location.s = M_StringDuplicate(def->defaultvalue.string);
 
             if (def->current.s)
             {
@@ -1136,7 +1136,6 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         && active_menu != &input_bindings_menu
         && !MN_SaveLoadActive(menu))
     {
-        printf("MENU_APPLY\n");
         ApplyItem(menu, MN_ContainerHighlightedIndex(menu));
         return MN_CONTAINER_HANDLED;
     }
@@ -1834,7 +1833,8 @@ static void DrawHelpHint(const mn_help_hint_t *hint, int *x, int bar_y,
     {
         const patch_t *patch = HelpIcon(hint->key.icon);
 
-        V_DrawPatch(*x, bar_y + (bar_h - SHORT(patch->height)) / 2, patch);
+        V_DrawPatchTranslated(*x, bar_y + (bar_h - SHORT(patch->height)) / 2,
+                              patch, xlat[CR_GOLD].table);
         *x += SHORT(patch->width);
     }
     else
