@@ -602,8 +602,11 @@ static mn_item_t gyro_items[] = {
         "  Upper Threshold", "gyro_accel_max_threshold", 0.1, I_ResetGamepad,
         "Upper Threshold\n\nMaximum speed for full acceleration."),
     MN_SLIDER_STEP_ACT(
-        "Steadying", "gyro_smooth_threshold", 0.1, MN_OptionsUpdateGyroSteadying,
-        "Gyro Steadying\n\nSmooths small gyro movements for stability."),
+        "Steadying", "gyro_steadying_threshold", 0.1, I_ResetGamepad,
+        "Gyro Steadying\n\nReduces input under this threshold to stabilize aiming."),
+    MN_SLIDER_STEP_ACT(
+        "Smoothing", "gyro_smoothing_threshold", 0.1, I_ResetGamepad,
+        "Gyro Smoothing\n\nAverages input under this threshold to reduce jitter."),
 };
 
 #define MN_WEAPON_SLOT(i, key)               \

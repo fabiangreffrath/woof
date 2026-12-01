@@ -1594,7 +1594,7 @@ static void UpdateGyroItems(void)
                    "gyro_turn_sensitivity", "gyro_look_sensitivity",
                    "Calibrate");
     MN_DisableItem(condition, "gyro_space", "gyro_acceleration",
-                   "gyro_smooth_threshold");
+                   "gyro_steadying_threshold", "gyro_smoothing_threshold");
     MN_DisableItem(!acceleration, "gyro_accel_min_threshold",
                    "gyro_accel_max_threshold");
 }
@@ -1604,12 +1604,6 @@ void MN_OptionsUpdateGyroAiming(void)
     UpdateGamepadItems();
     UpdateGyroItems();
     I_SetSensorsEnabled(I_GyroEnabled());
-    I_ResetGamepad();
-}
-
-void MN_OptionsUpdateGyroSteadying(void)
-{
-    I_UpdateGyroSteadying();
     I_ResetGamepad();
 }
 
