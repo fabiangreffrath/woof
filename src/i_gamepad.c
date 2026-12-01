@@ -467,7 +467,7 @@ static void RefreshSettings(void)
 
     camera.x.extra_sens = joy_outer_turn_speed / (float)DEFAULT_SPEED;
     camera.y.extra_sens = joy_outer_look_speed / (float)DEFAULT_SPEED;
-    camera.ramp_time = joy_outer_ramp_time * 10000;
+    camera.ramp_time = lround(joy_outer_ramp_time * 1.0e6);
 
     movement.circle_to_square = (joy_movement_type > 0);
 
