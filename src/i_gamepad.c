@@ -58,7 +58,7 @@ static int joy_outer_turn_speed;
 static int joy_outer_look_speed;
 static double joy_outer_ramp_time;
 static int joy_movement_type;
-static int joy_movement_curve;
+static double joy_movement_curve;
 static double joy_camera_curve;
 static int joy_movement_deadzone_type;
 static int joy_camera_deadzone_type;
@@ -471,7 +471,7 @@ static void RefreshSettings(void)
 
     movement.circle_to_square = (joy_movement_type > 0);
 
-    movement.exponent = joy_movement_curve / 10.0f;
+    movement.exponent = joy_movement_curve;
     camera.exponent = I_StandardLayout() ? joy_camera_curve : 1.0f;
 
     movement.inner_deadzone = joy_movement_inner_deadzone / 100.0f;
@@ -517,8 +517,8 @@ void I_BindGamepadVariables(void)
         "Ramp time for extra speed (0 = Instant; 100 = 1000 ms)");
     BIND_NUM(joy_movement_type, 1, 0, 1,
         "Movement type (0 = Normalized; 1 = Faster Diagonals)");
-    BIND_NUM(joy_movement_curve, 10, 10, 30,
-        "Movement response curve (10 = Linear; 20 = Squared; 30 = Cubed)");
+    BIND_FLOAT(joy_movement_curve, 1.0, 1.0, 3.0,
+        "Movement response curve (1.0 = Linear; 2.0 = Squared; 3.0 = Cubed)");
     BIND_FLOAT(joy_camera_curve, 2.0, 1.0, 3.0,
         "Camera response curve (1.0 = Linear; 2.0 = Squared; 3.0 = Cubed)");
     BIND_NUM(joy_movement_deadzone_type, 1, 0, 1,
