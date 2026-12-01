@@ -1905,8 +1905,8 @@ boolean M_Responder(event_t *ev)
     int ch;
     static int joywait = 0;
 
-    static menu_action_t repeat = MENU_NULL;
-    menu_action_t action = MENU_NULL;
+    static menu_action_t repeat = 0;
+    menu_action_t action = 0;
 
     old_help_input = help_input;
     old_menu_input = menu_input;
@@ -1919,7 +1919,7 @@ boolean M_Responder(event_t *ev)
             if (menu_input == pad_mode && repeat != MENU_NULL
                 && joywait < I_GetTime())
             {
-                action = repeat;
+                action |= repeat;
                 joywait = I_GetTime() + 2;
             }
             else
@@ -2037,64 +2037,66 @@ boolean M_Responder(event_t *ev)
 
     if (M_InputActivated(input_menu_up))
     {
-        action = MENU_UP;
+        action |= MENU_UP;
     }
-    else if (M_InputActivated(input_menu_down))
+    if (M_InputActivated(input_menu_down))
     {
-        action = MENU_DOWN;
+        action |= MENU_DOWN;
     }
-    else if (M_InputActivated(input_menu_left))
+    if (M_InputActivated(input_menu_left))
     {
-        action = MENU_LEFT;
+        action |= MENU_LEFT;
     }
-    else if (M_InputActivated(input_menu_right))
+    if (M_InputActivated(input_menu_right))
     {
-        action = MENU_RIGHT;
+        action |= MENU_RIGHT;
     }
-    else if (M_InputActivated(input_menu_tab_left))
+    if (M_InputActivated(input_menu_tab_left))
     {
-        action = MENU_TAB_LEFT;
+        action |= MENU_TAB_LEFT;
     }
-    else if (M_InputActivated(input_menu_tab_right))
+    if (M_InputActivated(input_menu_tab_right))
     {
-        action = MENU_TAB_RIGHT;
+        action |= MENU_TAB_RIGHT;
     }
-    else if (M_InputActivated(input_menu_clear))
+    if (M_InputActivated(input_menu_clear))
     {
-        action = MENU_CLEAR;
+        action |= MENU_CLEAR;
     }
-    else if (M_InputActivated(input_menu_apply))
+    if (M_InputActivated(input_menu_apply))
     {
-        action = MENU_APPLY;
+        action |= MENU_APPLY;
     }
-    else if (M_InputActivated(input_menu_defaults))
+    if (M_InputActivated(input_menu_defaults))
     {
-        action = MENU_DEFAULTS;
+        action |= MENU_DEFAULTS;
     }
-    else if (M_InputActivated(input_menu_backspace))
+    if (M_InputActivated(input_menu_backspace))
     {
-        action = MENU_BACKSPACE;
+        action |= MENU_BACKSPACE;
     }
-    else if (M_InputActivated(input_menu_enter))
+    if (M_InputActivated(input_menu_enter))
     {
-        action = MENU_ENTER;
+        action |= MENU_ENTER;
     }
-    else if (M_InputActivated(input_menu_escape))
+    if (M_InputActivated(input_menu_escape))
     {
-        action = MENU_ESCAPE;
+        action |= MENU_ESCAPE;
     }
 
-    if (ev->type == ev_joyb_down && action >= MENU_UP && action <= MENU_RIGHT)
+    if (ev->type == ev_joyb_down
+        && (action & (MENU_UP | MENU_DOWN | MENU_RIGHT | MENU_LEFT)))
     {
-        repeat = action;
+        repeat |= action;
         joywait = I_GetTime() + 15;
     }
 
     // These keys act on the highlighted item and must not switch the input
     // mode, or the selection would jump to the keyboard cursor.
-    if (ev->type == ev_keydown && action != MENU_CLEAR
-        && action != MENU_ESCAPE && action != MENU_BACKSPACE
-        && action != MENU_DEFAULTS && action != MENU_APPLY)
+    if (ev->type == ev_keydown
+        && !(action & (MENU_CLEAR | MENU_ESCAPE | MENU_BACKSPACE | MENU_DEFAULTS
+                       | MENU_APPLY))
+        )
     {
         help_input = key_mode;
         menu_input = key_mode;
@@ -2125,14 +2127,14 @@ boolean M_Responder(event_t *ev)
 
     if (messageToPrint)
     {
-        if (action == MENU_ENTER)
+        if (action & MENU_ENTER)
         {
             ch = 'y';
         }
 
         if (messageNeedsInput == true
             && !(ch == ' ' || ch == 'n' || ch == 'y' || ch == key_escape
-                 || action == MENU_BACKSPACE)) // phares
+                 || action & MENU_BACKSPACE)) // phares
         {
             return false;
         }
@@ -2179,8 +2181,8 @@ boolean M_Responder(event_t *ev)
     {
         if (!chat_on
             && ((demoplayback
-                 && (action == MENU_ENTER || action == MENU_BACKSPACE))
-                || action == MENU_ESCAPE)) // phares
+                 && (action & MENU_ENTER || action & MENU_BACKSPACE))
+                || action & MENU_ESCAPE)) // phares
         {
             I_ShowMouseCursor(menu_input != pad_mode);
             MN_StartControlPanel();
@@ -2197,7 +2199,7 @@ boolean M_Responder(event_t *ev)
     // From here on, these navigation keys are used on the BIG FONT menus
     // like the Main Menu.
 
-    if (action == MENU_DOWN) // phares 3/7/98
+    if (action & MENU_DOWN) // phares 3/7/98
     {
         do
         {
@@ -2214,7 +2216,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_UP) // phares 3/7/98
+    if (action & MENU_UP) // phares 3/7/98
     {
         do
         {
@@ -2231,7 +2233,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_LEFT) // phares 3/7/98
+    if (action & MENU_LEFT) // phares 3/7/98
     {
         if (currentMenu->menuitems[itemOn].routine
             && currentMenu->menuitems[itemOn].status == 2)
@@ -2242,7 +2244,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_RIGHT) // phares 3/7/98
+    if (action & MENU_RIGHT) // phares 3/7/98
     {
         if (currentMenu->menuitems[itemOn].routine
             && currentMenu->menuitems[itemOn].status == 2)
@@ -2253,7 +2255,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_ENTER) // phares 3/7/98
+    if (action & MENU_ENTER) // phares 3/7/98
     {
         if (currentMenu->menuitems[itemOn].routine
             && currentMenu->menuitems[itemOn].status)
@@ -2280,7 +2282,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_ESCAPE) // phares 3/7/98
+    if (action & MENU_ESCAPE) // phares 3/7/98
     {
         currentMenu->lastOn = itemOn;
         M_ClearMenus();
@@ -2291,7 +2293,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_BACKSPACE) // phares 3/7/98
+    if (action & MENU_BACKSPACE) // phares 3/7/98
     {
         menuitem_t *current_item = &currentMenu->menuitems[itemOn];
         currentMenu->lastOn = itemOn;

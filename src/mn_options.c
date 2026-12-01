@@ -248,7 +248,7 @@ static void ToggleDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
 static boolean ToggleRespond(mn_item_t *item, menu_action_t action, int ch)
 {
-    if (action != MENU_ENTER)
+    if (!(action & MENU_ENTER))
     {
         return false;
     }
@@ -344,11 +344,11 @@ static void ValueEditEnd(mn_item_t *item, boolean commit)
 
 static void ValueEditKey(mn_item_t *item, menu_action_t action, int ch)
 {
-    if (action == MENU_ESCAPE)
+    if (action & MENU_ESCAPE)
     {
         ValueEditEnd(item, false);
     }
-    else if (action == MENU_BACKSPACE)
+    else if (action & MENU_BACKSPACE)
     {
         if (item->gather_count)
         {
@@ -387,7 +387,7 @@ static boolean NumberRespond(mn_item_t *item, menu_action_t action, int ch)
 {
     if (!item->gathering)
     {
-        if (action != MENU_ENTER)
+        if (!(action & MENU_ENTER))
         {
             return false;
         }
@@ -396,7 +396,7 @@ static boolean NumberRespond(mn_item_t *item, menu_action_t action, int ch)
         return true;
     }
 
-    if (action == MENU_ENTER)
+    if (action & MENU_ENTER)
     {
         ValueEditEnd(item, true);
     }
@@ -507,7 +507,7 @@ static boolean TextRespond(mn_item_t *item, menu_action_t action, int ch)
 {
     if (!item->gathering)
     {
-        if (action == MENU_ENTER)
+        if (action & MENU_ENTER)
         {
             TextBeginEdit(item);
             return true;
@@ -516,11 +516,11 @@ static boolean TextRespond(mn_item_t *item, menu_action_t action, int ch)
         return false;
     }
 
-    if (action == MENU_ENTER)
+    if (action & MENU_ENTER)
     {
         TextEndEdit(item, true);
     }
-    else if (action == MENU_ESCAPE)
+    else if (action & MENU_ESCAPE)
     {
         TextEndEdit(item, false);
     }
@@ -823,12 +823,12 @@ static void ChoiceDrawCrosshair(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
 static boolean ChoiceRespond(mn_item_t *item, menu_action_t action, int ch)
 {
-    if (action != MENU_LEFT && action != MENU_RIGHT)
+    if (!(action & (MENU_LEFT | MENU_RIGHT)))
     {
         return false;
     }
 
-    OptionSetValue(item, ChoiceStep(item, action == MENU_RIGHT));
+    OptionSetValue(item, ChoiceStep(item, action & MENU_RIGHT));
     return true;
 }
 
@@ -976,7 +976,7 @@ static boolean SliderRespond(mn_item_t *item, menu_action_t action, int ch)
 {
     if (item->gathering)
     {
-        if (action == MENU_ENTER)
+        if (action & MENU_ENTER)
         {
             ValueEditEnd(item, true);
         }
@@ -988,12 +988,12 @@ static boolean SliderRespond(mn_item_t *item, menu_action_t action, int ch)
         return true;
     }
 
-    if (action != MENU_LEFT && action != MENU_RIGHT)
+    if (!(action & (MENU_LEFT | MENU_RIGHT)))
     {
         return false;
     }
 
-    const boolean right = (action == MENU_RIGHT);
+    const boolean right = (action & MENU_RIGHT);
     const double step = SliderStep(item, right);
 
     if (ItemIsFloat(item))
@@ -1057,7 +1057,7 @@ static void ActionDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
 static boolean ActionRespond(mn_item_t *item, menu_action_t action, int ch)
 {
-    if (action == MENU_ENTER)
+    if (action & MENU_ENTER)
     {
         if (item->action)
         {
@@ -1179,13 +1179,13 @@ static boolean InputRespond(mn_item_t *item, menu_action_t action, int ch)
 {
     if (!item->gathering)
     {
-        if (action == MENU_CLEAR)
+        if (action & MENU_CLEAR)
         {
             M_InputReset(item->input_id);
             return true;
         }
 
-        if (action == MENU_ENTER)
+        if (action & MENU_ENTER)
         {
             item->gathering = true;
             return true;
@@ -1195,7 +1195,7 @@ static boolean InputRespond(mn_item_t *item, menu_action_t action, int ch)
         return true;
     }
 
-    if (action == MENU_ESCAPE)
+    if (action & MENU_ESCAPE)
     {
         item->gathering = false;
         MN_ContainerEndEdit();

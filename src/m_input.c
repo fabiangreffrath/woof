@@ -683,7 +683,7 @@ void M_InputPredefined(void)
 
     input_t clear[] = {
         {INPUT_KEY,  KEY_DEL      },
-        {INPUT_JOYB, GAMEPAD_WEST}
+        {INPUT_JOYB, GAMEPAD_NORTH}
     };
     InputSet(input_menu_clear, clear, arrlen(clear));
 

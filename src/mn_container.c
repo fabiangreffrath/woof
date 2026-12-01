@@ -23,6 +23,7 @@
 #include "m_config.h"
 #include "m_input.h"
 #include "m_misc.h"
+#include "m_swap.h"
 #include "mn_container.h"
 #include "mn_defs.h"
 #include "mn_csmenu.h"
@@ -30,11 +31,14 @@
 #include "mn_menu.h"
 #include "mn_multiplayer.h"
 #include "mn_options.h"
+#include "mn_saveload.h"
 #include "sounds.h"
 #include "v_palette.h"
 #include "v_patch.h"
 #include "v_trans.h"
 #include "v_video.h"
+#include "w_wad.h"
+#include "z_zone.h"
 
 static mn_menu_t *active_menu;
 static int last_mouse_x;
@@ -1037,7 +1041,7 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
 
     if (menu->confirm)
     {
-        if (M_ToUpper(ch) == 'Y' || action == MENU_ENTER)
+        if (M_ToUpper(ch) == 'Y' || action & MENU_ENTER)
         {
             menu->confirm = false;
             if (menu->confirm_action)
@@ -1046,8 +1050,8 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
             }
             M_StartSound(sfx_mnusel);
         }
-        else if (M_ToUpper(ch) == 'N' || action == MENU_BACKSPACE
-                 || action == MENU_ESCAPE)
+        else if (M_ToUpper(ch) == 'N' || action & MENU_BACKSPACE
+                 || action & MENU_ESCAPE)
         {
             menu->confirm = false;
             M_StartSound(sfx_mnusel);
@@ -1064,12 +1068,12 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_ESCAPE)
+    if (action & MENU_ESCAPE)
     {
         return MN_CONTAINER_ESCAPE;
     }
 
-    if (action == MENU_BACKSPACE)
+    if (action & MENU_BACKSPACE)
     {
         return ContainerBack();
     }
@@ -1079,19 +1083,19 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_UP)
+    if (action & MENU_UP)
     {
         MoveSelection(menu, -1);
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_DOWN)
+    if (action & MENU_DOWN)
     {
         MoveSelection(menu, 1);
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_LEFT || action == MENU_RIGHT)
+    if (action & MENU_LEFT || action & MENU_RIGHT)
     {
         const int index = MN_ContainerHighlightedIndex(menu);
 
@@ -1108,31 +1112,36 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_TAB_LEFT)
+    if (action & MENU_TAB_LEFT)
     {
         NextPage(menu, -1);
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_TAB_RIGHT)
+    if (action & MENU_TAB_RIGHT)
     {
         NextPage(menu, 1);
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_ENTER)
+    if (action & MENU_ENTER)
     {
         ActivateItem(menu, page->selected);
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_APPLY)
+    if (action & MENU_APPLY
+        // We use GAMEPAD_NORTH button for both MENU_APPLY and MENU_CLEAR
+        // actions, skip apply in input bindings and saveload menu.
+        && active_menu != &input_bindings_menu
+        && !MN_SaveLoadActive(menu))
     {
+        printf("MENU_APPLY\n");
         ApplyItem(menu, MN_ContainerHighlightedIndex(menu));
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_DEFAULTS)
+    if (action & MENU_DEFAULTS)
     {
         ResetItem(menu, MN_ContainerHighlightedIndex(menu));
         return MN_CONTAINER_HANDLED;
@@ -1149,7 +1158,7 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
 
     mn_item_t *item = &page->items[index];
 
-    if (ch && item->ops && item->ops->respond)
+    if (item->ops && item->ops->respond)
     {
         item->ops->respond(item, action, ch);
     }
@@ -1717,33 +1726,135 @@ static void DrawScrollbar(const mn_menu_t *menu)
                MenuColor(CR_GRAY, false));
 }
 
-static const char *ConfirmKeyName(boolean pad)
+enum
 {
-    return pad ? M_GetPlatformName(gamepad_confirm)
-               : M_GetNameForKey(KEY_ENTER);
+    HELP_KEY_GAP = 4,
+    HELP_ENTRY_GAP = 8,
+    HELP_MAX_HINTS = 3,
+};
+
+// A key hint is either a button icon (gamepad help) or a text name (keyboard
+// help).
+typedef struct
+{
+    const char *text;
+    const char *icon;
+} mn_help_key_t;
+
+typedef struct
+{
+    mn_help_key_t key;
+    const char *action;
+} mn_help_hint_t;
+
+static mn_help_key_t HelpKey(boolean pad, const char *name, int joyb)
+{
+    if (pad)
+    {
+        const char *icon = M_GetIconForJoyB(joyb);
+
+        if (icon)
+        {
+            return (mn_help_key_t){.icon = icon};
+        }
+    }
+
+    return (mn_help_key_t){.text = name};
 }
 
-static const char *BackKeyName(boolean pad)
+static mn_help_key_t ConfirmKey(boolean pad)
 {
-    return pad ? M_GetPlatformName(gamepad_cancel)
-               : "BKSP";
+    return HelpKey(pad, M_GetNameForKey(KEY_ENTER), gamepad_confirm);
 }
 
-static const char *DefaultsKeyName(boolean pad)
+static mn_help_key_t BackKey(boolean pad)
 {
-    return pad ? M_GetPlatformName(GAMEPAD_WEST)
-               : "R";
+    return HelpKey(pad, "BKSP", gamepad_cancel);
 }
 
-static const char *ApplyKeyName(boolean pad)
+static mn_help_key_t DefaultsKey(boolean pad)
 {
-    return pad ? M_GetPlatformName(GAMEPAD_NORTH)
-               : "F";
+    return HelpKey(pad, "R", GAMEPAD_WEST);
+}
+
+static mn_help_key_t ApplyKey(boolean pad)
+{
+    return HelpKey(pad, "F", GAMEPAD_NORTH);
+}
+
+static mn_help_key_t ClearKey(boolean pad)
+{
+    return HelpKey(pad, M_GetNameForKey(KEY_DEL), GAMEPAD_NORTH);
+}
+
+static const patch_t *HelpIcon(const char *path)
+{
+    int lump = W_CheckNumForLongName(path);
+
+    if (lump < 0)
+    {
+        I_Error("Path not found: %s", path);
+    }
+
+    return V_CachePatchNum(lump, PU_CACHE);
+}
+
+static int HelpKeyWidth(const mn_help_key_t *key)
+{
+    if (key->icon)
+    {
+        return SHORT(HelpIcon(key->icon)->width);
+    }
+
+    return MN_GetPixelWidth(key->text) + MN_GetPixelWidth(":");
+}
+
+static int HelpWidth(const mn_help_hint_t *hints, int count)
+{
+    int width = 0;
+
+    for (int i = 0; i < count; ++i)
+    {
+        if (i > 0)
+        {
+            width += HELP_ENTRY_GAP;
+        }
+
+        width += HelpKeyWidth(&hints[i].key) + HELP_KEY_GAP
+                 + MN_GetPixelWidth(hints[i].action);
+    }
+
+    return width;
+}
+
+static void DrawHelpHint(const mn_help_hint_t *hint, int *x, int bar_y,
+                         int bar_h, int text_y)
+{
+    if (hint->key.icon)
+    {
+        const patch_t *patch = HelpIcon(hint->key.icon);
+
+        V_DrawPatch(*x, bar_y + (bar_h - SHORT(patch->height)) / 2, patch);
+        *x += SHORT(patch->width);
+    }
+    else
+    {
+        char buffer[32];
+
+        M_snprintf(buffer, sizeof(buffer), "%s:", hint->key.text);
+        MN_DrawStringCR(*x, text_y, xlat[CR_GOLD].table, NULL, buffer);
+        *x += MN_GetPixelWidth(buffer);
+    }
+
+    *x += HELP_KEY_GAP;
+
+    MN_DrawStringCR(*x, text_y, xlat[CR_GRAY].table, NULL, hint->action);
+    *x += MN_GetPixelWidth(hint->action);
 }
 
 static void DrawInstructions(const mn_menu_t *menu)
 {
-    const char *text;
+    const char *text = NULL;
 
     if (menu->confirm)
     {
@@ -1776,13 +1887,12 @@ static void DrawInstructions(const mn_menu_t *menu)
 
     const boolean pad = ((menu_help == MENU_HELP_AUTO && help_input == pad_mode)
                          || menu_help == MENU_HELP_PAD);
-    char buffer[80];
+    mn_help_hint_t hints[HELP_MAX_HINTS];
+    int count = 0;
 
     if (item->disabled)
     {
-        M_snprintf(buffer, sizeof(buffer), GOLD_S "%s:" GRAY_S " Back" ORIG_S,
-                   BackKeyName(pad));
-        text = buffer;
+        hints[count++] = (mn_help_hint_t){BackKey(pad), "Back"};
     }
     else if (menu->active_item)
     {
@@ -1804,65 +1914,76 @@ static void DrawInstructions(const mn_menu_t *menu)
         switch (item->type)
         {
             case ItemType_Input:
-                M_snprintf(buffer, sizeof(buffer),
-                           GOLD_S "%s:" GRAY_S " Change" ORIG_S
-                           GOLD_S "  %s:" GRAY_S " Clear" ORIG_S,
-                           ConfirmKeyName(pad),
-                           pad ? M_GetPlatformName(GAMEPAD_NORTH)
-                               : M_GetNameForKey(KEY_DEL));
+                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Change"};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults"};
+                hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear"};
                 break;
 
             case ItemType_Text:
-                M_snprintf(buffer, sizeof(buffer),
-                           GOLD_S "%s:" GRAY_S " Edit" ORIG_S
-                           GOLD_S "  %s:" GRAY_S " Defaults" ORIG_S,
-                           ConfirmKeyName(pad),
-                           DefaultsKeyName(pad));
+                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Edit"};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults"};
                 break;
 
             case ItemType_Action:
             case ItemType_SubMenu:
+                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Select"};
+                break;
+
             case ItemType_SaveSlot:
-                M_snprintf(buffer, sizeof(buffer),
-                           GOLD_S "%s:" GRAY_S " Select" ORIG_S,
-                           ConfirmKeyName(pad));
+                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Select"};
+                hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear"};
                 break;
 
             case ItemType_Choice:
             case ItemType_Slider:
                 if (item->flags & MN_ITEM_DEFER_ACTION)
                 {
-                    M_snprintf(buffer, sizeof(buffer),
-                           GOLD_S "%s:" GRAY_S " Back" ORIG_S
-                           GOLD_S "  %s:" GRAY_S " Defaults" ORIG_S
-                           GOLD_S "  %s:" GRAY_S " Apply" ORIG_S,
-                           BackKeyName(pad),
-                           DefaultsKeyName(pad),
-                           ApplyKeyName(pad));
+                    hints[count++] = (mn_help_hint_t){BackKey(pad), "Back"};
+                    hints[count++] =
+                        (mn_help_hint_t){DefaultsKey(pad), "Defaults"};
+                    hints[count++] = (mn_help_hint_t){ApplyKey(pad), "Apply"};
                     break;
                 }
                 // fall trough
 
             default:
-                M_snprintf(buffer, sizeof(buffer),
-                           GOLD_S "%s:" GRAY_S " Back" ORIG_S
-                           GOLD_S "  %s:" GRAY_S " Defaults" ORIG_S,
-                           BackKeyName(pad),
-                           DefaultsKeyName(pad));
+                hints[count++] = (mn_help_hint_t){BackKey(pad), "Back"};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults"};
                 break;
         }
+    }
 
-        text = buffer;
+    const int y = SCREENHEIGHT - 15;
+
+    if (text)
+    {
+        const int x = menu->viewport.x;
+
+        V_ShadeRect(video.deltaw + x - MN_PAD, y - MN_PAD,
+                    MN_GetPixelWidth(text) + 2 * MN_PAD,
+                    MN_FNT_H + 2 * MN_PAD, 60);
+
+        MN_DrawStringCR(x, y, NULL, NULL, text);
+        return;
     }
 
     const int x = menu->viewport.x;
-    const int y = SCREENHEIGHT - 15;
+    const int bar_h = MN_FNT_H + 2 * MN_PAD;
 
     V_ShadeRect(video.deltaw + x - MN_PAD, y - MN_PAD,
-                MN_GetPixelWidth(text) + 2 * MN_PAD,
-                MN_FNT_H + 2 * MN_PAD, 60);
+                HelpWidth(hints, count) + 2 * MN_PAD, bar_h, 60);
 
-    MN_DrawStringCR(x, y, NULL, NULL, text);
+    int cx = x;
+
+    for (int i = 0; i < count; ++i)
+    {
+        if (i > 0)
+        {
+            cx += HELP_ENTRY_GAP;
+        }
+
+        DrawHelpHint(&hints[i], &cx, y - MN_PAD, bar_h, y);
+    }
 }
 
 void MN_DrawNotification(const char *text, int color, boolean blink)

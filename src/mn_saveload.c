@@ -718,7 +718,7 @@ static boolean LoadSlotRespond(mn_item_t *item, menu_action_t action, int ch)
 
     EnsureLoaded(entry);
 
-    if (action == MENU_ENTER)
+    if (action & MENU_ENTER)
     {
         if (!entries[entry].exists)
         {
@@ -734,7 +734,7 @@ static boolean LoadSlotRespond(mn_item_t *item, menu_action_t action, int ch)
         return true;
     }
 
-    if (action == MENU_CLEAR)
+    if (action & MENU_CLEAR)
     {
         if (entries[entry].exists)
         {
@@ -756,7 +756,7 @@ static boolean SaveSlotRespond(mn_item_t *item, menu_action_t action, int ch)
 
     EnsureLoaded(entry);
 
-    if (action == MENU_ENTER)
+    if (action & MENU_ENTER)
     {
         if (editing && edit_entry == entry)
         {
@@ -774,7 +774,7 @@ static boolean SaveSlotRespond(mn_item_t *item, menu_action_t action, int ch)
         return true;
     }
 
-    if (action == MENU_CLEAR)
+    if (action & MENU_CLEAR)
     {
         if (entries[entry].exists)
         {
@@ -889,6 +889,15 @@ void MN_SaveLoadOpen(boolean save)
     }
 }
 
+boolean MN_SaveLoadActive(const mn_menu_t *menu)
+{
+    if (menu == &save_menu || menu == &load_menu)
+    {
+        return true;
+    }
+    return false;
+}
+
 boolean MN_SaveLoadTextInput(const event_t *ev, menu_action_t action, int ch)
 {
     if (!editing)
@@ -914,13 +923,13 @@ boolean MN_SaveLoadTextInput(const event_t *ev, menu_action_t action, int ch)
             description[edit_char_index] = 0;
         }
     }
-    else if (action == MENU_ESCAPE)
+    else if (action & MENU_ESCAPE)
     {
         I_StopTextInput();
         editing = false;
         M_StringCopy(description, edit_old_string, SAVE_STRING_SIZE);
     }
-    else if (action == MENU_ENTER)
+    else if (action & MENU_ENTER)
     {
         I_StopTextInput();
         editing = false;

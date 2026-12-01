@@ -95,22 +95,22 @@ typedef struct
 
 typedef enum
 {
-    MENU_NULL,
-    MENU_UP,
-    MENU_DOWN,
-    MENU_LEFT,
-    MENU_RIGHT,
-    MENU_TAB_LEFT,
-    MENU_TAB_RIGHT,
-    MENU_BACKSPACE,
-    MENU_ENTER,
-    MENU_ESCAPE,
-    MENU_CLEAR,
-    MENU_DEFAULTS,
-    MENU_APPLY,
+    MENU_NULL = 0,
+    MENU_UP = (1u << 0),
+    MENU_DOWN = (1u << 1),
+    MENU_LEFT = (1u << 2),
+    MENU_RIGHT = (1u << 3),
+    MENU_TAB_LEFT = (1u << 4),
+    MENU_TAB_RIGHT = (1u << 5),
+    MENU_BACKSPACE = (1u << 6),
+    MENU_ENTER = (1u << 7),
+    MENU_ESCAPE = (1u << 8),
+    MENU_CLEAR = (1u << 9),
+    MENU_DEFAULTS = (1u << 10),
+    MENU_APPLY = (1u << 11),
 } menu_action_t;
 
-#define M_X_CENTER (-1)
+  #define M_X_CENTER (-1)
 void MN_DrawTitle(int x, int y, const char *patch, const char *alttext);
 
 #endif
