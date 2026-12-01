@@ -29,6 +29,9 @@
 
 #include "m_scanner.h"
 
+#include <float.h>
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,6 +59,7 @@ typedef struct
     int length;
     int number;
     double decimal;
+    const char *warning;
     char token;
 
     int tokenline;
@@ -195,6 +199,7 @@ static void CopyState(parserstate_t *to, const parserstate_t *from)
     }
     to->number = from->number;
     to->decimal = from->decimal;
+    to->warning = from->warning;
     to->token = from->token;
     to->tokenline = from->tokenline;
     to->tokenlinepos = from->tokenlinepos;
@@ -209,6 +214,13 @@ static void ExpandState(scanner_t *s)
 
     CopyState(&s->prevstate, &s->state);
     CopyState(&s->state, &s->nextstate);
+
+    if (s->state.warning)
+    {
+        SC_Warning(s, "%s\n", s->state.warning);
+        s->state.warning = NULL;
+        s->nextstate.warning = NULL;
+    }
 }
 
 static void Unescape(char *str)
@@ -251,6 +263,36 @@ static void Unescape(char *str)
     *str = 0;
 }
 
+// Converts an integer token, keeping 32-bit hex and octal as bit patterns.
+static void SetInteger(parserstate_t *state, const int base)
+{
+    const long long value = strtoll(state->string, NULL, base);
+
+    if (base != 10 && value <= UINT_MAX)
+    {
+        state->number = (int)(unsigned int)value;
+        state->decimal = (double)state->number;
+    }
+    else
+    {
+        state->number = (int)CLAMP(value, INT_MIN, INT_MAX);
+        state->decimal = (double)value;
+    }
+}
+
+// Converts a float token, clamping infinity and the int representation.
+static void SetDecimal(parserstate_t *state)
+{
+    const double value = strtod(state->string, NULL);
+
+    if (!isfinite(value))
+    {
+        state->warning = "Float constant out of range, clamped.";
+    }
+    state->decimal = CLAMP(value, -DBL_MAX, DBL_MAX);
+    state->number = (int)CLAMP(state->decimal, INT_MIN, INT_MAX);
+}
+
 boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
 {
     if (!s->neednext)
@@ -266,6 +308,7 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
     s->nextstate.tokenline = s->line;
     s->nextstate.tokenlinepos = s->scanpos - s->linestart;
     s->nextstate.token = TK_NoToken;
+    s->nextstate.warning = NULL;
     if (s->scanpos >= s->length)
     {
         if (expandstate)
@@ -280,6 +323,7 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
     int integer_base = 10;
     boolean float_has_decimal = false;
     boolean float_has_exponent = false;
+    boolean octal_invalid = false;
     boolean string_finished =
         false; // Strings are the only things that can have 0 length tokens.
 
@@ -358,11 +402,12 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
                     break;
 
                 case TK_IntConst:
-                    if (cur == '.' || (s->scanpos - 1 != start && cur == 'e'))
+                    if (cur == '.'
+                        || ((cur == 'e' || cur == 'E') && integer_base != 16))
                     {
                         s->nextstate.token = TK_FloatConst;
                     }
-                    else if ((cur == 'x' || cur == 'X')
+                    else if ((cur == 'x' || cur == 'X') && integer_base == 8
                              && s->scanpos - 1 == start)
                     {
                         integer_base = 16;
@@ -379,7 +424,12 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
                                 }
                                 break;
                             case 8:
-                                if (cur < '0' || cur > '7')
+                                if (cur == '8' || cur == '9')
+                                {
+                                    integer_base = 10;
+                                    octal_invalid = true;
+                                }
+                                else if (cur < '0' || cur > '7')
                                 {
                                     end = s->scanpos;
                                 }
@@ -404,7 +454,8 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
                             float_has_decimal = true;
                             break;
                         }
-                        else if (!float_has_exponent && cur == 'e')
+                        else if (!float_has_exponent
+                                 && (cur == 'e' || cur == 'E'))
                         {
                             float_has_decimal = true;
                             float_has_exponent = true;
@@ -450,11 +501,19 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
                 break;
             }
         }
+        // An escape as the last character can move scanpos past the data.
+        s->scanpos = CLAMP(s->scanpos, 0, (int)s->length);
+
         // Handle small tokens at the end of a file.
         if (s->scanpos == s->length && !string_finished)
         {
             end = s->scanpos;
         }
+    }
+
+    if (s->nextstate.token == TK_StringConst && !string_finished)
+    {
+        s->nextstate.warning = "Unterminated string constant.";
     }
 
     s->nextstate.scanpos = s->scanpos;
@@ -463,22 +522,24 @@ boolean SC_GetNextToken(scanner_t *s, boolean expandstate)
         CopyString(&s->nextstate, s->data + start, end - start);
         if (s->nextstate.token == TK_FloatConst)
         {
-            if (float_has_decimal && strlen(s->nextstate.string) == 1)
+            if (!strcmp(s->nextstate.string, "."))
             {
                 // Don't treat a lone '.' as a decimal.
                 s->nextstate.token = '.';
             }
             else
             {
-                s->nextstate.decimal = atof(s->nextstate.string);
-                s->nextstate.number = (int)s->nextstate.decimal;
+                SetDecimal(&s->nextstate);
             }
         }
         else if (s->nextstate.token == TK_IntConst)
         {
-            s->nextstate.number =
-                strtol(s->nextstate.string, NULL, integer_base);
-            s->nextstate.decimal = (double)s->nextstate.number;
+            SetInteger(&s->nextstate, integer_base);
+            if (octal_invalid)
+            {
+                s->nextstate.warning =
+                    "Invalid octal constant, parsed as decimal.";
+            }
         }
         else if (s->nextstate.token == TK_Identifier)
         {
@@ -652,6 +713,7 @@ boolean SC_GetNextRawString(scanner_t *s, boolean expandstate)
     s->nextstate.tokenline = s->line;
     s->nextstate.tokenlinepos = s->scanpos - s->linestart;
     s->nextstate.token = TK_NoToken;
+    s->nextstate.warning = NULL;
 
     CheckForWhitespace(s);
 
@@ -709,6 +771,13 @@ boolean SC_GetNextRawString(scanner_t *s, boolean expandstate)
             }
         }
         s->scanpos++;
+    }
+
+    s->scanpos = CLAMP(s->scanpos, 0, (int)s->length);
+
+    if (quoted && !string_finished)
+    {
+        s->nextstate.warning = "Unterminated string constant.";
     }
 
     if (s->scanpos == s->length && !string_finished)
@@ -776,6 +845,10 @@ const char *SC_GetString(scanner_t *s)
 
 int SC_GetNumber(scanner_t *s)
 {
+    if (s->state.token == TK_IntConst && s->state.decimal > INT_MAX)
+    {
+        SC_Warning(s, "Integer constant out of range, clamped.\n");
+    }
     return s->state.number;
 }
 
@@ -920,7 +993,13 @@ int SC_GetNegativeInteger(scanner_t *s)
 {
     boolean neg = SC_CheckToken(s, '-');
     SC_MustGetToken(s, TK_IntConst);
-    return neg ? -SC_GetNumber(s) : SC_GetNumber(s);
+
+    const double value = neg ? -s->state.decimal : s->state.decimal;
+    if (value < INT_MIN || value > INT_MAX)
+    {
+        SC_Warning(s, "Integer constant out of range, clamped.\n");
+    }
+    return (int)CLAMP(value, INT_MIN, INT_MAX);
 }
 
 double SC_GetNegativeDecimal(scanner_t *s)

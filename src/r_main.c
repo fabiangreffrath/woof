@@ -602,6 +602,11 @@ static void R_SetupFreelook(void)
     {
         dy = abs(IntToFixed(i - centery));
         yslope[i] = FixedDiv(projection, dy);
+
+        if (adjust_aspect)
+        {
+            yslope[i] = FixedMul(yslope[i], video.aspect_v_factor);
+        }
     }
 }
 

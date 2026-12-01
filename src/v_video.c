@@ -235,9 +235,9 @@ static void DrawPatchColumnTL(const patch_column_t *patchcol)
 
     while (count >= 2)
     {
-        dest[0] = tranmap[(dest[0] << 8) + source[frac >> FRACBITS]];
+        dest[0] = dc_tranmap[(dest[0] << 8) + source[frac >> FRACBITS]];
         frac += fracstep;
-        dest[1] = tranmap[(dest[1] << 8) + source[frac >> FRACBITS]];
+        dest[1] = dc_tranmap[(dest[1] << 8) + source[frac >> FRACBITS]];
         frac += fracstep;
         dest += 2;
         count -= 2;
@@ -245,7 +245,7 @@ static void DrawPatchColumnTL(const patch_column_t *patchcol)
 
     if (count)
     {
-        *dest = tranmap[(*dest << 8) + source[frac >> FRACBITS]];
+        *dest = dc_tranmap[(*dest << 8) + source[frac >> FRACBITS]];
     }
 }
 
@@ -273,9 +273,9 @@ static void DrawPatchColumnTRTL(const patch_column_t *patchcol)
 
     while (count >= 2)
     {
-        dest[0] = tranmap[(dest[0] << 8) + translation[source[frac >> FRACBITS]]];
+        dest[0] = dc_tranmap[(dest[0] << 8) + translation[source[frac >> FRACBITS]]];
         frac += fracstep;
-        dest[1] = tranmap[(dest[1] << 8) + translation[source[frac >> FRACBITS]]];
+        dest[1] = dc_tranmap[(dest[1] << 8) + translation[source[frac >> FRACBITS]]];
         frac += fracstep;
         dest += 2;
         count -= 2;
@@ -283,7 +283,7 @@ static void DrawPatchColumnTRTL(const patch_column_t *patchcol)
 
     if (count)
     {
-        *dest = tranmap[(*dest << 8) + translation[source[frac >> FRACBITS]]];
+        *dest = dc_tranmap[(*dest << 8) + translation[source[frac >> FRACBITS]]];
     }
 }
 
@@ -369,7 +369,7 @@ static inline void DrawPatchInternal(int x, int y, int xoffset, int yoffset,
     const int patch_height = SHORT(patch->height);
     patch_column_t patchcol = {0};
 
-    tranmap = trans;
+    dc_tranmap = trans;
     translation = xlat1;
     translation2 = xlat2;
 
@@ -488,7 +488,7 @@ static inline void DrawPatchInternal(int x, int y, int xoffset, int yoffset,
     }
 
     // Reset
-    tranmap = main_tranmap;
+    dc_tranmap = main_tranmap;
     translation = NULL;
     translation2 = NULL;
 }
