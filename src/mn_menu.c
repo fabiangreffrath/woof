@@ -2307,7 +2307,12 @@ boolean M_Responder(event_t *ev)
 
         if (currentMenu->prevMenu)
         {
-            if (currentMenu == &ExtHelpDef)
+            if ((currentMenu == &NewDef || currentMenu == &EpiDef)
+                && MN_NewGameEnabled())
+            {
+                MN_NewGameMenuOpen();
+            }
+            else if (currentMenu == &ExtHelpDef)
             {
                 if (--extended_help_index == 0)
                 {

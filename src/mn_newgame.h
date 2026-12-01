@@ -18,6 +18,8 @@
 
 boolean MN_NewGameMenuOpen(void);
 
+boolean MN_NewGameEnabled(void);
+
 void MN_BindNewGameVariables(void);
 
 #endif

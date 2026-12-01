@@ -242,8 +242,8 @@ static void DrawWaitScreen(void)
 
     const int total = MIN(data->num_players + data->num_drones, NW_MAXPLAYERS);
 
-    const int list_width = 360;
-    const int left = (SCREENWIDTH - list_width) / 2;
+    const int list_width = SCREENWIDTH - 8;
+    const int left = (video.unscaledw - list_width) / 2;
 
     for (int i = 0; i < total; ++i)
     {
@@ -497,13 +497,13 @@ boolean MP_Responder(menu_action_t action)
         return false;
     }
 
-    if (action == MENU_ESCAPE)
+    if (action & (MENU_ESCAPE | MENU_BACKSPACE))
     {
         MP_Abort();
         return true;
     }
 
-    if (action == MENU_ENTER && nw_client_received_wait_data
+    if ((action & MENU_ENTER) && nw_client_received_wait_data
         && nw_client_wait_data.is_controller && !launch_sent)
     {
         NW_CL_LaunchGame();

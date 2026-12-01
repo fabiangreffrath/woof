@@ -56,6 +56,11 @@ boolean MN_NewGameMenuOpen(void)
     return false;
 }
 
+boolean MN_NewGameEnabled(void)
+{
+    return menu_extended_newgame;
+}
+
 void MN_BindNewGameVariables(void)
 {
     BIND_BOOL(menu_extended_newgame, true, "Extended New Game Menu");
