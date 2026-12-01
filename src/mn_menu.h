@@ -72,7 +72,6 @@ typedef enum
 } backdrop_t;
 
 extern backdrop_t menu_backdrop;
-boolean MN_MenuIsShaded(void);
 
 void MN_CloseMenu(void);
 

@@ -66,6 +66,12 @@ int warning_about_changes, print_warning_about_changes;
 static menu_help_t menu_help;
 static boolean menu_hints;
 
+enum
+{
+    SHADE_MENU_BG = 40,
+    SHADE_MENU_ITEM = 60,
+};
+
 mn_menu_t *MN_ContainerGetCurrentMenu(void)
 {
     return active_menu;
@@ -269,22 +275,17 @@ static void LayoutTabs(mn_menu_t *menu)
 
     for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
     {
-        const int width = MN_GetPixelWidth(menu->pages[i].tab);
+        const int width = MN_GetPixelWidth(menu->pages[i].tab) + 8 * MN_PAD;
 
-        if (i)
-        {
-            x += 8;
-        }
-
-        menu->tab_rects[i] = (mrect_t){x, 26, width, MN_SPC};
+        menu->tab_rects[i] = (mrect_t){x, 22, width, MN_SPC};
         x += width;
     }
 }
 
 static void LayoutMenu(mn_menu_t *menu)
 {
-    const int top = HasTabs(menu) ? 40 : 20;
-    const int height = SCREENHEIGHT - top - 20;
+    const int top = HasTabs(menu) ? 34 : 20;
+    const int height = SCREENHEIGHT - top - 26;
 
     // Coordinates are logical: the whole widescreen width is available,
     // with the non-widescreen part centered by video.deltaw.
@@ -324,7 +325,7 @@ static void LayoutMenu(mn_menu_t *menu)
 
     if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
     {
-        const int gap = 16;
+        const int gap = 12;
         int hint_w = MAX(96, width / 3);
 
         hint_w = CLAMP(hint_w, 0, MAX(0, width - gap));
@@ -805,15 +806,15 @@ static void UpdateScrollbar(mn_menu_t *menu)
     const int thumb_h =
         MAX(8, menu->viewport.h * menu->viewport.h / page->content_h);
 
-    menu->scroll_track = (mrect_t){menu->viewport.x + menu->viewport.w + 6,
-                                   menu->viewport.y,
+    menu->scroll_track = (mrect_t){menu->viewport.x + menu->viewport.w + 3,
+                                   menu->viewport.y + 3,
                                    4,
-                                   menu->viewport.h};
+                                   menu->viewport.h - 2 * 3};
 
     // Wider hit area for easier mouse dragging (visual stays 4px)
-    menu->scroll_hit = (mrect_t){menu->viewport.x + menu->viewport.w + 2,
+    menu->scroll_hit = (mrect_t){menu->viewport.x + menu->viewport.w,
                                   menu->viewport.y,
-                                  12,
+                                  10,
                                   menu->viewport.h};
 
     const int thumb_y = menu->scroll_track.y
@@ -1392,42 +1393,39 @@ static void DrawTabs(const mn_menu_t *menu)
     for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
     {
         const mrect_t *rect = &menu->tab_rects[i];
-        if (i)
-        {
-            total += 8;
-        }
         total += rect->w;
     }
 
     const mrect_t *rect = &menu->tab_rects[0];
-    V_ShadeRect(video.deltaw + rect->x, rect->y - MN_PAD,
-                total + 2 * MN_PAD, rect->h + MN_PAD, 60);
+    V_ShadeRect(video.deltaw + rect->x, rect->y, total, rect->h, SHADE_MENU_ITEM);
 
     for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
     {
         const mrect_t *rect = &menu->tab_rects[i];
 
         int y = rect->y;
-        int x = rect->x + MN_PAD;
+        int x = rect->x;
 
         if (i == menu->page)
         {
-            V_ShadeRect(video.deltaw + rect->x, rect->y - MN_PAD,
-                        rect->w + 2 * MN_PAD, rect->h + MN_PAD, 90);
+            V_ShadeRect(video.deltaw + rect->x, rect->y, rect->w, rect->h, 90);
 
-            MN_DrawString(x, y, CR_GOLD, menu->pages[i].tab);
+            MN_DrawString(x + 4 * MN_PAD, y + (rect->h - MN_FNT_H) / 2,
+                          CR_GOLD, menu->pages[i].tab);
 
             V_FillRect(video.deltaw + rect->x, y + MN_SPC,
-                       rect->w + 2 * MN_PAD, 1, MenuColor(CR_GOLD, false));
+                       rect->w, 1, MenuColor(CR_GOLD, false));
         }
         else if (i == menu->highlight_tab && menu_input == mouse_mode)
         {
-            MN_DrawStringCR(x, y, xlat[CR_GRAY].table, xlat[CR_BRIGHT].table,
+            MN_DrawStringCR(x + 4 * MN_PAD, y + (rect->h - MN_FNT_H) / 2,
+                            xlat[CR_GRAY].table, xlat[CR_BRIGHT].table,
                             menu->pages[i].tab);
         }
         else
         {
-            MN_DrawString(x, y, CR_GRAY, menu->pages[i].tab);
+            MN_DrawString(x + 4 * MN_PAD, y + (rect->h - MN_FNT_H) / 2,
+                          CR_GRAY, menu->pages[i].tab);
         }
     }
 }
@@ -1442,7 +1440,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     V_ShadeRect(ctx->x + video.deltaw, ctx->y,
                 (item->type == ItemType_Input) ? ctx->value_x - ctx->x : ctx->w,
-                ctx->h, 60);
+                ctx->h, SHADE_MENU_ITEM);
 
     byte *cr = ctx->disabled   ? cr_dark
                : ctx->active   ? xlat[CR_GRAY].table
@@ -1453,7 +1451,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     // Save slots keep their description in the upper half of the row, above
     // the border strip, so the cursor has to follow the text.
-    if (item->height > MN_SPC && item->type != ItemType_SaveSlot)
+    if (item->type != ItemType_SaveSlot)
     {
         y += (item->height - MN_FNT_H) / 2;
     }
@@ -1463,7 +1461,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         MN_DrawStringCR(label_x - 8, y, cr, NULL, ">");
     }
 
-    MN_DrawStringCR(label_x + MN_PAD, y, cr, NULL, item->label);
+    MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
 }
 
 static void DrawItems(const mn_menu_t *menu)
@@ -1693,15 +1691,16 @@ static void DrawHints(const mn_menu_t *menu)
         return;
     }
 
-    V_ShadeRect(video.deltaw + rect->x - MN_PAD, rect->y,
-                rect->w + 2 * MN_PAD, rect->h, 60);
+    V_ShadeRect(video.deltaw + rect->x, rect->y, rect->w, rect->h, SHADE_MENU_BG);
 
     const mn_item_t *item = HighlightedItem(menu);
 
     if (item && item->description)
     {
-        DrawWrappedText(menu->hint_rect.x, menu->hint_rect.y,
-                        menu->hint_rect.w, menu->hint_rect.h, item->description);
+        const mrect_t *rect = &menu->hint_rect;
+        DrawWrappedText(rect->x + 2 * MN_PAD, rect->y + MN_PAD,
+                        rect->w - 4 * MN_PAD, rect->h - 2 * MN_PAD,
+                        item->description);
     }
 }
 
@@ -1712,13 +1711,13 @@ static void DrawScrollbar(const mn_menu_t *menu)
         return;
     }
 
-    V_FillRect(menu->scroll_track.x + video.deltaw + 1,
+    V_FillRect(menu->scroll_track.x + video.deltaw,
                menu->scroll_track.y,
                menu->scroll_track.w - 2,
                menu->scroll_track.h,
                MenuColor(CR_WHITE, false));
 
-    V_FillRect(menu->scroll_thumb.x + video.deltaw + 1,
+    V_FillRect(menu->scroll_thumb.x + video.deltaw,
                menu->scroll_thumb.y,
                menu->scroll_thumb.w - 2,
                menu->scroll_thumb.h,
@@ -1833,8 +1832,8 @@ static void DrawHelpHint(const mn_help_hint_t *hint, int *x, int bar_y,
     {
         const patch_t *patch = HelpIcon(hint->key.icon);
 
-        V_DrawPatchTranslated(*x, bar_y + (bar_h - SHORT(patch->height)) / 2,
-                              patch, xlat[CR_GOLD].table);
+        V_DrawPatchTranslatedTwice(*x, bar_y + (bar_h - SHORT(patch->height)) / 2,
+                              patch, xlat[CR_GOLD].table, xlat[CR_BRIGHT].table);
         *x += SHORT(patch->width);
     }
     else
@@ -1868,7 +1867,7 @@ static void DrawInstructions(const mn_menu_t *menu)
                    : "Warning: Changes apply to next game";
 
         MN_DrawStringCR((SCREENWIDTH - MN_GetPixelWidth(text)) / 2,
-                        SCREENHEIGHT - 15, xlat[CR_RED].table, NULL, text);
+                        SCREENHEIGHT - 18, xlat[CR_RED].table, NULL, text);
         return;
     }
 
@@ -1953,7 +1952,7 @@ static void DrawInstructions(const mn_menu_t *menu)
         }
     }
 
-    const int y = SCREENHEIGHT - 15;
+    const int y = SCREENHEIGHT - 18;
 
     if (text)
     {
@@ -1961,7 +1960,7 @@ static void DrawInstructions(const mn_menu_t *menu)
 
         V_ShadeRect(video.deltaw + x - MN_PAD, y - MN_PAD,
                     MN_GetPixelWidth(text) + 2 * MN_PAD,
-                    MN_FNT_H + 2 * MN_PAD, 60);
+                    MN_FNT_H + 2 * MN_PAD, SHADE_MENU_ITEM);
 
         MN_DrawStringCR(x, y, NULL, NULL, text);
         return;
@@ -2005,7 +2004,7 @@ static void DrawTitle(mn_menu_t *menu)
 {
     if (menu->flags & MN_MENU_BREAD_CRUMB_TITLE)
     {
-        V_ShadeRect(0, 0, video.unscaledw, 18, 60);
+        V_ShadeRect(0, 0, video.unscaledw, 19, SHADE_MENU_BG);
 
         if (menu_depth <= 0)
         {
@@ -2013,9 +2012,9 @@ static void DrawTitle(mn_menu_t *menu)
         }
 
         mn_menu_t *parent = menu_stack[menu_depth - 1];
-        char *title = M_StringJoin(parent->title_text, " > ", menu->title_text);
+        char *title = M_StringJoin(parent->title_text, "  >  ", menu->title_text);
 
-        MN_DrawString(menu->viewport.x, 6, CR_NONE, title);
+        MN_DrawString(menu->viewport.x, 8, CR_NONE, title);
 
         free(title);
         return;
@@ -2077,6 +2076,13 @@ void MN_ContainerDrawer(void)
 
     DrawTitle(menu);
     DrawTabs(menu);
+
+    // Draw viewport background
+    if (menu->flags & MN_MENU_BREAD_CRUMB_TITLE)
+    {
+        V_ShadeRect(video.deltaw + menu->viewport.x, menu->viewport.y,
+                    menu->viewport.w + 9, menu->viewport.h, SHADE_MENU_BG);
+    }
 
     V_SetClipY(menu->viewport.y, menu->viewport.y + menu->viewport.h);
     DrawItems(menu);

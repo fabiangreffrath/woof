@@ -146,48 +146,6 @@ static void OptionSetValueF(mn_item_t *item, double value)
     MN_ContainerItemChanged(item);
 }
 
-enum
-{
-    SLIDER_PATCH_W = 8,
-    SLIDER_VAL_W = 28,
-};
-
-// The value box follows the thermometer and overlaps its right patch by
-// two pixels, as it always has.
-static int SliderValueX(const mn_item_t *item)
-{
-    const int size = item->slider_size ? item->slider_size : 8;
-
-    return item->draw_value_x + (size + 3) * SLIDER_PATCH_W - 2 * MN_PAD;
-}
-
-static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
-{
-    const int size = item->slider_size ? item->slider_size : 8;
-    const int bar_x = item->draw_value_x + SLIDER_PATCH_W + MN_PAD;
-    const int bar_w = size * SLIDER_PATCH_W;
-    const boolean is_float = ItemIsFloat(item);
-    const double min = is_float ? ItemMinF(item) : ItemMin(item);
-    const double max = is_float ? ItemMaxF(item) : ItemMax(item);
-
-    if (bar_w <= 0 || max <= min)
-    {
-        return;
-    }
-
-    const int rel = mouse_x - video.deltaw - bar_x;
-    const double value = min + rel * (max - min) / bar_w;
-
-    if (is_float)
-    {
-        OptionSetValueF(item, value);
-    }
-    else
-    {
-        OptionSetValue(item, (int)value);
-    }
-}
-
 static byte *ValueColor(const mn_draw_ctx_t *ctx)
 {
     if (ctx->disabled)
@@ -572,7 +530,7 @@ static boolean TextInput(mn_item_t *item, const struct event_s *ev,
 enum
 {
     CHOICE_ARROW_W = 8,
-    CHOICE_ARROW_BG = MN_SPC_ITEM,
+    CHOICE_ARROW_BG_W = 16,
     CHOICE_PADDING = 2,
     CHOICE_SEG_W = 4,
     CHOICE_SEG_MAX_W = 24,
@@ -632,7 +590,7 @@ static choice_layout_t ChoiceLayout(const mn_item_t *item)
     l.seg_extra = usable % l.visible;
 
     l.x = item->draw_value_x - item->offset;
-    l.text_x = l.x + CHOICE_ARROW_BG + CHOICE_PADDING;
+    l.text_x = l.x + CHOICE_ARROW_BG_W + CHOICE_PADDING;
     l.bar_x = l.text_x + l.text_w / 2
               - (l.seg_w * l.visible + CHOICE_SEG_GAP * (l.visible - 1)) / 2;
 
@@ -668,14 +626,14 @@ static int ChoiceArrowAt(const mn_item_t *item, int mouse_x)
     const choice_layout_t l = ChoiceLayout(item);
     int rel_x = mouse_x - video.deltaw - l.x;
 
-    if (rel_x >= 0 && rel_x < CHOICE_ARROW_BG + CHOICE_PADDING)
+    if (rel_x >= 0 && rel_x < CHOICE_ARROW_BG_W + CHOICE_PADDING)
     {
         return 0;
     }
 
-    rel_x -= CHOICE_ARROW_BG + CHOICE_PADDING + l.text_w + CHOICE_PADDING;
+    rel_x -= CHOICE_ARROW_BG_W + CHOICE_PADDING + l.text_w + CHOICE_PADDING;
 
-    if (rel_x >= 0 && rel_x < CHOICE_ARROW_BG + CHOICE_PADDING)
+    if (rel_x >= 0 && rel_x < CHOICE_ARROW_BG_W + CHOICE_PADDING)
     {
         return 1;
     }
@@ -753,10 +711,8 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int arrow = ChoiceHoverArrow(item, ctx);
     byte *cr = ValueColor(ctx);
 
-    const int arrow_bg_w = CHOICE_ARROW_BG;
-    const int arrow_bg_h = (item->flags & MN_ITEM_TWO_LINES)
-                               ? CHOICE_ARROW_BG * 2 - MN_PAD * 2
-                               : CHOICE_ARROW_BG;
+    const int arrow_bg_w = CHOICE_ARROW_BG_W;
+    const int arrow_bg_h = item->height;
 
     V_ShadeRect(video.deltaw + l.x, ctx->y, arrow_bg_w, arrow_bg_h, 90);
 
@@ -794,7 +750,7 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     V_ShadeRect(video.deltaw + arrow_x, ctx->y, arrow_bg_w, arrow_bg_h, 90);
 
-    arrow_x += (CHOICE_ARROW_BG - 5) / 2;
+    arrow_x += (CHOICE_ARROW_BG_W - 5) / 2;
 
     if (arrow == 1)
     {
@@ -848,6 +804,48 @@ static boolean ChoiceClick(mn_item_t *item, int mouse_x, int mouse_y)
 //---------------------------------------------------------------------------
 // Slider Item
 //---------------------------------------------------------------------------
+
+enum
+{
+    SLIDER_PATCH_W = 8,
+    SLIDER_VAL_W = 34,
+};
+
+// The value box follows the thermometer and overlaps its right patch by
+// two pixels, as it always has.
+static int SliderValueX(const mn_item_t *item)
+{
+    const int size = item->slider_size ? item->slider_size : 8;
+
+    return item->draw_value_x + (size + 3) * SLIDER_PATCH_W - 2 * MN_PAD;
+}
+
+static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
+{
+    const int size = item->slider_size ? item->slider_size : 8;
+    const int bar_x = item->draw_value_x + SLIDER_PATCH_W + MN_PAD;
+    const int bar_w = size * SLIDER_PATCH_W;
+    const boolean is_float = ItemIsFloat(item);
+    const double min = is_float ? ItemMinF(item) : ItemMin(item);
+    const double max = is_float ? ItemMaxF(item) : ItemMax(item);
+
+    if (bar_w <= 0 || max <= min)
+    {
+        return;
+    }
+
+    const int rel = mouse_x - video.deltaw - bar_x;
+    const double value = min + rel * (max - min) / bar_w;
+
+    if (is_float)
+    {
+        OptionSetValueF(item, value);
+    }
+    else
+    {
+        OptionSetValue(item, (int)value);
+    }
+}
 
 // Repeated MENU_LEFT/RIGHT events double the step every few events, up to
 // a fraction of the range, so long sliders can be swept without giving up

@@ -1794,7 +1794,7 @@ static void DrawMiniMap(int x1, int y1, int *x2, int *y2, boolean dry,
     {
         V_FillRect(x1, y1, width, height, playpal_global->black);
     }
-    else if (mm->background == sbmm_background_dark && !MN_MenuIsShaded())
+    else if (mm->background == sbmm_background_dark)
     {
         V_ShadeRect(x1, y1, width, height, 65);
     }

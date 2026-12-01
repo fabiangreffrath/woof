@@ -260,8 +260,8 @@ static mn_item_t audio_general_items[] = {
      .cfg = "midi_player_menu",
      .type = ItemType_Choice,
      .get_choices = MN_GetMidiPlayerStrings,
-     .choice_size = 18,
-     .offset = 9 * 8,
+     .choice_size = MN_CHOICE_SIZE + 7,
+     .offset = 7 * 8,
      .action = MN_OptionsSetMidiPlayer,
      .flags = MN_ITEM_DEFER_ACTION | MN_ITEM_TWO_LINES},
 };
@@ -456,7 +456,7 @@ static mn_page_t input_bindings_pages[] = {
     MN_TAB("Weapon", input_bindings_weapon_items),
     MN_TAB("Misc", input_bindings_misc_items),
     MN_TAB("Func", input_bindings_func_items),
-    MN_TAB("Automap", input_bindings_automap_items),
+    MN_TAB("Map", input_bindings_automap_items),
     MN_TAB("Cheats", input_bindings_cheat_items),
 };
 
@@ -490,7 +490,7 @@ static mn_item_t mouse_items[] = {
     MN_SLIDER_ACT(
         "Strafe Sensitivity", "mouse_sensitivity_strafe", G_UpdateMouseVariables,
         "Strafe Sensitivity\n\nHorizontal mouse strafing speed."),
-    MN_TOGGLE("Double-Click to \"Use\"", "dclick_use", NULL),
+    MN_TOGGLE("Dbl-click to \"Use\"", "dclick_use", NULL),
 };
 
 static const char *layout_strings[] = {
@@ -508,8 +508,8 @@ static mn_item_t gamepad_items[] = {
      .cfg = "joy_device",
      .type = ItemType_Choice,
      .get_choices = MN_GetGamepadDeviceStrings,
-     .choice_size = 14,
-     .offset = 5 * 8,
+     .choice_size = MN_CHOICE_SIZE + 4,
+     .offset = 4 * 8,
      .action = MN_OptionsUpdateGamepadDevice,
      .flags = MN_ITEM_DEFER_ACTION,
      .description = "Device\n\nSelects the active gamepad device."},
@@ -686,8 +686,8 @@ static mn_item_t hud_items[] = {
      .cfg = "hud_layout",
      .type = ItemType_Choice,
      .get_choices = MN_GetHudLayoutStrings,
-     .choice_size = 14,
-     .offset = 5 * 8,
+     .choice_size = MN_CHOICE_SIZE + 4,
+     .offset = 4 * 8,
      .action = MN_OptionsViewSize,
      .description = "HUD Layout\n\nChoose alternative HUD."},
     MN_TOGGLE_ACT(

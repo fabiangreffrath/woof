@@ -2414,12 +2414,6 @@ void MN_StartControlPanel(void)
 // killough 9/29/98: Significantly reformatted source
 //
 
-boolean MN_MenuIsShaded(void)
-{
-    return (options_active || customskill_active)
-           && menu_backdrop == MENU_BG_DARK;
-}
-
 void M_Drawer(void)
 {
     // Horiz. & Vertically center string and print it.
@@ -2461,11 +2455,6 @@ void M_Drawer(void)
     if (!menuactive)
     {
         return;
-    }
-
-    if (MN_MenuIsShaded())
-    {
-        V_ShadeRect(0, 0, video.unscaledw, SCREENHEIGHT, 30);
     }
 
     if (MN_ContainerActive())

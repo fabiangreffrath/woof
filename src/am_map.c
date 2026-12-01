@@ -2671,7 +2671,7 @@ static void DrawView(am_viewstate_t *am)
                                            // color
         }
         // [Alaux] Dark automap overlay
-        else if (automapoverlay == AM_OVERLAY_DARK && !MN_MenuIsShaded())
+        else if (automapoverlay == AM_OVERLAY_DARK)
         {
             V_ShadeScreen();
         }

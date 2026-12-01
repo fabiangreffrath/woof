@@ -40,14 +40,14 @@ enum
     MN_SPC = 9,
     MN_SPC_ITEM = (MN_SPC + 4),
 
-    MN_CHOICE_SIZE = 9,
-    MN_SLIDER_SIZE = 7,
+    MN_CHOICE_SIZE = 10,
+    MN_SLIDER_SIZE = 8,
 };
 
 #define MN_LAYOUT                   \
     {.max_width = MN_PX(400),       \
-     .items_min_width = MN_PX(246), \
-     .value_column = MN_PX(104),    \
+     .items_min_width = MN_PX(250), \
+     .value_column = MN_PX(118),    \
      .item_spacing = 1}
 
 #define MN_GAP(gap)   {.type = ItemType_Skip, .height = (gap)}
