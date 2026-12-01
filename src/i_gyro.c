@@ -279,7 +279,7 @@ boolean I_GyroEnabled(void)
 
 boolean I_GyroAcceleration(void)
 {
-    return (gyro_acceleration > 1.0);
+    return (gyro_acceleration - 1.0) > 1.0e-6;
 }
 
 void I_SetStickMoving(boolean condition)
