@@ -1132,7 +1132,7 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action == MENU_DEFAULTS || action == MENU_CLEAR)
+    if (action == MENU_DEFAULTS)
     {
         ResetItem(menu, MN_ContainerHighlightedIndex(menu));
         return MN_CONTAINER_HANDLED;

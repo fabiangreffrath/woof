@@ -52,6 +52,7 @@ static void InputRemove(input_id_t id, input_type_t type, int value)
         if (inputs[i].type == type && inputs[i].value == value)
         {
             array_delete(inputs, i);
+            break;
         }
     }
 }
