@@ -318,6 +318,11 @@ static void UpdateUserSoundSettings(void)
         alDopplerFactor(snd_doppler ? 1.0f : 0.0f);
         oal_use_doppler = snd_doppler;
     }
+    else
+    {
+        alDopplerFactor(0.0f);
+        oal_use_doppler = false;
+    }
 }
 
 static void ResetParams(void)
