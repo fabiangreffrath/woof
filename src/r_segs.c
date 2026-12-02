@@ -485,7 +485,11 @@ static fixed_t R_ScaleFromGlobalAngle (angle_t visangle)
 // A wall segment will be drawn
 //  between start and stop pixels (inclusive).
 //
-void R_StoreWallRange(const int start, const int stop, int wallstart, int wallstop)
+// [Alaux] wallstart and wallstop are the edges of the wall
+// clipped to the screen (but not necessarily the slab)
+//
+void R_StoreWallRange(const int start, const int stop,
+                      const int wallstart, const int wallstop)
 {
   // [FG] fix long wall wobble
   int64_t dx, dy, dx1, dy1, dist;
@@ -552,7 +556,8 @@ void R_StoreWallRange(const int start, const int stop, int wallstart, int wallst
   // the walls may shimmer because the texture-mapping parameters differ slightly
   // depending on where the wall begins and ends on the screen
   //
-  // To mitigate this, we calculate the scales at the edges of the wall (which are the same for all slabs)
+  // To mitigate this, we calculate the scales at the edges of the wall
+  // clipped only to the screen (which will be consistent across slabs)
   // and use the step between them to calculate the scales at the edges
   // of the slice of wall that this slab is going to draw
 
@@ -572,7 +577,7 @@ void R_StoreWallRange(const int start, const int stop, int wallstart, int wallst
     }
   else
     {
-      ds_p->scale1 = R_ScaleFromGlobalAngle (viewangle + xtoviewangle[start]);
+      ds_p->scale1 = R_ScaleFromGlobalAngle(viewangle + xtoviewangle[start]);
       ds_p->scale2 = ds_p->scale1;
 
       ds_p->scalestep = rw_scalestep = 0;
