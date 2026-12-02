@@ -21,6 +21,8 @@
 #include "m_fixed.h"
 #include "p_mobj.h"
 #include "p_user.h"
+#include "s_sound.h"
+#include "sounds.h"
 #include "tables.h"
 
 #define JUMP_MOMZ  (8 * FRACUNIT)
@@ -49,7 +51,7 @@ void P_PlayerJump(player_t *player, const boolean onground)
     {
         mo->momz += JUMP_MOMZ;
         player->jumptics = -1;
-        // S_StartSound(mo, sfx_pljump);
+        S_StartSound(mo, sfx_jump);
     }
     else if (!onground && CRITICAL(player->jumptics < 0))
     {

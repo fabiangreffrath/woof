@@ -250,6 +250,9 @@ sfxinfo_t original_S_sfx[NUMSFX] = {
   // [crispy] play DSSECRET if available
   SOUND("secret", sg_none,  100),
 
+  // player jump sound
+  SOUND("jump",   sg_oof,    96),
+
   // [FG] play sound when hitting animated floor
   SOUND("splash", sg_oof,    96),
   SOUND("ploosh", sg_oof,    96),

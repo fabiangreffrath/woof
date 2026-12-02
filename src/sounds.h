@@ -348,6 +348,9 @@ typedef enum {
   // [crispy] play DSSECRET if available
   sfx_secret,
 
+  // player jump sound
+  sfx_jump,
+
   // [FG] play sound when hitting animated floor
   sfx_splash,
   sfx_ploosh,
