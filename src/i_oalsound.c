@@ -182,23 +182,18 @@ enum
 {
     RESAMPLER_NEAREST,
     RESAMPLER_LINEAR,
-    RESAMPLER_CUBIC,
+    RESAMPLER_CUBIC_SPLINE,
 };
 
-static struct
-{
-    const char *name;
-    int num;
-} resamplers[] = {
-    [RESAMPLER_NEAREST] = {"Nearest", -1},
-    [RESAMPLER_LINEAR]  = {"Linear",  -1},
-    [RESAMPLER_CUBIC]   = {"Cubic",   -1}
+static const char *resamplers[] = {
+    [RESAMPLER_NEAREST] = "Nearest",
+    [RESAMPLER_LINEAR] = "Linear",
+    [RESAMPLER_CUBIC_SPLINE] = "Cubic Spline",
 };
 
 void I_OAL_SetResampler(void)
 {
     LPALGETSTRINGISOFT alGetStringiSOFT = NULL;
-    ALint num_resamplers;
 
     if (alIsExtensionPresent("AL_SOFT_source_resampler") != AL_TRUE)
     {
@@ -214,35 +209,37 @@ void I_OAL_SetResampler(void)
         return;
     }
 
-    num_resamplers = alGetInteger(AL_NUM_RESAMPLERS_SOFT);
-
-    if (!num_resamplers)
+    const ALint num_resamplers = alGetInteger(AL_NUM_RESAMPLERS_SOFT);
+    if (num_resamplers < 1)
     {
         I_Printf(VB_WARNING, " No resamplers found!");
         return;
     }
 
-    for (int i = 0; i < num_resamplers; i++)
+    ALint num = 0;
+    for (num; num < num_resamplers; num++)
     {
-        const char *name = alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT, i);
-        for (int k = 0; k < arrlen(resamplers); ++k)
+        const char *name = alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT, num);
+        if (M_strcasestr(name, resamplers[snd_resampler]))
         {
-            if (M_strcasestr(name, resamplers[k].name))
-            {
-                resamplers[k].num = i;
-            }
+            break;
         }
+    }
+
+    if (num == num_resamplers)
+    {
+        I_Printf(VB_WARNING, " Resampler '%s' not found!",
+                 resamplers[snd_resampler]);
+        return;
     }
 
     for (int i = 0; i < MAX_CHANNELS; i++)
     {
-        alSourcei(oal->sources[i], AL_SOURCE_RESAMPLER_SOFT,
-                  resamplers[snd_resampler].num);
+        alSourcei(oal->sources[i], AL_SOURCE_RESAMPLER_SOFT, num);
     }
 
     I_Printf(VB_DEBUG, " Using '%s' resampler.",
-             alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT,
-                              resamplers[snd_resampler].num));
+             alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT, num));
 }
 
 void I_OAL_ResetSource2D(int channel)
@@ -412,8 +409,8 @@ void I_OAL_BindSoundVariables(void)
 {
     BIND_BOOL(snd_hrtf, false,
         "[OpenAL 3D] Headphones mode");
-    BIND_NUM(snd_resampler, RESAMPLER_LINEAR, RESAMPLER_NEAREST, RESAMPLER_CUBIC,
-        "Sound resampler (0 = Nearest; 1 = Linear; 2 = Cubic)");
+    BIND_NUM(snd_resampler, RESAMPLER_LINEAR, RESAMPLER_NEAREST, RESAMPLER_CUBIC_SPLINE,
+        "Sound resampler (0 = Nearest; 1 = Linear; 2 = Cubic Spline)");
     BIND_BOOL(snd_doppler, false, "[OpenAL 3D] Doppler effect");
 }
 

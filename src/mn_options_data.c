@@ -266,7 +266,7 @@ static mn_item_t audio_general_items[] = {
      .flags = MN_ITEM_DEFER_ACTION | MN_ITEM_TWO_LINES},
 };
 
-static const char *resampler_strings[] = {"Nearest", "Linear", "Cubic"};
+static const char *resampler_strings[] = {"Nearest", "Linear", "Cubic Spline"};
 static const char *native_midi_reset_strings[] = {"No SysEx", "GM", "GS", "XG"};
 
 static mn_item_t audio_advanced_items[] = {
@@ -283,7 +283,6 @@ static mn_item_t audio_advanced_items[] = {
      .num_choices = arrlen(resampler_strings),
      .choice_size = MN_CHOICE_SIZE,
      .action = I_OAL_SetResampler,
-     .flags = MN_ITEM_DEFER_ACTION,
      .description = "Resampler\n\nSelects the sample rate conversion algorithm."},
     MN_CHOICE_ACT("Equalizer", "snd_equalizer",
         equalizer_preset_strings, I_OAL_EqualizerPreset,
