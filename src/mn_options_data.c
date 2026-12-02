@@ -266,7 +266,7 @@ static mn_item_t audio_general_items[] = {
      .flags = MN_ITEM_DEFER_ACTION | MN_ITEM_TWO_LINES},
 };
 
-static const char *resampler_strings[] = {"Nearest", "Linear", "Cubic Spline"};
+static const char *resampler_strings[] = {"Nearest", "Linear", "Spline"};
 static const char *native_midi_reset_strings[] = {"No SysEx", "GM", "GS", "XG"};
 
 static mn_item_t audio_advanced_items[] = {
