@@ -217,7 +217,7 @@ void I_OAL_SetResampler(void)
     }
 
     ALint num = 0;
-    for (num; num < num_resamplers; num++)
+    for (; num < num_resamplers; num++)
     {
         const char *name = alGetStringiSOFT(AL_RESAMPLER_NAME_SOFT, num);
         if (M_strcasestr(name, resamplers[snd_resampler]))
