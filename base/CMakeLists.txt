@@ -205,8 +205,8 @@ set(BASE_SOURCES
     ui/input_icons/default/dpad_up.png
     ui/input_icons/default/east.png
     ui/input_icons/default/guide.png
-    ui/input_icons/default/left_paddle_1.png
-    ui/input_icons/default/left_paddle_2.png
+    ui/input_icons/default/left_paddle1.png
+    ui/input_icons/default/left_paddle2.png
     ui/input_icons/default/left_shoulder.png
     ui/input_icons/default/left_stick.png
     ui/input_icons/default/left_stick_down.png
@@ -214,15 +214,15 @@ set(BASE_SOURCES
     ui/input_icons/default/left_stick_right.png
     ui/input_icons/default/left_stick_up.png
     ui/input_icons/default/left_trigger.png
-    ui/input_icons/default/misc_1.png
-    ui/input_icons/default/misc_2.png
-    ui/input_icons/default/misc_3.png
-    ui/input_icons/default/misc_4.png
-    ui/input_icons/default/misc_5.png
-    ui/input_icons/default/misc_6.png
+    ui/input_icons/default/misc1.png
+    ui/input_icons/default/misc2.png
+    ui/input_icons/default/misc3.png
+    ui/input_icons/default/misc4.png
+    ui/input_icons/default/misc5.png
+    ui/input_icons/default/misc6.png
     ui/input_icons/default/north.png
-    ui/input_icons/default/right_paddle_1.png
-    ui/input_icons/default/right_paddle_2.png
+    ui/input_icons/default/right_paddle1.png
+    ui/input_icons/default/right_paddle2.png
     ui/input_icons/default/right_shoulder.png
     ui/input_icons/default/right_stick.png
     ui/input_icons/default/right_stick_down.png
