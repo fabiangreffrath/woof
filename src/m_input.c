@@ -649,12 +649,14 @@ void M_InputPredefined(void)
 
     input_t right_tab[] = {
         {INPUT_KEY,    'e'                        },
+        {INPUT_KEY,    KEY_PGDN                   },
         {INPUT_JOYB,   GAMEPAD_RIGHT_SHOULDER     },
     };
     InputSet(input_menu_tab_right, right_tab, arrlen(right_tab));
 
     input_t left_tab[] = {
         {INPUT_KEY,    'q'                       },
+        {INPUT_KEY,    KEY_PGUP                  },
         {INPUT_JOYB,   GAMEPAD_LEFT_SHOULDER     },
     };
     InputSet(input_menu_tab_left, left_tab, arrlen(left_tab));
