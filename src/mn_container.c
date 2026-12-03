@@ -143,6 +143,25 @@ static boolean IsSelectable(const mn_item_t *item)
     return IsNavigable(item) && !item->disabled;
 }
 
+// Items that draw their value in the value column. Their label is not a
+// button: a click there only moves the focus.
+static boolean HasValueColumn(const mn_item_t *item)
+{
+    switch (item->type)
+    {
+        case ItemType_Toggle:
+        case ItemType_Number:
+        case ItemType_Choice:
+        case ItemType_Slider:
+        case ItemType_Input:
+        case ItemType_Text:
+            return true;
+
+        default:
+            return false;
+    }
+}
+
 // The item the help text refers to: the mouse-hovered one in mouse mode,
 // otherwise the keyboard-selected one. Mirrors the legacy setup menus.
 int MN_ContainerHighlightedIndex(const mn_menu_t *menu)
@@ -334,7 +353,7 @@ static void LayoutTabs(mn_menu_t *menu)
 
 static void LayoutMenu(mn_menu_t *menu)
 {
-    const int top = HasTabs(menu) ? 34 : 20;
+    const int top = HasTabs(menu) ? 34 : 30;
     const int height = SCREENHEIGHT - top - 26;
 
     // Coordinates are logical: the whole widescreen width is available,
@@ -1412,9 +1431,9 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         MouseSelect(active_menu, last_mouse_x, last_mouse_y);
 
         const mn_page_t *page = &active_menu->pages[active_menu->page];
-        mn_item_t *hover = (active_menu->hover >= 0)
-                            ? &page->items[active_menu->hover]
-                            : NULL;
+        const mn_item_t *hover = (active_menu->hover >= 0)
+                                 ? &page->items[active_menu->hover]
+                                 : NULL;
 
         const boolean navigate =
             down && button == MOUSE_BUTTON_LEFT && hover != active;
@@ -1546,6 +1565,15 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
 
         page->selected = menu->hover;
         ClearPressStates(menu);
+
+        // The label column is not a button: clicking it only moves the
+        // focus. Values are changed from the value column.
+        if (!item->gathering && HasValueColumn(item)
+            && last_mouse_x < item->draw_value_x + video.deltaw)
+        {
+            CancelActiveItem(menu);
+            return MN_CONTAINER_HANDLED;
+        }
 
         if (item->ops && item->ops->click)
         {
@@ -2179,25 +2207,21 @@ static void DrawInstructions(const mn_menu_t *menu)
         {
             case ItemType_Input:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
-                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Change", MENU_ENTER};
                 hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
                 hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear", MENU_CLEAR};
                 break;
 
             case ItemType_Text:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
-                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Edit", MENU_ENTER};
                 hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
                 break;
 
             case ItemType_Action:
             case ItemType_SubMenu:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
-                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Select", MENU_ENTER};
                 break;
 
             case ItemType_SaveSlot:
-                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Select", MENU_ENTER};
                 hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear", MENU_CLEAR};
                 break;
 

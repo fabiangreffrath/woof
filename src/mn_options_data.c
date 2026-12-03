@@ -900,7 +900,7 @@ static mn_page_t options_pages[] = {
 };
 
 mn_menu_t options_menu = {
-    .title_patch = "M_OPTTTL",
+    .title_patch = "M_OPTION",
     .title_text = "Options",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W | MN_MENU_CENTER_H,
