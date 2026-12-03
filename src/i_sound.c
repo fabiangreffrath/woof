@@ -490,6 +490,9 @@ static void LinkOptionalSounds(void)
         {sfx_getpow, sfx_itemup},
         {sfx_itemup, sfx_None  },
 
+        // player jump sound
+        {sfx_jump,   sfx_None  },
+
         // optional chaingun firing sound
         {sfx_chgun,  sfx_pistol},
 
