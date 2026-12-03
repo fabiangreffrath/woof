@@ -1160,7 +1160,7 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
                 const patch_t *patch = V_CachePatchNum(lump, PU_CACHE);
                 V_DrawPatchTranslated(x + (seg_w - SHORT(patch->width)) / 2,
                                       ctx->y + (ctx->h - SHORT(patch->height)) / 2,
-                                      patch, xlat[CR_GREEN].table);
+                                      patch, ValueColor(ctx));
             }
             else if (name)
             {

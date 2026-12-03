@@ -284,14 +284,6 @@ boolean MN_ContainerBindInput(mn_item_t *item);
 int MN_WrapText(char *buffer, int width);
 void MN_TruncateText(char *buffer, int width);
 
-void MN_DrawNotification(const char *text, int color, boolean blink);
-
-void MN_DisableItemInternal(boolean condition, const char *names[], int size);
-#define MN_DisableItem(condition, ...)                                 \
-    MN_DisableItemInternal((condition), (const char *[]){__VA_ARGS__}, \
-                           sizeof((const char *[]){__VA_ARGS__})       \
-                               / sizeof(const char *))
-
 void MN_BindMenuVariables(void);
 
 #endif

@@ -109,8 +109,16 @@ typedef enum
     MENU_APPLY = (1u << 11),
 } menu_action_t;
 
-  #define M_X_CENTER (-1)
+#define M_X_CENTER (-1)
 void MN_DrawTitle(int x, int y, const char *patch, const char *alttext);
+
+void MN_DrawNotification(const char *text, int color, boolean blink);
+
+void MN_DisableItemInternal(boolean condition, const char *names[], int size);
+#define MN_DisableItem(condition, ...)                                 \
+    MN_DisableItemInternal((condition), (const char *[]){__VA_ARGS__}, \
+                           sizeof((const char *[]){__VA_ARGS__})       \
+                               / sizeof(const char *))
 
 #endif
 
