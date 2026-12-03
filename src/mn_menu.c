@@ -657,7 +657,7 @@ static void M_NewGame(int choice)
 void MN_NewGame(void)
 {
     MN_ContainerClose();
-    M_StartSound(sfx_mnuopn);
+    M_StartSound(sfx_mnuact);
 
     if (((gamemode == commercial) && !EpiCustom) || EpiDef.numitems <= 1)
     {
@@ -2309,7 +2309,8 @@ boolean M_Responder(event_t *ev)
 
         if (currentMenu->prevMenu)
         {
-            if ((currentMenu == &NewDef || currentMenu == &EpiDef)
+            if (((currentMenu == &NewDef && currentMenu->prevMenu != &EpiDef)
+                || currentMenu == &EpiDef)
                 && MN_NewGameEnabled())
             {
                 MN_NewGameMenuOpen();
