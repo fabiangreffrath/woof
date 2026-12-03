@@ -28,6 +28,7 @@ typedef enum
     MN_MENU_CENTER_W = (1u << 2),
 
     MN_MENU_BREAD_CRUMB_TITLE = (1u << 3),
+    MN_MENU_NO_FOCUS_OUTLINE = (1u << 4),
 } mn_menu_flags_t;
 
 typedef enum
@@ -78,6 +79,15 @@ typedef struct
     boolean mouse_inside;
 } mn_draw_ctx_t;
 
+// A choice arrow currently held down, for the pressed arrow outline. Zero is
+// "none", so items that are never bound through MN_BindItem stay valid.
+typedef enum
+{
+    MN_ARROW_NONE,
+    MN_ARROW_LEFT,
+    MN_ARROW_RIGHT
+} mn_arrow_dir_t;
+
 struct mn_item_s
 {
     // Declarative part.
@@ -116,6 +126,10 @@ struct mn_item_s
     boolean action_pending;
 
     int draw_value_x;
+
+    // Choice arrow held down by the keyboard, gamepad or mouse.
+    mn_arrow_dir_t press_arrow;
+    boolean press_mouse;
 
     // Acceleration of repeated MENU_LEFT/RIGHT on sliders.
     int step_dir;
@@ -274,6 +288,17 @@ int MN_ContainerHighlightedIndex(const mn_menu_t *menu);
 // Helpers shared by item implementations.
 boolean MN_ContainerPointInside(const mrect_t *rect, int x, int y);
 void MN_ContainerItemChanged(mn_item_t *item);
+
+// Color of a menu pixel: the palette white or its shaded variant, translated
+// to the given color range.
+byte MN_MenuColor(int cr, boolean shaded);
+
+// Draws a one-pixel focus outline around a rectangle. A strong outline marks
+// the selected row, a weak one the mouse-hovered element.
+void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out);
+
+// Clears pressed choice arrows when the left/right input is released.
+void MN_ContainerReleaseInput(void);
 
 // Binds the input that triggered the current event to the item's action.
 boolean MN_ContainerBindInput(mn_item_t *item);

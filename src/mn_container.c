@@ -66,23 +66,65 @@ int warning_about_changes, print_warning_about_changes;
 static menu_help_t menu_help;
 static boolean menu_hints;
 
+static void ClearPressStates(mn_menu_t *menu);
+
 enum
 {
     SHADE_MENU_BG = 40,
     SHADE_MENU_ITEM = 60,
+    SHADE_MENU_HOVER = 40,
 };
+
+enum
+{
+    HELP_KEY_GAP = 4,
+    HELP_ENTRY_GAP = 8,
+    HELP_MAX_HINTS = 4,
+};
+
+// Footer prompts of the last drawn frame, used for mouse hit-testing.
+static mrect_t help_rects[HELP_MAX_HINTS];
+static menu_action_t help_actions[HELP_MAX_HINTS];
+static int help_num;
 
 mn_menu_t *MN_ContainerGetCurrentMenu(void)
 {
     return active_menu;
 }
 
-static byte MenuColor(int cr, boolean shaded)
+byte MN_MenuColor(int cr, boolean shaded)
 {
     const byte index =
         shaded ? cr_shaded[playpal_global->white] : playpal_global->white;
 
     return xlat[cr].table[index];
+}
+
+void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out)
+{
+    const byte color = MN_MenuColor(strong ? CR_GRAY : CR_WHITE, false);
+
+    x += video.deltaw;
+
+    if (out)
+    {
+        x--;
+        y--;
+        w++;
+        h++;
+    }
+    else
+    {
+        x++;
+        y++;
+        w -= 3;
+        h -= 3;
+    }
+
+    V_FillRect(x, y, w + 1, 1, color);
+    V_FillRect(x, y + h, w + 1, 1, color);
+    V_FillRect(x, y, 1, h + 1, color);
+    V_FillRect(x + w, y, 1, h + 1, color);
 }
 
 boolean MN_ContainerPointInside(const mrect_t *rect, int x, int y)
@@ -194,6 +236,14 @@ static int ResolveValueColumn(const mn_menu_t *menu, int label_width)
     return menu->viewport.w
            - ResolveLength(&menu->layout.value_column, menu->viewport.w,
                            label_width + 12);
+}
+
+// The focus outline is drawn one pixel outside an item row: the viewport is
+// inset by this much and the drawer enlarges the clip window by the same
+// amount, so the ring stays visible at the scroll extremes.
+static int FocusMargin(const mn_menu_t *menu)
+{
+    return (menu->flags & MN_MENU_NO_FOCUS_OUTLINE) ? 0 : MN_FOCUS_MARGIN;
 }
 
 static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
@@ -343,7 +393,12 @@ static void LayoutMenu(mn_menu_t *menu)
         viewport_w = width - hint_w - gap;
     }
 
-    menu->viewport = (mrect_t){left, top, viewport_w, height};
+    // The viewport is the item area: it already leaves the focus ring out,
+    // so the drawer can inflate it back for clipping.
+    const int focus = FocusMargin(menu);
+
+    menu->viewport =
+        (mrect_t){left, top + focus, viewport_w, height - 2 * focus};
 
     LayoutTabs(menu);
 
@@ -453,6 +508,7 @@ static void MoveSelection(mn_menu_t *menu, int direction)
         if (IsNavigable(&page->items[index]))
         {
             page->selected = index;
+            ClearPressStates(menu);
             M_StartSound(sfx_mnumov);
             MN_ContainerEnsureVisible(&page->items[index]);
             return;
@@ -487,10 +543,62 @@ static void CancelActiveItem(mn_menu_t *menu)
     }
 }
 
+static void ClearPressStates(mn_menu_t *menu)
+{
+    for (int p = 0; p < menu->num_pages; ++p)
+    {
+        mn_page_t *page = &menu->pages[p];
+
+        for (int i = 0; i < page->num_items; ++i)
+        {
+            page->items[i].press_arrow = MN_ARROW_NONE;
+            page->items[i].press_mouse = false;
+        }
+    }
+}
+
+void MN_ContainerReleaseInput(void)
+{
+    if (!active_menu)
+    {
+        return;
+    }
+
+    if (M_InputDeactivated(input_menu_left)
+        || M_InputDeactivated(input_menu_right))
+    {
+        ClearPressStates(active_menu);
+    }
+}
+
+// Typed values (numbers, sliders, text fields) commit when the selection
+// moves away; input bindings keep their own cancel rules.
+static boolean IsValueEditing(const mn_item_t *item)
+{
+    return item && item->gathering
+           && (item->type == ItemType_Number || item->type == ItemType_Slider
+               || item->type == ItemType_Text);
+}
+
+static void CommitActiveEdit(mn_menu_t *menu)
+{
+    if (!IsValueEditing(menu->active_item))
+    {
+        return;
+    }
+
+    if (menu->active_item->ops && menu->active_item->ops->respond)
+    {
+        menu->active_item->ops->respond(menu->active_item, MENU_ENTER, 0);
+    }
+}
+
 static void ResetMenuState(mn_menu_t *menu)
 {
     // An item left in edit mode by a previous visit must not stay active.
     CancelActiveItem(menu);
+    ClearPressStates(menu);
+    help_num = 0;
 
     menu->hover = -1;
     menu->help_hover = -1;
@@ -560,6 +668,8 @@ static boolean PopMenu(void)
     ApplyPendingActions(page);
 
     active_menu = menu_stack[--menu_depth];
+    ClearPressStates(active_menu);
+    help_num = 0;
     active_menu->hover = -1;
     active_menu->help_hover = -1;
     active_menu->active_item = NULL;
@@ -596,7 +706,9 @@ static boolean NextPage(mn_menu_t *menu, int direction)
         return false;
     }
 
+    CommitActiveEdit(menu);
     CancelActiveItem(menu);
+    ClearPressStates(menu);
 
     menu->page = page;
     menu->hover = -1;
@@ -722,9 +834,29 @@ static void ActivateItem(mn_menu_t *menu, int index)
         return;
     }
 
-    if (item->type == ItemType_Number || item->type == ItemType_Input
-        || item->type == ItemType_Text)
+    if (item->type == ItemType_Input || item->type == ItemType_Text)
     {
+        menu->active_item = item;
+
+        if (item->ops && item->ops->respond)
+        {
+            item->ops->respond(item, MENU_ENTER, 0);
+        }
+        return;
+    }
+
+    const boolean numeric =
+        (item->type == ItemType_Number
+         || (item->type == ItemType_Slider && item->num_choices == 0));
+
+    if (numeric)
+    {
+        // Gamepads cannot type a value.
+        if (menu_input == pad_mode)
+        {
+            return;
+        }
+
         menu->active_item = item;
 
         if (item->ops && item->ops->respond)
@@ -1062,11 +1194,23 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
 
     if (menu->active_item)
     {
-        if (menu->active_item->ops && menu->active_item->ops->respond)
+        // Moving to another row or tab commits an open value entry; the
+        // navigation itself is handled below.
+        const boolean navigate =
+            IsValueEditing(menu->active_item)
+            && (action
+                & (MENU_UP | MENU_DOWN | MENU_TAB_LEFT | MENU_TAB_RIGHT));
+
+        if (!navigate)
         {
-            menu->active_item->ops->respond(menu->active_item, action, ch);
+            if (menu->active_item->ops && menu->active_item->ops->respond)
+            {
+                menu->active_item->ops->respond(menu->active_item, action, ch);
+            }
+            return MN_CONTAINER_HANDLED;
         }
-        return MN_CONTAINER_HANDLED;
+
+        CommitActiveEdit(menu);
     }
 
     if (action & MENU_ESCAPE)
@@ -1103,6 +1247,13 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         if (index >= 0 && IsSelectable(&page->items[index]))
         {
             mn_item_t *item = &page->items[index];
+
+            if (item->type == ItemType_Choice)
+            {
+                item->press_arrow = (action & MENU_RIGHT) ? MN_ARROW_RIGHT
+                                                          : MN_ARROW_LEFT;
+                item->press_mouse = false;
+            }
 
             if (item->ops && item->ops->respond)
             {
@@ -1201,8 +1352,12 @@ void MN_ContainerMouseMove(int x, int y)
         }
     }
 
-    if (highlight_tab != active_menu->page &&
-        highlight_tab != active_menu->highlight_tab)
+    if (highlight_tab == active_menu->page)
+    {
+        highlight_tab = -1;
+    }
+
+    if (highlight_tab != active_menu->highlight_tab)
     {
         active_menu->highlight_tab = highlight_tab;
         if (highlight_tab >= 0)
@@ -1223,7 +1378,8 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
 
     // While an input binding is being captured, any button press is bound
     // instead of activating a menu item.
-    if (active_menu->active_item && active_menu->active_item->gathering)
+    if (active_menu->active_item && active_menu->active_item->gathering
+        && active_menu->active_item->type == ItemType_Input)
     {
         if (down && active_menu->active_item->ops
             && active_menu->active_item->ops->click)
@@ -1263,6 +1419,7 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         FlushItemAction(menu->drag_item);
         menu->dragging_scroll = false;
         menu->drag_item = NULL;
+        ClearPressStates(menu);
         return MN_CONTAINER_HANDLED;
     }
 
@@ -1299,7 +1456,9 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         if (MN_ContainerPointInside(&menu->tab_rects[i], last_mouse_x,
                                     last_mouse_y))
         {
+            CommitActiveEdit(menu);
             CancelActiveItem(menu);
+            ClearPressStates(menu);
             menu->page = i;
             menu->hover = -1;
             menu->help_hover = -1;
@@ -1309,6 +1468,20 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
                 &menu->pages[i].items[menu->pages[i].selected]);
             M_StartSound(sfx_mnumov);
             return MN_CONTAINER_HANDLED;
+        }
+    }
+
+    // Footer prompts act on the selected row; clicking one must not move the
+    // focus or retarget the action at a hovered row.
+    for (int i = 0; i < help_num; ++i)
+    {
+        if (MN_ContainerPointInside(&help_rects[i], last_mouse_x, last_mouse_y))
+        {
+            // The pointer is on the footer, not on a row, so the selected
+            // row is the only target left.
+            menu->hover = -1;
+            menu->help_hover = -1;
+            return MN_ContainerResponder(help_actions[i], 0);
         }
     }
 
@@ -1322,6 +1495,15 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         {
             return MN_CONTAINER_HANDLED;
         }
+
+        // Clicking another row navigates away from an open value entry.
+        if (menu->active_item && menu->active_item != item)
+        {
+            CommitActiveEdit(menu);
+        }
+
+        page->selected = menu->hover;
+        ClearPressStates(menu);
 
         if (item->ops && item->ops->click)
         {
@@ -1414,10 +1596,13 @@ static void DrawTabs(const mn_menu_t *menu)
                           CR_GOLD, menu->pages[i].tab);
 
             V_FillRect(video.deltaw + rect->x, y + MN_SPC,
-                       rect->w, 1, MenuColor(CR_GOLD, false));
+                       rect->w, 1, MN_MenuColor(CR_GOLD, false));
         }
         else if (i == menu->highlight_tab && menu_input == mouse_mode)
         {
+            V_FillRect(video.deltaw + rect->x, rect->y, rect->w, rect->h,
+                       MN_MenuColor(CR_WHITE, false));
+
             MN_DrawStringCR(x + 4 * MN_PAD, y + (rect->h - MN_FNT_H) / 2,
                             xlat[CR_GRAY].table, xlat[CR_BRIGHT].table,
                             menu->pages[i].tab);
@@ -1456,12 +1641,23 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         y += (item->height - MN_FNT_H) / 2;
     }
 
-    if (ctx->selected && whichSkull && menu_input != mouse_mode)
-    {
-        MN_DrawStringCR(label_x - 8, y, cr, NULL, ">");
-    }
-
     MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
+}
+
+// Draws the focus ring of a row between the given top and bottom lines. The
+// ring is clamped to the list area by the caller, so a partially scrolled
+// row still gets a closed box around its visible part.
+static void DrawItemRing(const mn_draw_ctx_t *ctx, int top, int bottom,
+                         boolean strong)
+{
+    const byte color = MN_MenuColor(strong ? CR_GRAY : CR_WHITE, false);
+    const int left = ctx->x + video.deltaw - 1;
+    const int right = ctx->x + video.deltaw + ctx->w;
+
+    V_FillRect(left, top, right - left + 1, 1, color);
+    V_FillRect(left, bottom, right - left + 1, 1, color);
+    V_FillRect(left, top, 1, bottom - top + 1, color);
+    V_FillRect(right, top, 1, bottom - top + 1, color);
 }
 
 static void DrawItems(const mn_menu_t *menu)
@@ -1470,13 +1666,21 @@ static void DrawItems(const mn_menu_t *menu)
     const int top = menu->viewport.y;
     const int bottom = menu->viewport.y + menu->viewport.h;
     const boolean mouse = (menu_input == mouse_mode);
+    const boolean outline = !(menu->flags & MN_MENU_NO_FOCUS_OUTLINE);
+    const int focus = FocusMargin(menu);
+    const int ring_min = menu->viewport.y - focus;
+    const int ring_max = menu->viewport.y + menu->viewport.h + focus - 1;
+    mn_draw_ctx_t selected_ctx = {0};
+    int selected_top = 0;
+    int selected_bottom = 0;
+    boolean has_selected = false;
 
     for (int i = 0; i < page->num_items; ++i)
     {
         mn_item_t *item = &page->items[i];
         const int y = menu->viewport.y + item->rect.y - page->scroll;
-        const boolean highlighted =
-            mouse ? (i == menu->hover) : (i == page->selected);
+        const boolean selected = (i == page->selected);
+        const boolean hovered = mouse && (i == menu->hover);
 
         if (!(item->flags & MN_ITEM_DIRECT_COORDS)
             && (y + item->rect.h <= top || y >= bottom))
@@ -1508,11 +1712,11 @@ static void DrawItems(const mn_menu_t *menu)
             .h = item->rect.h,
             .value_x = value_x,
             .mouse_x = last_mouse_x,
-            .color = highlighted ? CR_BRIGHT : CR_NONE,
-            .selected = highlighted,
+            .color = selected ? CR_BRIGHT : CR_NONE,
+            .selected = selected,
             .active = (item == menu->active_item),
             .disabled = item->disabled,
-            .mouse_inside = (i == menu->hover),
+            .mouse_inside = hovered,
         };
 
         DrawItemLabel(item, &ctx, label_x);
@@ -1522,6 +1726,33 @@ static void DrawItems(const mn_menu_t *menu)
         {
             item->ops->draw(item, &ctx);
         }
+
+        if (outline)
+        {
+            // Clamp the ring to the list area; a row cut by the viewport
+            // edge keeps a closed box around its visible part.
+            const int ring_top = MAX(y - 1, ring_min);
+            const int ring_bottom = MIN(y + item->rect.h, ring_max);
+
+            if (selected)
+            {
+                selected_ctx = ctx;
+                selected_top = ring_top;
+                selected_bottom = ring_bottom;
+                has_selected = true;
+            }
+            else if (hovered)
+            {
+                DrawItemRing(&ctx, ring_top, ring_bottom, false);
+            }
+        }
+    }
+
+    // Adjacent rows share the one-pixel line between them, so the selected
+    // outline is drawn last to keep priority over a hovered neighbour.
+    if (has_selected)
+    {
+        DrawItemRing(&selected_ctx, selected_top, selected_bottom, true);
     }
 }
 
@@ -1715,21 +1946,14 @@ static void DrawScrollbar(const mn_menu_t *menu)
                menu->scroll_track.y,
                menu->scroll_track.w - 2,
                menu->scroll_track.h,
-               MenuColor(CR_WHITE, false));
+               MN_MenuColor(CR_WHITE, false));
 
     V_FillRect(menu->scroll_thumb.x + video.deltaw,
                menu->scroll_thumb.y,
                menu->scroll_thumb.w - 2,
                menu->scroll_thumb.h,
-               MenuColor(CR_GRAY, false));
+               MN_MenuColor(CR_GRAY, false));
 }
-
-enum
-{
-    HELP_KEY_GAP = 4,
-    HELP_ENTRY_GAP = 8,
-    HELP_MAX_HINTS = 3,
-};
 
 // A key hint is either a button icon (gamepad help) or a text name (keyboard
 // help).
@@ -1742,7 +1966,8 @@ typedef struct
 typedef struct
 {
     mn_help_key_t key;
-    const char *action;
+    const char *label;
+    menu_action_t action;
 } mn_help_hint_t;
 
 static mn_help_key_t HelpKey(boolean pad, const char *name, int joyb)
@@ -1807,22 +2032,10 @@ static int HelpKeyWidth(const mn_help_key_t *key)
     return MN_GetPixelWidth(key->text) + MN_GetPixelWidth(":");
 }
 
-static int HelpWidth(const mn_help_hint_t *hints, int count)
+static int HelpHintWidth(const mn_help_hint_t *hint)
 {
-    int width = 0;
-
-    for (int i = 0; i < count; ++i)
-    {
-        if (i > 0)
-        {
-            width += HELP_ENTRY_GAP;
-        }
-
-        width += HelpKeyWidth(&hints[i].key) + HELP_KEY_GAP
-                 + MN_GetPixelWidth(hints[i].action);
-    }
-
-    return width;
+    return HelpKeyWidth(&hint->key) + HELP_KEY_GAP
+           + MN_GetPixelWidth(hint->label);
 }
 
 static void DrawHelpHint(const mn_help_hint_t *hint, int *x, int bar_y,
@@ -1847,13 +2060,15 @@ static void DrawHelpHint(const mn_help_hint_t *hint, int *x, int bar_y,
 
     *x += HELP_KEY_GAP;
 
-    MN_DrawStringCR(*x, text_y, xlat[CR_GRAY].table, NULL, hint->action);
-    *x += MN_GetPixelWidth(hint->action);
+    MN_DrawStringCR(*x, text_y, xlat[CR_GRAY].table, NULL, hint->label);
+    *x += MN_GetPixelWidth(hint->label);
 }
 
 static void DrawInstructions(const mn_menu_t *menu)
 {
     const char *text = NULL;
+
+    help_num = 0;
 
     if (menu->confirm)
     {
@@ -1876,8 +2091,15 @@ static void DrawInstructions(const mn_menu_t *menu)
         return;
     }
 
-    const mn_item_t *item =
-        menu->active_item ? menu->active_item : HighlightedItem(menu);
+    // The footer belongs to the selected row, not to the hovered one, so
+    // clicking a prompt never retargets the action or the focus.
+    const mn_page_t *page = &menu->pages[menu->page];
+    const mn_item_t *item = menu->active_item;
+
+    if (!item && page->selected >= 0 && page->selected < page->num_items)
+    {
+        item = &page->items[page->selected];
+    }
 
     if (!item)
     {
@@ -1891,7 +2113,8 @@ static void DrawInstructions(const mn_menu_t *menu)
 
     if (item->disabled)
     {
-        hints[count++] = (mn_help_hint_t){BackKey(pad), "Back"};
+        hints[count++] =
+            (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
     }
     else if (menu->active_item)
     {
@@ -1913,41 +2136,43 @@ static void DrawInstructions(const mn_menu_t *menu)
         switch (item->type)
         {
             case ItemType_Input:
-                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Change"};
-                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults"};
-                hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear"};
+                hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
+                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Change", MENU_ENTER};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
+                hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear", MENU_CLEAR};
                 break;
 
             case ItemType_Text:
-                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Edit"};
-                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults"};
+                hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
+                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Edit", MENU_ENTER};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
                 break;
 
             case ItemType_Action:
             case ItemType_SubMenu:
-                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Select"};
+                hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
+                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Select", MENU_ENTER};
                 break;
 
             case ItemType_SaveSlot:
-                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Select"};
-                hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear"};
+                hints[count++] = (mn_help_hint_t){ConfirmKey(pad), "Select", MENU_ENTER};
+                hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear", MENU_CLEAR};
                 break;
 
             case ItemType_Choice:
             case ItemType_Slider:
                 if (item->flags & MN_ITEM_DEFER_ACTION)
                 {
-                    hints[count++] = (mn_help_hint_t){BackKey(pad), "Back"};
-                    hints[count++] =
-                        (mn_help_hint_t){DefaultsKey(pad), "Defaults"};
-                    hints[count++] = (mn_help_hint_t){ApplyKey(pad), "Apply"};
+                    hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
+                    hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
+                    hints[count++] = (mn_help_hint_t){ApplyKey(pad), "Apply", MENU_APPLY};
                     break;
                 }
                 // fall trough
 
             default:
-                hints[count++] = (mn_help_hint_t){BackKey(pad), "Back"};
-                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults"};
+                hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
                 break;
         }
     }
@@ -1969,19 +2194,31 @@ static void DrawInstructions(const mn_menu_t *menu)
     const int x = menu->viewport.x;
     const int bar_h = MN_FNT_H + 2 * MN_PAD;
 
-    V_ShadeRect(video.deltaw + x - MN_PAD, y - MN_PAD,
-                HelpWidth(hints, count) + 2 * MN_PAD, bar_h, 60);
-
+    // Each prompt gets its own thin box, separated by a gap.
     int cx = x;
+
+    help_num = count;
 
     for (int i = 0; i < count; ++i)
     {
-        if (i > 0)
+        const int entry_w = HelpHintWidth(&hints[i]);
+        const mrect_t rect =
+            (mrect_t){cx - MN_PAD, y - MN_PAD, entry_w + 2 * MN_PAD, bar_h};
+
+        help_rects[i] = rect;
+        help_actions[i] = hints[i].action;
+
+        V_ShadeRect(video.deltaw + rect.x, rect.y, rect.w, rect.h,
+                    SHADE_MENU_ITEM);
+
+        if (menu_input == mouse_mode
+            && MN_ContainerPointInside(&rect, last_mouse_x, last_mouse_y))
         {
-            cx += HELP_ENTRY_GAP;
+            MN_DrawFocusRect(rect.x, rect.y, rect.w, rect.h, false, true);
         }
 
         DrawHelpHint(&hints[i], &cx, y - MN_PAD, bar_h, y);
+        cx += HELP_ENTRY_GAP;
     }
 }
 
@@ -2084,7 +2321,11 @@ void MN_ContainerDrawer(void)
                     menu->viewport.w + 9, menu->viewport.h, SHADE_MENU_BG);
     }
 
-    V_SetClipY(menu->viewport.y, menu->viewport.y + menu->viewport.h);
+    // Clip the item area plus the focus ring around it.
+    const int focus = FocusMargin(menu);
+
+    V_SetClipY(menu->viewport.y - focus,
+               menu->viewport.y + menu->viewport.h + focus);
     DrawItems(menu);
     DrawHints(menu);
     V_ResetClipY();

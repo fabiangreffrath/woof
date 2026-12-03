@@ -1941,6 +1941,7 @@ boolean M_Responder(event_t *ev)
             {
                 repeat = MENU_NULL;
             }
+            MN_ContainerReleaseInput();
             return false;
 
         case ev_keydown:
@@ -1951,6 +1952,7 @@ boolean M_Responder(event_t *ev)
             break;
 
         case ev_keyup:
+            MN_ContainerReleaseInput();
             return false;
 
         case ev_mouseb_down:

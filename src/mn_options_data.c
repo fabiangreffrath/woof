@@ -904,7 +904,7 @@ mn_menu_t options_menu = {
     .title_text = "Options",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W | MN_MENU_CENTER_H,
-    .layout = {.max_width = MN_PX(100), .item_spacing = 1},
+    .layout = {.max_width = MN_PX(150), .item_spacing = 1},
     .pages = options_pages,
     .num_pages = arrlen(options_pages),
 };

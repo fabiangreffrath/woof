@@ -808,6 +808,7 @@ static mn_page_t save_page = {
 static mn_menu_t load_menu = {
     .title_patch = "M_LOADG",
     .title_text = "Load Game",
+    .flags = MN_MENU_NO_FOCUS_OUTLINE,
     .layout = {.max_width = MN_PX(SAVE_LIST_WIDTH)},
     .pages = &load_page,
     .num_pages = 1,
@@ -816,6 +817,7 @@ static mn_menu_t load_menu = {
 static mn_menu_t save_menu = {
     .title_patch = "M_SAVEG",
     .title_text = "Save Game",
+    .flags = MN_MENU_NO_FOCUS_OUTLINE,
     .layout = {.max_width = MN_PX(SAVE_LIST_WIDTH)},
     .pages = &save_page,
     .num_pages = 1,

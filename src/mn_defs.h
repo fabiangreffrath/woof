@@ -40,6 +40,9 @@ enum
     MN_SPC = 9,
     MN_SPC_ITEM = (MN_SPC + 4),
 
+    // Room the outer focus outline needs above and below an item row.
+    MN_FOCUS_MARGIN = 1,
+
     MN_CHOICE_SIZE = 10,
     MN_SLIDER_SIZE = 8,
 };
