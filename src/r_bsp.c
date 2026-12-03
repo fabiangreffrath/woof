@@ -107,6 +107,9 @@ static THREADLOCAL int solidcol_size = 0;
 static void R_ClipWallSegment(int first, int last, boolean solid)
 {
   byte *p;
+
+  const int wallfirst = first, walllast = last;
+
   while (first < last)
   {
     if (solidcol[first])
@@ -125,7 +128,7 @@ static void R_ClipWallSegment(int first, int last, boolean solid)
       else
         to = p - solidcol;
 
-      R_StoreWallRange(first, to-1);
+      R_StoreWallRange(first, to-1, wallfirst, walllast-1);
 
       if (solid)
         memset(solidcol+first, 1, to-first);
