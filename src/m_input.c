@@ -689,11 +689,11 @@ void M_InputPredefined(void)
     };
     InputSet(input_menu_clear, clear, arrlen(clear));
 
-    input_t defaults[] = {
-        {INPUT_KEY,  'r'          },
+    input_t def[] = {
+        {INPUT_KEY,  'r'         },
         {INPUT_JOYB, GAMEPAD_WEST}
     };
-    InputSet(input_menu_defaults, defaults, arrlen(defaults));
+    InputSet(input_menu_default, def, arrlen(def));
 
     input_t apply[] = {
         {INPUT_KEY,  'f'          },

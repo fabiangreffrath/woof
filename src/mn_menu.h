@@ -105,7 +105,7 @@ typedef enum
     MENU_ENTER = (1u << 7),
     MENU_ESCAPE = (1u << 8),
     MENU_CLEAR = (1u << 9),
-    MENU_DEFAULTS = (1u << 10),
+    MENU_DEFAULT = (1u << 10),
     MENU_APPLY = (1u << 11),
 } menu_action_t;
 

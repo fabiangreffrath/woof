@@ -2069,9 +2069,9 @@ boolean M_Responder(event_t *ev)
     {
         action |= MENU_APPLY;
     }
-    if (M_InputActivated(input_menu_defaults))
+    if (M_InputActivated(input_menu_default))
     {
-        action |= MENU_DEFAULTS;
+        action |= MENU_DEFAULT;
     }
     if (M_InputActivated(input_menu_backspace))
     {
@@ -2096,7 +2096,7 @@ boolean M_Responder(event_t *ev)
     // These keys act on the highlighted item and must not switch the input
     // mode, or the selection would jump to the keyboard cursor.
     if (ev->type == ev_keydown
-        && !(action & (MENU_CLEAR | MENU_ESCAPE | MENU_BACKSPACE | MENU_DEFAULTS
+        && !(action & (MENU_CLEAR | MENU_ESCAPE | MENU_BACKSPACE | MENU_DEFAULT
                        | MENU_APPLY))
         )
     {

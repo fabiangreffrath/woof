@@ -162,6 +162,18 @@ static boolean HasValueColumn(const mn_item_t *item)
     }
 }
 
+static int SelectedIndex(const mn_menu_t *menu)
+{
+    const mn_page_t *page = &menu->pages[menu->page];
+
+    if (page->selected >= 0 && page->selected < page->num_items)
+    {
+        return page->selected;
+    }
+
+    return -1;
+}
+
 // The item the help text refers to: the mouse-hovered one in mouse mode,
 // otherwise the keyboard-selected one. Mirrors the legacy setup menus.
 int MN_ContainerHighlightedIndex(const mn_menu_t *menu)
@@ -898,22 +910,19 @@ static void ActivateItem(mn_menu_t *menu, int index)
     }
 }
 
-// Intersects a hit rectangle with the visible item area. Returns false when
-// the rectangle is scrolled completely out of view.
-static boolean ClipHitToViewport(const mrect_t *viewport, mrect_t *rect)
+// Hit test of a row extended by the inter-item gap below it, clamped to the
+// visible item area.
+static boolean RowHitTest(const mn_menu_t *menu, const mrect_t *rect, int x,
+                          int y)
 {
-    const int left = MAX(rect->x, viewport->x);
-    const int right = MIN(rect->x + rect->w, viewport->x + viewport->w);
-    const int top = MAX(rect->y, viewport->y);
-    const int bottom = MIN(rect->y + rect->h, viewport->y + viewport->h);
+    const int left = MAX(rect->x, menu->viewport.x);
+    const int right = MIN(rect->x + rect->w, menu->viewport.x + menu->viewport.w);
+    const int top = MAX(rect->y, menu->viewport.y);
+    const int bottom = MIN(rect->y + rect->h + menu->layout.item_spacing,
+                           menu->viewport.y + menu->viewport.h);
 
-    if (left >= right || top >= bottom)
-    {
-        return false;
-    }
-
-    *rect = (mrect_t){left, top, right - left, bottom - top};
-    return true;
+    return left < right && top < bottom && x > left + video.deltaw
+           && x < right + video.deltaw && y >= top && y < bottom;
 }
 
 static void MouseSelect(mn_menu_t *menu, int x, int y)
@@ -928,23 +937,25 @@ static void MouseSelect(mn_menu_t *menu, int x, int y)
         mn_item_t *item = &page->items[i];
         mrect_t rect = item->rect;
 
-        // For direct-coords items, use rect as-is (absolute screen coordinates)
-        if (!(item->flags & MN_ITEM_DIRECT_COORDS))
+        if (item->flags & MN_ITEM_DIRECT_COORDS)
+        {
+            // Absolute screen coordinates.
+            if (!MN_ContainerPointInside(&rect, x, y))
+            {
+                continue;
+            }
+        }
+        else
         {
             rect.x += menu->viewport.x;
             rect.y += menu->viewport.y - page->scroll;
 
             // Rows scrolled out of the visible list must not react to the
             // mouse, e.g. through the footer area.
-            if (!ClipHitToViewport(&menu->viewport, &rect))
+            if (!RowHitTest(menu, &rect, x, y))
             {
                 continue;
             }
-        }
-
-        if (!MN_ContainerPointInside(&rect, x, y))
-        {
-            continue;
         }
 
         menu->hover = IsNavigable(item) ? i : -1;
@@ -1332,19 +1343,19 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         && active_menu != &input_bindings_menu
         && !MN_SaveLoadActive(menu))
     {
-        ApplyItem(menu, MN_ContainerHighlightedIndex(menu));
+        ApplyItem(menu, SelectedIndex(menu));
         return MN_CONTAINER_HANDLED;
     }
 
-    if (action & MENU_DEFAULTS)
+    if (action & MENU_DEFAULT)
     {
-        ResetItem(menu, MN_ContainerHighlightedIndex(menu));
+        ResetItem(menu, SelectedIndex(menu));
         return MN_CONTAINER_HANDLED;
     }
 
     // Character actions (e.g. Delete) apply to the highlighted item, which
     // is the hovered one in mouse mode.
-    const int index = MN_ContainerHighlightedIndex(menu);
+    const int index = SelectedIndex(menu);
 
     if (index < 0)
     {
@@ -2207,13 +2218,13 @@ static void DrawInstructions(const mn_menu_t *menu)
         {
             case ItemType_Input:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
-                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Default", MENU_DEFAULT};
                 hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear", MENU_CLEAR};
                 break;
 
             case ItemType_Text:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
-                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Default", MENU_DEFAULT};
                 break;
 
             case ItemType_Action:
@@ -2230,7 +2241,7 @@ static void DrawInstructions(const mn_menu_t *menu)
                 if (item->flags & MN_ITEM_DEFER_ACTION)
                 {
                     hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
-                    hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
+                    hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Default", MENU_DEFAULT};
                     hints[count++] = (mn_help_hint_t){ApplyKey(pad), "Apply", MENU_APPLY};
                     break;
                 }
@@ -2238,7 +2249,7 @@ static void DrawInstructions(const mn_menu_t *menu)
 
             default:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
-                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Defaults", MENU_DEFAULTS};
+                hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Default", MENU_DEFAULT};
                 break;
         }
     }
