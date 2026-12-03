@@ -877,6 +877,12 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
     }
 
     const int rel = mouse_x - video.deltaw - bar_x;
+
+    if (rel < 0 || rel > bar_w)
+    {
+        return;
+    }
+
     const double value = min + rel * (max - min) / bar_w;
 
     if (is_float)

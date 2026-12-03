@@ -1401,18 +1401,35 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         return MN_CONTAINER_HANDLED;
     }
 
-    // While an input binding is being captured, any button press is bound
-    // instead of activating a menu item.
+    // While an input binding is being captured, the button press is bound.
+    // A press over another item row navigates there instead, so a click
+    // meant to move the focus is not swallowed by the capture.
     if (active_menu->active_item && active_menu->active_item->gathering
         && active_menu->active_item->type == ItemType_Input)
     {
-        if (down && active_menu->active_item->ops
-            && active_menu->active_item->ops->click)
+        mn_item_t *active = active_menu->active_item;
+
+        MouseSelect(active_menu, last_mouse_x, last_mouse_y);
+
+        const mn_page_t *page = &active_menu->pages[active_menu->page];
+        mn_item_t *hover = (active_menu->hover >= 0)
+                            ? &page->items[active_menu->hover]
+                            : NULL;
+
+        const boolean navigate =
+            down && button == MOUSE_BUTTON_LEFT && hover != active;
+
+        if (!navigate)
         {
-            active_menu->active_item->ops->click(active_menu->active_item,
-                                                 last_mouse_x, last_mouse_y);
+            if (down && active->ops && active->ops->click)
+            {
+                active->ops->click(active, last_mouse_x, last_mouse_y);
+            }
+            return MN_CONTAINER_HANDLED;
         }
-        return MN_CONTAINER_HANDLED;
+
+        // Fall through: the regular click handling cancels the capture and
+        // activates the clicked row.
     }
 
     if (down && button == MOUSE_BUTTON_RIGHT)
