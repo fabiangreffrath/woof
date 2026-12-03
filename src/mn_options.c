@@ -155,7 +155,7 @@ static byte *ValueColor(const mn_draw_ctx_t *ctx)
 
     if (ctx->active)
     {
-        return NULL;
+        return xlat[CR_GRAY].table;
     }
 
     if (ctx->selected)
