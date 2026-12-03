@@ -878,7 +878,7 @@ static mn_page_t gameplay_pages[] = {
 
 mn_menu_t gameplay_menu = {
     .title_patch = "",
-    .title_text = "Game",
+    .title_text = "Gameplay",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
     .layout = MN_LAYOUT,
