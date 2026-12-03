@@ -2326,9 +2326,11 @@ static void DrawTitle(mn_menu_t *menu)
         }
 
         mn_menu_t *parent = menu_stack[menu_depth - 1];
-        char *title = M_StringJoin(parent->title_text, "  >  ", menu->title_text);
+        char *title = M_StringJoin(parent->title_text, "  >  ");
+        const int width = MN_GetPixelWidth(title);
 
-        MN_DrawString(menu->viewport.x, 8, CR_NONE, title);
+        MN_DrawStringCR(menu->viewport.x, 8, cr_shaded, NULL, title);
+        MN_DrawString(menu->viewport.x + width, 8, CR_NONE, menu->title_text);
 
         free(title);
         return;
