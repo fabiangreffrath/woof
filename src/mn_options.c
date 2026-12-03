@@ -779,7 +779,7 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     for (int i = 0; i < l.visible; ++i)
     {
         const boolean current = (l.min + i == value);
-        const byte color = current ? (ctx->disabled ? cr_shaded[white] : white)
+        const byte color = current ? (ctx->disabled ? cr_dark[white] : white)
                                    : cr_dark[white];
         const byte seg_color = xlat[CR_GREEN].table[color];
 
@@ -1655,8 +1655,8 @@ static void UpdateGyroItems(void)
 
     MN_DisableItem(!gamepad || !I_GyroSupported(), "gyro_enable");
     MN_DisableItem(condition, "gyro_button_action", "gyro_stick_action",
-                   "gyro_turn_sensitivity", "gyro_look_sensitivity",
-                   "Calibrate");
+                   "gyro_local_roll", "gyro_turn_sensitivity",
+                   "gyro_look_sensitivity", "Calibrate");
     MN_DisableItem(condition, "gyro_space", "gyro_acceleration",
                    "gyro_steadying_threshold", "gyro_smoothing_threshold");
     MN_DisableItem(!acceleration, "gyro_accel_min_threshold",
