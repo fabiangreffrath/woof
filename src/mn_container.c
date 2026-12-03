@@ -879,6 +879,24 @@ static void ActivateItem(mn_menu_t *menu, int index)
     }
 }
 
+// Intersects a hit rectangle with the visible item area. Returns false when
+// the rectangle is scrolled completely out of view.
+static boolean ClipHitToViewport(const mrect_t *viewport, mrect_t *rect)
+{
+    const int left = MAX(rect->x, viewport->x);
+    const int right = MIN(rect->x + rect->w, viewport->x + viewport->w);
+    const int top = MAX(rect->y, viewport->y);
+    const int bottom = MIN(rect->y + rect->h, viewport->y + viewport->h);
+
+    if (left >= right || top >= bottom)
+    {
+        return false;
+    }
+
+    *rect = (mrect_t){left, top, right - left, bottom - top};
+    return true;
+}
+
 static void MouseSelect(mn_menu_t *menu, int x, int y)
 {
     mn_page_t *page = &menu->pages[menu->page];
@@ -896,6 +914,13 @@ static void MouseSelect(mn_menu_t *menu, int x, int y)
         {
             rect.x += menu->viewport.x;
             rect.y += menu->viewport.y - page->scroll;
+
+            // Rows scrolled out of the visible list must not react to the
+            // mouse, e.g. through the footer area.
+            if (!ClipHitToViewport(&menu->viewport, &rect))
+            {
+                continue;
+            }
         }
 
         if (!MN_ContainerPointInside(&rect, x, y))
