@@ -92,6 +92,8 @@ static boolean messageNeedsInput; // timed message = no input from user
 
 static void (*messageRoutine)(int response);
 
+static message_menu_t messageMenu;
+
 boolean menuactive; // The menus are up
 static boolean mouse_active_thermo;
 static boolean options_active;
@@ -2120,7 +2122,7 @@ boolean M_Responder(event_t *ev)
 
     // Network game waiting screen
 
-    if (MP_Responder(action))
+    if (!messageToPrint && MP_Responder(action))
     {
         return true;
     }
@@ -2141,6 +2143,9 @@ boolean M_Responder(event_t *ev)
             return false;
         }
 
+        // The routine runs with the menu state that was up before the
+        // message, so that it can act on it (close it, start a game, ...).
+
         menuactive = messageLastMenuActive;
         messageToPrint = 0;
         if (messageRoutine)
@@ -2148,10 +2153,20 @@ boolean M_Responder(event_t *ev)
             messageRoutine(ch);
         }
 
-        I_SetSensorEventState(false);
-        G_ClearInput();
-        menuactive = false;
-        M_ResumeSound();
+        // Ending only menuactive would leave the container stack alive, and
+        // the next key would go to a menu that is not drawn.
+
+        if (messageMenu == MSG_KEEP_MENU && messageLastMenuActive)
+        {
+            // The menu stays up: only the input that dismissed the message
+            // has to go.
+            G_ClearInput();
+        }
+        else
+        {
+            M_ClearMenus();
+        }
+
         M_StartSound(sfx_mnucls);
         return true;
     }
@@ -2590,15 +2605,21 @@ void MN_DrawSkull(int x, int y)
 // Message Routines
 //
 
-void M_StartMessage(const char *string, void (*routine)(int), boolean input)
+void M_StartMessageEx(const char *string, void (*routine)(int), boolean input,
+                      message_menu_t menu)
 {
     messageLastMenuActive = menuactive;
     messageToPrint = 1;
     messageString = string;
     messageRoutine = routine;
     messageNeedsInput = input;
+    messageMenu = menu;
     menuactive = true;
-    return;
+}
+
+void M_StartMessage(const char *string, void (*routine)(int), boolean input)
+{
+    M_StartMessageEx(string, routine, input, MSG_CLOSE_MENU);
 }
 
 /////////////////////////////

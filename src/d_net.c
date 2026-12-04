@@ -264,13 +264,15 @@ void D_ConnectNetGame(void)
 // Start a network game from the multiplayer menu. The waiting for launch
 // message is done by the caller, so that the main loop keeps running.
 
-boolean D_InitNetGameFromMenu(boolean server, const char *address)
+boolean D_InitNetGameFromMenu(boolean server, const char *address,
+                              char *error, size_t error_size)
 {
     nw_connect_data_t connect_data;
 
     InitConnectData(&connect_data);
 
-    return D_InitNetGameParams(server, address, false, &connect_data);
+    return D_InitNetGameParams(server, address, false, &connect_data, error,
+                               error_size);
 }
 
 //

@@ -27,7 +27,8 @@ void D_RunTic(ticcmd_t *cmds, boolean *ingame);
 
 void D_ConnectNetGame(void);
 
-boolean D_InitNetGameFromMenu(boolean server, const char *address);
+boolean D_InitNetGameFromMenu(boolean server, const char *address,
+                              char *error, size_t error_size);
 
 void D_CheckNetGame(void);
 

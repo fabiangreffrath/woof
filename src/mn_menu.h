@@ -75,10 +75,25 @@ extern backdrop_t menu_backdrop;
 
 void MN_CloseMenu(void);
 
+// What happens to the menu that was up when a message is shown.
+
+typedef enum
+{
+    // Dismissing the message ends the menu, as in vanilla.
+    MSG_CLOSE_MENU,
+    // The menu stays up and comes back when the message is dismissed.
+    MSG_KEEP_MENU
+} message_menu_t;
+
 // Shows a centered message. When input is true, the given routine is called
-// with the key that dismissed the message.
+// with the key that dismissed the message. Dismissing it ends the menu.
 
 void M_StartMessage(const char *string, void (*routine)(int), boolean input);
+
+// Same, but chooses what happens to the menu behind the message.
+
+void M_StartMessageEx(const char *string, void (*routine)(int), boolean input,
+                      message_menu_t menu);
 
 void M_SaveAutoSave(void);
 

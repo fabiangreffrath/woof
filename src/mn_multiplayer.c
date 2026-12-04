@@ -174,7 +174,7 @@ static void RebuildServerItems(void)
             .label = "",
             .type = ItemType_Action,
             .ops = &server_ops,
-            .height = 2 * MN_SPC,
+            .height = MN_SPC * 2 + 1,
         };
 
         array_push(server_items, row);
@@ -259,11 +259,12 @@ static void ServerDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     M_snprintf(name, sizeof(name), "%s", server->description);
     MN_TruncateText(name, columns.players_right - 8 - columns.left);
-    MN_DrawStringCR(columns.left, ctx->y, ItemColor(ctx), NULL, name);
+    int y = ctx->y + 1;
+    MN_DrawStringCR(columns.left, y, ItemColor(ctx), NULL, name);
 
-    MN_DrawString(columns.players_right - MN_GetPixelWidth(stats), ctx->y,
+    MN_DrawString(columns.players_right - MN_GetPixelWidth(stats), y,
                   CR_GREEN, stats);
-    MN_DrawString(columns.right - MN_GetPixelWidth(ping), ctx->y, CR_GRAY,
+    MN_DrawString(columns.right - MN_GetPixelWidth(ping), y, CR_GRAY,
                   ping);
 
     // The address goes on its own line: an IPv6 address does not fit next
@@ -280,7 +281,7 @@ static void ServerDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     M_snprintf(addr, sizeof(addr), "%s%s", server->address, game);
     MN_TruncateText(addr, columns.right - columns.left);
-    MN_DrawString(columns.left, ctx->y + MN_SPC, CR_GRAY, addr);
+    MN_DrawString(columns.left, y + MN_SPC, CR_GRAY, addr);
 }
 
 static void ShowMismatch(const mp_server_t *server)
