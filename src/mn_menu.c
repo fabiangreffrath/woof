@@ -2712,8 +2712,8 @@ void MN_DrawTitle(int x, int y, const char *patch, const char *alttext)
     if (patch_lump >= 0 && patch_priority >= bigfont_priority)
     {
         patch_t *patch = V_CachePatchNum(patch_lump, PU_CACHE);
-        V_DrawPatch(x == M_X_CENTER ? SCREENWIDTH / 2 - patch->width / 2 : x, y,
-                    patch);
+        V_DrawPatchGeneral(x == M_X_CENTER ? SCREENWIDTH / 2 - patch->width / 2 : x, y,
+                           0, 0, NULL, NULL, patch, no_crop);
     }
     else
     {
