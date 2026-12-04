@@ -1590,11 +1590,13 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         page->selected = menu->hover;
         ClearPressStates(menu);
 
-        // The label column is not a button: clicking it only moves the
-        // focus. Values are changed from the value column.
+        // The label column is not a button: clicking it only moves the focus.
+        const int label_edge =
+            item->draw_value_x - (item->type == ItemType_Slider ? MN_PAD : 0);
+
         if (!item->gathering && HasValueColumn(item)
             && !item->offset
-            && last_mouse_x < item->draw_value_x + video.deltaw)
+            && last_mouse_x < label_edge + video.deltaw)
         {
             CancelActiveItem(menu);
             return MN_CONTAINER_HANDLED;

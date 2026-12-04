@@ -865,7 +865,7 @@ static boolean SliderEditable(const mn_item_t *item)
 static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
 {
     const int size = item->slider_size ? item->slider_size : 8;
-    const int bar_x = item->draw_value_x + SLIDER_PATCH_W + MN_PAD;
+    const int bar_x = item->draw_value_x + SLIDER_PATCH_W;
     const int bar_w = size * SLIDER_PATCH_W;
     const boolean is_float = ItemIsFloat(item);
     const double min = is_float ? ItemMinF(item) : ItemMin(item);
@@ -876,12 +876,9 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
         return;
     }
 
-    const int rel = mouse_x - video.deltaw - bar_x;
-
-    if (rel < 0 || rel > bar_w)
-    {
-        return;
-    }
+    // Clamp so the slider keeps following the mouse outside the bar and
+    // dragging past either end reaches the extreme value.
+    const int rel = CLAMP(mouse_x - video.deltaw - bar_x, 0, bar_w);
 
     const double value = min + rel * (max - min) / bar_w;
 
