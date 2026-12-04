@@ -445,13 +445,13 @@ static void LayoutMenu(mn_menu_t *menu)
 
     // The footer keeps its own  area, capped at 16:9 and centered, independent
     // of the menu box.
-    const int footer_def = MIN(avail, SCREENHEIGHT * 16 / 9);
+    const int footer_def = MIN(avail, ACTUALHEIGHT * 16 / 9);
     const int footer_w =
         MIN(ResolveLength(&menu->layout.footer_max_width, avail, footer_def),
             footer_def);
 
     menu->footer_w = CLAMP(footer_w, 0, avail);
-    menu->footer_x = (avail - menu->footer_w) / 2 - video.deltaw + 2 * MN_PAD;
+    menu->footer_x = (avail - menu->footer_w) / 2 - video.deltaw + 4 * MN_PAD;
 
     menu->header_x = menu->footer_x;
 
