@@ -883,7 +883,12 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
     // dragging past either end reaches the extreme value.
     const int rel = CLAMP(mouse_x - video.deltaw - bar_x, 0, bar_w);
 
-    const double value = min + rel * (max - min) / bar_w;
+    double value = min + rel * (max - min) / bar_w;
+
+    if (item->slider_step > 0)
+    {
+        value = lround(value / item->slider_step) * item->slider_step;
+    }
 
     if (is_float)
     {
@@ -891,7 +896,7 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
     }
     else
     {
-        OptionSetValue(item, (int)value);
+        OptionSetValue(item, lround(value));
     }
 }
 
