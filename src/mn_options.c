@@ -1998,6 +1998,7 @@ void MN_OptionsInit(void)
     MN_MultiplayerInit();
 
     MN_SetHUFontKerning();
+    hud_layout = MIN(10, screenblocks - 10);
 }
 
 //---------------------------------------------------------------------------

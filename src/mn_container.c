@@ -80,7 +80,7 @@ enum
 enum
 {
     HELP_KEY_GAP = 4,
-    HELP_ENTRY_GAP = 8,
+    HELP_ENTRY_GAP = 12,
     HELP_MAX_HINTS = 4,
 };
 
@@ -1728,7 +1728,7 @@ static void DrawTabs(const mn_menu_t *menu)
         else if (i == menu->highlight_tab && menu_input == mouse_mode)
         {
             V_FillRect(video.deltaw + rect->x, rect->y, rect->w, rect->h,
-                       MN_MenuColor(CR_WHITE, false));
+                       MN_MenuColor(CR_BLACK, true));
 
             MN_DrawStringCR(x + 4 * MN_PAD, y + (rect->h - MN_FNT_H) / 2,
                             xlat[CR_GRAY].table, xlat[CR_BRIGHT].table,
@@ -2349,8 +2349,7 @@ static void DrawFooter(const mn_menu_t *menu)
         help_rects[i] = rect;
         help_actions[i] = hints[i].action;
 
-        V_ShadeRect(video.deltaw + rect.x, rect.y, rect.w, rect.h,
-                    SHADE_MENU_ITEM);
+        V_ShadeRect(video.deltaw + rect.x - 1, rect.y, rect.w + 2, rect.h, 90);
 
         if (menu_input == mouse_mode
             && MN_ContainerPointInside(&rect, last_mouse_x, last_mouse_y))
