@@ -506,6 +506,10 @@ void V_DrawPatch(
     );
 }
 
+void V_DrawPatchIgnoreOffsets(int x, int y, const patch_t *patch)
+{
+    DrawPatchInternal(x, y, 0, 0, NULL, NULL, NULL, no_crop, patch, false);
+}
 
 // 160px X centers the sprite in the middle
 // while 170px Y puts it just above the callee's name

@@ -2726,7 +2726,7 @@ void MN_DrawTitle(int x, int y, boolean offsets, const char *patch,
         }
         else
         {
-            V_DrawPatchGeneral(x, y, 0, 0, NULL, NULL, patch, no_crop);
+            V_DrawPatchIgnoreOffsets(x, y, patch);
         }
     }
     else
