@@ -514,21 +514,21 @@ static mn_item_t gamepad_items[] = {
     MN_CHOICE_ACT(
         "Stick Layout", "joy_stick_layout",
         layout_strings, MN_OptionsUpdateGamepad, NULL),
-    MN_SLIDER_ACT(
-        "Turn Speed", "joy_turn_speed", I_ResetGamepad,
+    MN_SLIDER_STEP_ACT(
+        "Turn Speed", "joy_turn_speed", 5, I_ResetGamepad,
         "Turn Speed\n\nHorizontal camera rotation speed."),
-    MN_SLIDER_ACT(
-        "Look Speed", "joy_look_speed", I_ResetGamepad,
+    MN_SLIDER_STEP_ACT(
+        "Look Speed", "joy_look_speed", 5, I_ResetGamepad,
         "Look Speed\n\nVertical camera rotation speed."),
     MN_TOGGLE_ACT(
         "  Invert Look", "joy_invert_look", I_ResetGamepad,
         "Invert Look\n\nInverts vertical camera look direction."),
-    MN_SLIDER_ACT(
-        "Extra Turn Speed", "joy_outer_turn_speed",
+    MN_SLIDER_STEP_ACT(
+        "Extra Turn Speed", "joy_outer_turn_speed", 5,
         MN_OptionsUpdateGamepad,
         "Extra Turn Speed\n\nAdditional turn speed when stick is at outer edge."),
-    MN_SLIDER_STEP_ACT(
-        "  Ramp Time", "joy_outer_ramp_time", 0.01, I_ResetGamepad,
+    MN_SLIDER_STEP_ACT_DEC(
+        "  Ramp Time", "joy_outer_ramp_time", 0.05, 2, I_ResetGamepad,
         "Extra Ramp Time\n\nTime to reach extra turn speed at outer edge."),
     MN_SLIDER_STEP_ACT(
         "Response Curve", "joy_camera_curve", 0.1, I_ResetGamepad,
@@ -593,11 +593,11 @@ static mn_item_t gyro_items[] = {
     MN_SLIDER_STEP_ACT(
         "Acceleration", "gyro_acceleration", 0.1, MN_OptionsUpdateGyroAcceleration,
         "Gyro Acceleration\n\nIncreases sensitivity for fast movements."),
-    MN_SLIDER_STEP_ACT(
-        "  Lower Threshold", "gyro_accel_min_threshold", 0.1, I_ResetGamepad,
+    MN_SLIDER_ACT(
+        "  Lower Threshold", "gyro_accel_min_threshold", I_ResetGamepad,
         "Lower Threshold\n\nMinimum speed for acceleration to begin."),
-    MN_SLIDER_STEP_ACT(
-        "  Upper Threshold", "gyro_accel_max_threshold", 0.1, I_ResetGamepad,
+    MN_SLIDER_ACT(
+        "  Upper Threshold", "gyro_accel_max_threshold", I_ResetGamepad,
         "Upper Threshold\n\nMaximum speed for full acceleration."),
     MN_SLIDER_STEP_ACT(
         "Steadying", "gyro_steadying_threshold", 0.1, I_ResetGamepad,
