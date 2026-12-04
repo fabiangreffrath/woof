@@ -25,7 +25,7 @@
 struct drawseg_s;
 
 void R_RenderMaskedSegRange(struct drawseg_s *ds, int x1, int x2);
-void R_StoreWallRange(int start, int stop);
+void R_StoreWallRange(int start, int stop, int wallstart, int wallstop);
 
 
 #endif
