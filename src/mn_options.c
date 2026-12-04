@@ -1070,16 +1070,22 @@ static boolean SliderRespond(mn_item_t *item, menu_action_t action, int ch)
 
     const boolean right = (action & MENU_RIGHT);
     const double step = SliderStep(item, right);
+    const boolean is_float = ItemIsFloat(item);
+    double value = is_float ? OptionValueF(item) : OptionValue(item);
+    value += (right ? step : -step);
 
-    if (ItemIsFloat(item))
+    if (item->slider_step > 0)
     {
-        OptionSetValueF(item, OptionValueF(item) + (right ? step : -step));
+        value = lround(value / item->slider_step) * item->slider_step;
+    }
+
+    if (is_float)
+    {
+        OptionSetValueF(item, value);
     }
     else
     {
-        const int istep = (int)step;
-
-        OptionSetValue(item, OptionValue(item) + (right ? istep : -istep));
+        OptionSetValue(item, lround(value));
     }
 
     return true;
