@@ -97,14 +97,15 @@ mn_menu_t *MN_ContainerGetCurrentMenu(void)
 byte MN_MenuColor(int cr, boolean shaded)
 {
     const byte index =
-        shaded ? cr_shaded[playpal_global->white] : playpal_global->white;
+        shaded ? cr_dark[playpal_global->white] : playpal_global->white;
 
     return xlat[cr].table[index];
 }
 
 void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out)
 {
-    const byte color = MN_MenuColor(strong ? CR_GRAY : CR_WHITE, false);
+    const byte color =
+        strong ? MN_MenuColor(CR_GRAY, false) : MN_MenuColor(CR_BLACK, true);
 
     x += video.deltaw;
 
@@ -1795,7 +1796,8 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 static void DrawItemRing(const mn_draw_ctx_t *ctx, int top, int bottom,
                          boolean strong)
 {
-    const byte color = MN_MenuColor(strong ? CR_GRAY : CR_WHITE, false);
+    const byte color =
+        strong ? MN_MenuColor(CR_GRAY, false) : MN_MenuColor(CR_BLACK, true);
     const int left = ctx->x + video.deltaw - 1;
     const int right = ctx->x + video.deltaw + ctx->w;
 
@@ -2092,7 +2094,7 @@ static void DrawScrollbar(const mn_menu_t *menu)
                menu->scroll_track.y,
                menu->scroll_track.w - 2,
                menu->scroll_track.h,
-               MN_MenuColor(CR_WHITE, false));
+               MN_MenuColor(CR_BLACK, true));
 
     V_FillRect(menu->scroll_thumb.x + video.deltaw,
                menu->scroll_thumb.y,
