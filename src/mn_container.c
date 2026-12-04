@@ -389,6 +389,38 @@ static void LayoutMenu(mn_menu_t *menu)
 
     width = CLAMP(width, 0, avail);
 
+    menu->hint_rect = (mrect_t){0};
+
+    const int hint_gap = 12;
+    int hint_w = 0;
+
+    if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
+    {
+        hint_w = MAX(96, width / 3);
+        hint_w = CLAMP(hint_w, 0, MAX(0, width - hint_gap));
+
+        // Check if items column would be too narrow
+        const int items_min =
+            ResolveLength(&menu->layout.items_min_width, width, 0);
+        if (items_min > 0 && width - hint_w - hint_gap < items_min)
+        {
+            hint_w = 0;
+        }
+    }
+
+    // Without a hints column the box is the items column, so cap it and let
+    // the centered variant center the capped box.
+    if (hint_w == 0)
+    {
+        const int items_max =
+            ResolveLength(&menu->layout.items_max_width, avail, 0);
+
+        if (items_max > 0 && width > items_max)
+        {
+            width = items_max;
+        }
+    }
+
     // The layout box contains the items column and the hints column. The
     // centered variant splits the leftover space evenly instead of leaving
     // it all on the right.
@@ -404,27 +436,22 @@ static void LayoutMenu(mn_menu_t *menu)
     const int left = x - video.deltaw;
     int viewport_w = width;
 
-    menu->hint_rect = (mrect_t){0};
-
-    if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
+    if (hint_w > 0)
     {
-        const int gap = 12;
-        int hint_w = MAX(96, width / 3);
-
-        hint_w = CLAMP(hint_w, 0, MAX(0, width - gap));
-
-        // Check if items column would be too narrow
-        const int items_min =
-            ResolveLength(&menu->layout.items_min_width, width, 0);
-        if (items_min > 0 && width - hint_w - gap < items_min)
-        {
-            hint_w = 0;
-        }
-
         menu->hint_rect =
             (mrect_t){left + width - hint_w, top, hint_w, height};
-        viewport_w = width - hint_w - gap;
+        viewport_w = width - hint_w - hint_gap;
     }
+
+    // The footer keeps its own  area, capped at 16:9 and centered, independent
+    // of the menu box.
+    const int footer_def = MIN(avail, SCREENHEIGHT * 16 / 9);
+    const int footer_w =
+        MIN(ResolveLength(&menu->layout.footer_max_width, avail, footer_def),
+            footer_def);
+
+    menu->footer_w = CLAMP(footer_w, 0, avail);
+    menu->footer_x = (avail - menu->footer_w) / 2 - video.deltaw;
 
     // The viewport is the item area: it already leaves the focus ring out,
     // so the drawer can inflate it back for clipping.
@@ -2193,7 +2220,8 @@ static void DrawFooter(const mn_menu_t *menu)
                    ? "Warning: Restart to see changes"
                    : "Warning: Changes apply to next game";
 
-        MN_DrawStringCR((SCREENWIDTH - MN_GetPixelWidth(text)) / 2,
+        MN_DrawStringCR(menu->footer_x
+                            + (menu->footer_w - MN_GetPixelWidth(text)) / 2,
                         SCREENHEIGHT - 18, xlat[CR_RED].table, NULL, text);
         return;
     }
@@ -2289,7 +2317,7 @@ static void DrawFooter(const mn_menu_t *menu)
 
     if (text)
     {
-        const int x = menu->viewport.x;
+        const int x = menu->footer_x;
 
         V_ShadeRect(video.deltaw + x - MN_PAD, y - MN_PAD,
                     MN_GetPixelWidth(text) + 2 * MN_PAD,
@@ -2299,7 +2327,7 @@ static void DrawFooter(const mn_menu_t *menu)
         return;
     }
 
-    const int x = menu->viewport.x;
+    const int x = menu->footer_x;
     const int bar_h = MN_FNT_H + 2 * MN_PAD;
 
     // Each prompt gets its own thin box, separated by a gap.

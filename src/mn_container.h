@@ -201,10 +201,11 @@ typedef struct
 #define MN_PX(v)  {.value = (v), .unit = MN_UNIT_PX}
 #define MN_PCT(v) {.value = (v), .unit = MN_UNIT_PERCENT}
 
-// Margins and max_width resolve percentages against the full logical screen
-// width; items_min_width resolves against the resulting content box.
-// value_column is the distance from the right edge of the items box to the
-// item values. MN_UNIT_AUTO fields keep the original hard-coded geometry.
+// Margins, max_width, items_max_width and footer_max_width resolve
+// percentages against the full logical screen width; items_min_width
+// resolves against the resulting content box. value_column is the distance
+// from the right edge of the items box to the item values. MN_UNIT_AUTO
+// fields keep the original hard-coded geometry.
 typedef struct
 {
     mn_length_t margin_left;
@@ -212,6 +213,8 @@ typedef struct
     mn_length_t max_width;
     mn_length_t value_column;
     mn_length_t items_min_width;
+    mn_length_t items_max_width;
+    mn_length_t footer_max_width;
     int item_spacing;
 } mn_layout_t;
 
@@ -241,6 +244,10 @@ struct mn_menu_s
     mrect_t viewport;
     mrect_t hint_rect;
     mrect_t tab_rects[MN_MAX_TABS];
+
+    // Footer reference area: left edge and width in logical coordinates.
+    int footer_x;
+    int footer_w;
 
     int highlight_tab;
 
