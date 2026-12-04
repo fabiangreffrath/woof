@@ -140,7 +140,7 @@ static mn_item_t create_items[] = {
     MN_TITLE("Server"),
     MN_TEXT("Server Name", "servername", MAXPLAYERNAME - 1,
             "Server Name\n\nName shown in server lists."),
-    MN_TOGGLE("Register", "privateserver",
+    MN_TOGGLE_INV("Register", "privateserver",
               "Register with Master Server\n\n"
               "Make the server publicly visible on the Internet."),
     MN_ACTION("Start Game", MP_CreateGame,
