@@ -248,11 +248,12 @@ static void ValueFormat(const mn_item_t *item, char *buffer, int size)
 
         if (item->suffix)
         {
-            M_snprintf(buffer, size, "%.2f %s", value, item->suffix);
+            M_snprintf(buffer, size, "%.*f %s", item->decimal_places, value,
+                       item->suffix);
         }
         else
         {
-            M_snprintf(buffer, size, "%.2f", value);
+            M_snprintf(buffer, size, "%.*f", item->decimal_places, value);
         }
 
         return;

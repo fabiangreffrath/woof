@@ -77,7 +77,7 @@
      .description = (desc)}
 
 #define MN_SLIDER_INTERNAL(label_, cfg_, get_choices_, choices_, num_choices_, \
-                           flags_, action_, suffix_, step_, desc_)             \
+                           flags_, action_, suffix_, step_, dec_, desc_)       \
     {.label = (label_),                                                        \
      .cfg = (cfg_),                                                            \
      .type = ItemType_Slider,                                                  \
@@ -86,33 +86,37 @@
      .num_choices = (num_choices_),                                            \
      .slider_size = MN_SLIDER_SIZE,                                            \
      .slider_step = (step_),                                                   \
+     .decimal_places = (dec_),                                                 \
      .flags = (flags_),                                                        \
      .action = (action_),                                                      \
      .suffix = (suffix_),                                                      \
      .description = (desc_)}
 
 #define MN_SLIDER(lbl, key, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, 0, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, 0, 1, desc)
 
 #define MN_SLIDER_STEP(lbl, key, step, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, step, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, step, 1, desc)
 
 #define MN_SLIDER_STEP_ACT(lbl, key, step, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, step, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, step, 1, desc)
+
+#define MN_SLIDER_STEP_ACT_DEC(lbl, key, step, dec, act, desc) \
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, step, dec, desc)
 
 #define MN_SLIDER_ACT(lbl, key, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, 0, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, 0, 1, desc)
 
 #define MN_SLIDER_ACT_SUFFIX(lbl, key, act, sfx, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, sfx, 0, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, sfx, 0, 1, desc)
 
 #define MN_SLIDER_ACT_STR(lbl, key, strs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, \
+    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, 1, \
                        desc)
 
 #define MN_SLIDER_ACT_DYN_DEFER(lbl, key, getstrs, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, MN_ITEM_DEFER_ACTION, \
-                       act, NULL, 0, desc)
+                       act, NULL, 0, 1, desc)
 
 static const char *window_mode_strings[] = {"Windowed", "Borderless"};
 static const char *widescreen_strings[] = {
