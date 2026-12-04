@@ -1580,6 +1580,7 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         // The label column is not a button: clicking it only moves the
         // focus. Values are changed from the value column.
         if (!item->gathering && HasValueColumn(item)
+            && !item->offset
             && last_mouse_x < item->draw_value_x + video.deltaw)
         {
             CancelActiveItem(menu);
