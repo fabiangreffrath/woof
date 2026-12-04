@@ -2579,6 +2579,12 @@ void M_Drawer(void)
                 V_CachePatchName(skullName[whichSkull], PU_CACHE));
 }
 
+void MN_DrawSkull(int x, int y)
+{
+    V_DrawPatch(x + SKULLXOFF, y - 10,
+                V_CachePatchName(skullName[whichSkull], PU_CACHE));
+}
+
 /////////////////////////////
 //
 // Message Routines
@@ -2712,8 +2718,8 @@ void MN_DrawTitle(int x, int y, const char *patch, const char *alttext)
     if (patch_lump >= 0 && patch_priority >= bigfont_priority)
     {
         patch_t *patch = V_CachePatchNum(patch_lump, PU_CACHE);
-        V_DrawPatchGeneral(x == M_X_CENTER ? SCREENWIDTH / 2 - patch->width / 2 : x, y,
-                           0, 0, NULL, NULL, patch, no_crop);
+        V_DrawPatch(x == M_X_CENTER ? SCREENWIDTH / 2 - patch->width / 2 : x, y,
+                    patch);
     }
     else
     {

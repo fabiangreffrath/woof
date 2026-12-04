@@ -1722,6 +1722,18 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         y += (item->height - MN_FNT_H) / 2;
     }
 
+    if ((item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD))
+        && ctx->selected)
+    {
+        int x = ctx->x;
+        if (item->flags & MN_ITEM_SKULL_SAVELOAD)
+        {
+            x += 5;
+            y += 5;
+        }
+        MN_DrawSkull(x, y);
+    }
+
     MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
 }
 
@@ -1815,7 +1827,7 @@ static void DrawItems(const mn_menu_t *menu)
             const int ring_top = MAX(y - 1, ring_min);
             const int ring_bottom = MIN(y + item->rect.h, ring_max);
 
-            if (selected)
+            if (selected & !(item->flags & MN_ITEM_SKULL))
             {
                 selected_ctx = ctx;
                 selected_top = ring_top;
@@ -2066,11 +2078,6 @@ static mn_help_key_t HelpKey(boolean pad, const char *name, int joyb)
     return (mn_help_key_t){.text = name};
 }
 
-static mn_help_key_t ConfirmKey(boolean pad)
-{
-    return HelpKey(pad, M_GetNameForKey(KEY_ENTER), gamepad_confirm);
-}
-
 static mn_help_key_t BackKey(boolean pad)
 {
     return HelpKey(pad, "BKSP", gamepad_cancel);
@@ -2145,7 +2152,7 @@ static void DrawHelpHint(const mn_help_hint_t *hint, int *x, int bar_y,
     *x += MN_GetPixelWidth(hint->label);
 }
 
-static void DrawInstructions(const mn_menu_t *menu)
+static void DrawFooter(const mn_menu_t *menu)
 {
     const char *text = NULL;
 
@@ -2342,7 +2349,23 @@ static void DrawTitle(mn_menu_t *menu)
         y = menu->pages[0].items[0].rect.y;
     }
 
-    MN_DrawTitle(M_X_CENTER, y, menu->title_patch, menu->title_text);
+    if (menu->title_patch && menu->title_patch[0])
+    {
+        int lump = W_CheckNumForName(menu->title_patch);
+        if (lump < 0)
+        {
+            I_Error("Patch '%s' not found.", menu->title_patch);
+        }
+        patch_t *patch = V_CachePatchNum(lump, PU_CACHE);
+        V_DrawPatchGeneral(SCREENWIDTH / 2 - patch->width / 2, y, 0, 0, NULL, 0,
+                           patch, no_crop);
+    }
+    else if (menu->title_text && menu->title_text[0])
+    {
+        MN_DrawString(SCREENWIDTH - MN_GetPixelWidth(menu->title_text) / 2,
+                      y + 8 - MN_StringHeight(menu->title_text) / 2, CR_GOLD,
+                      menu->title_text);
+    }
 }
 
 static double EaseOutQuad(double x)
@@ -2416,7 +2439,7 @@ void MN_ContainerDrawer(void)
 
     UpdateScrollbar(menu);
     DrawScrollbar(menu);
-    DrawInstructions(menu);
+    DrawFooter(menu);
 
     if (menu->confirm)
     {

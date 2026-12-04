@@ -99,8 +99,9 @@ enum
 #define MN_MENU(lbl, menu)        \
     {.label = (lbl),              \
      .type = ItemType_SubMenu,    \
+     .height = 15,                \
      .submenu = (menu),           \
-     .flags = MN_ITEM_HIDE_VALUE}
+     .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE}
 
 void M_ChooseSkill(int choice);
 

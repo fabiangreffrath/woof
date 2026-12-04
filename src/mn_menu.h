@@ -112,6 +112,8 @@ typedef enum
 #define M_X_CENTER (-1)
 void MN_DrawTitle(int x, int y, const char *patch, const char *alttext);
 
+void MN_DrawSkull(int x, int y);
+
 void MN_DrawNotification(const char *text, int color, boolean blink);
 
 void MN_DisableItemInternal(boolean condition, const char *names[], int size);

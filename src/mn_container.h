@@ -56,7 +56,9 @@ typedef enum
     MN_ITEM_DIRECT_COORDS = (1u << 5),
     MN_ITEM_DRAW_CROSSHAIR = (1u << 6),
     MN_ITEM_HIDE_VALUE = (1u << 7),
-    MN_ITEM_INVERTED = (1u << 8)
+    MN_ITEM_INVERTED = (1u << 8),
+    MN_ITEM_SKULL = (1u << 9),
+    MN_ITEM_SKULL_SAVELOAD = (1u << 10),
 } mn_item_flags_t;
 
 typedef struct mn_item_ops_s mn_item_ops_t;

@@ -74,7 +74,7 @@
 // Space reserved to the left of the list for the snapshot, the gap between
 // the snapshot and the list, and the smallest useful snapshot width.
 #define SAVE_PREVIEW_EDGE      8
-#define SAVE_PREVIEW_GAP       16
+#define SAVE_PREVIEW_GAP       32
 #define SAVE_PREVIEW_MIN_WIDTH (SCREENWIDTH / 2)
 #define SAVE_PREVIEW_LIST_X \
     (SAVE_PREVIEW_EDGE + SAVE_PREVIEW_MIN_WIDTH + SAVE_PREVIEW_GAP)
@@ -593,7 +593,7 @@ static void SlotDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     const int x = ctx->x;
     const int y = ctx->y;
-    byte *cr = ctx->selected ? xlat[CR_BRIGHT].table : NULL;
+    byte *cr = (ctx->selected || ctx->mouse_inside) ? xlat[CR_BRIGHT].table : NULL;
 
     V_DrawPatchTranslated(x, y + SAVE_BORDER_Y,
                           V_CachePatchName("M_LSLEFT", PU_CACHE), cr);
@@ -833,6 +833,7 @@ static void InitItems(int count)
             .label = "",
             .type = ItemType_SaveSlot,
             .height = SAVE_ROW_HEIGHT,
+            .flags = MN_ITEM_SKULL_SAVELOAD,
             .ops = &load_slot_ops
         };
 
@@ -840,6 +841,7 @@ static void InitItems(int count)
             .label = (i < SAVE_ENTRY_FIRST) ? NULL : "",
             .type = (i < SAVE_ENTRY_FIRST) ? ItemType_Skip : ItemType_SaveSlot,
             .height = SAVE_ROW_HEIGHT,
+            .flags = MN_ITEM_SKULL_SAVELOAD,
             .ops = (i < SAVE_ENTRY_FIRST) ? NULL : &save_slot_ops,
         };
     }
