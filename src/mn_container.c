@@ -1719,7 +1719,7 @@ static void DrawTabs(const mn_menu_t *menu)
         {
             V_ShadeRect(video.deltaw + rect->x, rect->y, rect->w, rect->h, 90);
 
-            MN_DrawString(x + 4 * MN_PAD, y + (rect->h - MN_FNT_H) / 2,
+            MN_DrawString(x + 4 * MN_PAD, y + (rect->h - mn_fnt_h) / 2,
                           CR_GOLD, menu->pages[i].tab);
 
             V_FillRect(video.deltaw + rect->x, y + MN_SPC,
@@ -1730,13 +1730,13 @@ static void DrawTabs(const mn_menu_t *menu)
             V_FillRect(video.deltaw + rect->x, rect->y, rect->w, rect->h,
                        MN_MenuColor(CR_BLACK, true));
 
-            MN_DrawStringCR(x + 4 * MN_PAD, y + (rect->h - MN_FNT_H) / 2,
+            MN_DrawStringCR(x + 4 * MN_PAD, y + (rect->h - mn_fnt_h) / 2,
                             xlat[CR_GRAY].table, xlat[CR_BRIGHT].table,
                             menu->pages[i].tab);
         }
         else
         {
-            MN_DrawString(x + 4 * MN_PAD, y + (rect->h - MN_FNT_H) / 2,
+            MN_DrawString(x + 4 * MN_PAD, y + (rect->h - mn_fnt_h) / 2,
                           CR_GRAY, menu->pages[i].tab);
         }
     }
@@ -1768,7 +1768,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
     // the border strip, so the cursor has to follow the text.
     if (item->type != ItemType_SaveSlot)
     {
-        y += (item->height - MN_FNT_H) / 2;
+        y += (item->height - mn_fnt_h) / 2;
     }
 
     MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
@@ -2326,14 +2326,14 @@ static void DrawFooter(const mn_menu_t *menu)
 
         V_ShadeRect(video.deltaw + x - MN_PAD, y - MN_PAD,
                     MN_GetPixelWidth(text) + 2 * MN_PAD,
-                    MN_FNT_H + 2 * MN_PAD, SHADE_MENU_ITEM);
+                    mn_fnt_h + 2 * MN_PAD, SHADE_MENU_ITEM);
 
         MN_DrawStringCR(x, y, NULL, NULL, text);
         return;
     }
 
     const int x = menu->footer_x;
-    const int bar_h = MN_FNT_H + 2 * MN_PAD;
+    const int bar_h = mn_fnt_h + 2 * MN_PAD;
 
     // Each prompt gets its own thin box, separated by a gap.
     int cx = x;

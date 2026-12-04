@@ -21,15 +21,14 @@ static const char *skill_strings[] = {
 };
 
 static mn_item_t csmenu_items[] = {
-    {.label = ("Skill Level"),
-     .cfg = ("csmenu_skill"),
+    {.label = "Skill Level",
+     .cfg = "csmenu_skill",
      .type = ItemType_Choice,
-     .choices = (skill_strings),
-     .num_choices = (sizeof(skill_strings) / sizeof(*skill_strings)),
+     .choices = skill_strings,
+     .num_choices = arrlen(skill_strings),
      .choice_size = MN_CHOICE_SIZE + 6,
      .offset = 6 * 8,
-     .action = (MN_CSmenuSelectSkillLevel),
-     .description = (((void *)0))},
+     .action = MN_CSmenuSelectSkillLevel},
     MN_TOGGLE("Half damage", "csmenu.halfplayerdamage", NULL),
     MN_TOGGLE("Double ammo", "csmenu.doubleammo", NULL),
     MN_TOGGLE("Fast monsters", "csmenu.fastparm", NULL),

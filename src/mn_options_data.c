@@ -150,15 +150,10 @@ static mn_item_t video_general_items[] = {
         pixel_scaling_strings, MN_OptionsResetVideo,
         "Pixel Scaling\n\nSharp: Preserves details, but may look uneven.\n\n"
         "Smooth: Even pixels, but may look softer."),
-    {.label = "Aspect Ratio",
-     .cfg = "widescreen",
-     .type = ItemType_Choice,
-     .choices = widescreen_strings,
-     .num_choices = arrlen(widescreen_strings),
-     .choice_size = MN_CHOICE_SIZE,
-     .action = MN_OptionsResetVideo,
-     .flags = MN_ITEM_DEFER_ACTION,
-     .description = "Aspect Ratio\n\nAuto: Detects from resolution."},
+    MN_CHOICE_ACT(
+        "Aspect Ratio", "widescreen",
+        widescreen_strings, MN_OptionsResetVideo,
+        "Aspect Ratio\n\nAuto: Detects from resolution."),
     MN_TOGGLE_ACT(
         "VSync", "use_vsync", I_ToggleVsync,
         "VSync\n\nSynchronizes frame rate with monitor refresh rate."),

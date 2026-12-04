@@ -35,7 +35,6 @@ extern const char *gamma_strings[];
 
 enum
 {
-    MN_FNT_H = 7,
     MN_PAD = 2,
     MN_SPC = 9,
     MN_SPC_ITEM = (MN_SPC + 4),
@@ -46,6 +45,8 @@ enum
     MN_CHOICE_SIZE = 10,
     MN_SLIDER_SIZE = 8,
 };
+
+extern int mn_fnt_h;
 
 #define MN_LAYOUT                   \
     {.max_width = MN_PX(400),       \
