@@ -204,8 +204,7 @@ typedef struct
 // Margins, max_width, items_max_width and footer_max_width resolve
 // percentages against the full logical screen width; items_min_width
 // resolves against the resulting content box. value_column is the distance
-// from the right edge of the items box to the item values. MN_UNIT_AUTO
-// fields keep the original hard-coded geometry.
+// from the right edge of the items box to the item values.
 typedef struct
 {
     mn_length_t margin_left;

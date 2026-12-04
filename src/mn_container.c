@@ -2292,6 +2292,7 @@ static void DrawFooter(const mn_menu_t *menu)
                 break;
 
             case ItemType_SaveSlot:
+                hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
                 hints[count++] = (mn_help_hint_t){ClearKey(pad), "Clear", MENU_CLEAR};
                 break;
 
