@@ -44,6 +44,8 @@ static mn_menu_t *active_menu;
 static int last_mouse_x;
 static int last_mouse_y;
 
+static int skull_x, skull_y;
+
 #define MN_MAX_DEPTH 8
 
 static mn_menu_t *menu_stack[MN_MAX_DEPTH];
@@ -1723,19 +1725,23 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         y += (item->height - MN_FNT_H) / 2;
     }
 
+    MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
+
     if ((item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD))
         && ctx->selected)
     {
         int x = ctx->x;
         if (item->flags & MN_ITEM_SKULL_SAVELOAD)
         {
-            x += 5;
-            y += 5;
+            skull_x = x + 5;
+            skull_y = y + 5;
         }
-        MN_DrawSkull(x, y);
+        else
+        {
+            skull_x = x;
+            skull_y = y;
+        }
     }
-
-    MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
 }
 
 // Draws the focus ring of a row between the given top and bottom lines. The
@@ -2411,6 +2417,8 @@ void MN_ContainerDrawer(void)
     // Clip the item area plus the focus ring around it.
     const int focus = FocusMargin(menu);
 
+    skull_x = skull_y = 0;
+
     V_SetClipY(menu->viewport.y - focus,
                menu->viewport.y + menu->viewport.h + focus);
     DrawItems(menu);
@@ -2420,6 +2428,11 @@ void MN_ContainerDrawer(void)
     if (menu->pages[menu->page].draw)
     {
         menu->pages[menu->page].draw(menu, &menu->pages[menu->page]);
+    }
+
+    if (skull_x && skull_y)
+    {
+        MN_DrawSkull(skull_x, skull_y);
     }
 
     UpdateScrollbar(menu);
