@@ -175,6 +175,9 @@ boolean M_InputDeactivated(input_id_t id);
 boolean M_InputAddActivated(input_id_t id);
 void M_InputRemoveActivated(input_id_t id);
 
+boolean M_InputSetActivated(input_id_t id, int slot);
+void M_InputAddNull(input_id_t id);
+
 boolean M_InputGameActive(input_id_t id);
 void M_InputGameDeactivate(input_id_t id);
 

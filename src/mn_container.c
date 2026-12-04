@@ -586,6 +586,7 @@ static void ClearPressStates(mn_menu_t *menu)
         {
             page->items[i].press_arrow = MN_ARROW_NONE;
             page->items[i].press_mouse = false;
+            page->items[i].press_cell = -1;
         }
     }
 }
@@ -1165,8 +1166,9 @@ boolean MN_ContainerBindInput(mn_item_t *item)
         return false;
     }
 
-    // Pressing an input already bound to this action unbinds it.
-    if (M_InputActivated(item->input_id))
+    // Pressing an input already bound to this action unbinds it, unless a
+    // specific binding cell is being edited (the cell handles that itself).
+    if (item->gather_slot < 0 && M_InputActivated(item->input_id))
     {
         M_InputRemoveActivated(item->input_id);
         return true;
@@ -1196,6 +1198,11 @@ boolean MN_ContainerBindInput(mn_item_t *item)
                 }
             }
         }
+    }
+
+    if (item->gather_slot >= 0)
+    {
+        return M_InputSetActivated(item->input_id, item->gather_slot);
     }
 
     return M_InputAddActivated(item->input_id);
@@ -1453,7 +1460,11 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
 
         if (!navigate)
         {
-            if (down && active->ops && active->ops->click)
+            if (!down)
+            {
+                active->press_cell = -1;
+            }
+            else if (active->ops && active->ops->click)
             {
                 active->ops->click(active, last_mouse_x, last_mouse_y);
             }
@@ -1711,10 +1722,13 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
                 (item->type == ItemType_Input) ? ctx->value_x - ctx->x : ctx->w,
                 ctx->h, SHADE_MENU_ITEM);
 
-    byte *cr = ctx->disabled   ? cr_dark
-               : ctx->active   ? xlat[CR_GRAY].table
-               : ctx->selected ? xlat[CR_BRIGHT].table
-                               : xlat[CR_NONE].table;
+    const boolean cell_gather =
+        (item->type == ItemType_Input && item->gather_slot >= 0);
+
+    byte *cr = ctx->disabled                  ? cr_dark
+               : (ctx->active && !cell_gather) ? xlat[CR_GRAY].table
+               : ctx->selected                ? xlat[CR_BRIGHT].table
+                                              : xlat[CR_NONE].table;
 
     int y = ctx->y;
 
@@ -1804,6 +1818,7 @@ static void DrawItems(const mn_menu_t *menu)
         const int value_x = page->value_x;
 
         item->draw_value_x = value_x;
+        item->draw_value_w = (x + item->rect.w) - value_x;
 
         mn_draw_ctx_t ctx = {
             .x = x,

@@ -51,7 +51,9 @@ static void InputRemove(input_id_t id, input_type_t type, int value)
     {
         if (inputs[i].type == type && inputs[i].value == value)
         {
-            array_delete(inputs, i);
+            // Leave a hole so the remaining bindings keep their cell index.
+            inputs[i].type = INPUT_NULL;
+            inputs[i].value = 0;
             break;
         }
     }
@@ -65,6 +67,17 @@ static boolean InputAdd(input_id_t id, input_type_t type, int value)
     }
 
     input_t *inputs = composite_inputs[id];
+
+    // Reuse an empty slot left by per-cell editing.
+    for (int i = 0; i < array_size(inputs); ++i)
+    {
+        if (inputs[i].type == INPUT_NULL)
+        {
+            inputs[i].type = type;
+            inputs[i].value = value;
+            return true;
+        }
+    }
 
     if (array_size(inputs) >= NUM_INPUTS)
     {
@@ -163,6 +176,76 @@ void M_InputRemoveActivated(input_id_t id)
         default:
             break;
     }
+}
+
+boolean M_InputSetActivated(input_id_t id, int slot)
+{
+    input_type_t type;
+
+    switch (event->type)
+    {
+        case ev_keydown:
+            type = INPUT_KEY;
+            break;
+        case ev_mouseb_down:
+            type = INPUT_MOUSEB;
+            break;
+        case ev_joyb_down:
+            type = INPUT_JOYB;
+            break;
+        default:
+            return false;
+    }
+
+    const int value = event->data1.i;
+    input_t *inputs = composite_inputs[id];
+
+    if (slot < 0 || slot >= NUM_INPUTS)
+    {
+        return false;
+    }
+
+    // Keep the cell indices stable: fill the gap up to the clicked cell
+    // with empty slots.
+    while (array_size(inputs) <= slot)
+    {
+        input_t empty = {INPUT_NULL, 0};
+        array_push(inputs, empty);
+    }
+
+    // Pressing the binding that already occupies the slot removes it.
+    if (inputs[slot].type == type && inputs[slot].value == value)
+    {
+        inputs[slot].type = INPUT_NULL;
+        inputs[slot].value = 0;
+    }
+    else
+    {
+        // The same input cannot be listed twice; move it out of its old slot.
+        for (int i = 0; i < array_size(inputs); ++i)
+        {
+            if (i != slot && inputs[i].type == type && inputs[i].value == value)
+            {
+                inputs[i].type = INPUT_NULL;
+                inputs[i].value = 0;
+            }
+        }
+
+        inputs[slot].type = type;
+        inputs[slot].value = value;
+    }
+
+    composite_inputs[id] = inputs;
+    return true;
+}
+
+void M_InputAddNull(input_id_t id)
+{
+    input_t *inputs = composite_inputs[id];
+    input_t empty = {INPUT_NULL, 0};
+
+    array_push(inputs, empty);
+    composite_inputs[id] = inputs;
 }
 
 static boolean InputActive(boolean *buttons, int id, input_type_t type)

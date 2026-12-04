@@ -128,6 +128,13 @@ struct mn_item_s
     boolean action_pending;
 
     int draw_value_x;
+    int draw_value_w;
+
+    // Target binding slot for an input item, -1 = add or toggle.
+    int gather_slot;
+
+    // Clicked input binding cell, -1 when none is held.
+    int press_cell;
 
     // Choice arrow held down by the keyboard, gamepad or mouse.
     mn_arrow_dir_t press_arrow;

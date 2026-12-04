@@ -1147,22 +1147,85 @@ enum
     INPUT_SEG_NUM = 4,
 };
 
+static int InputCellWidth(const mn_item_t *item)
+{
+    return (item->draw_value_w - INPUT_SEG_NUM * MN_PAD) / INPUT_SEG_NUM;
+}
+
+// Cell exactly under the mouse x; -1 when the pointer is between cells or
+// outside them.
+static int InputCellAt(const mn_item_t *item, int mouse_x)
+{
+    const int width = InputCellWidth(item);
+
+    if (width <= 0)
+    {
+        return -1;
+    }
+
+    const int step = width + MN_PAD;
+    const int rel = mouse_x - video.deltaw - (item->draw_value_x + MN_PAD);
+    const int cell = rel / step;
+
+    if (rel < 0 || cell < 0 || cell >= INPUT_SEG_NUM)
+    {
+        return -1;
+    }
+
+    if (rel - cell * step >= width)
+    {
+        return -1;
+    }
+
+    return cell;
+}
+
+// Click target: the nearest cell, so a click in the gap still edits the
+// cell it is next to.
+static int InputCellTarget(const mn_item_t *item, int mouse_x)
+{
+    const int width = InputCellWidth(item);
+
+    if (width <= 0)
+    {
+        return -1;
+    }
+
+    const int rel = mouse_x - video.deltaw - (item->draw_value_x + MN_PAD);
+    const int cell = rel / (width + MN_PAD);
+
+    return CLAMP(cell, 0, INPUT_SEG_NUM - 1);
+}
+
 static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
     const input_t *inputs = M_Input(item->input_id);
     const int count = array_size(inputs);
-
-    // The value area spans from the value column to the right edge of the
-    // items box.
-    const int w = (ctx->x + ctx->w) - ctx->value_x;
-    const int seg_w = (w - INPUT_SEG_NUM * MN_PAD) / INPUT_SEG_NUM;
+    const int seg_w = InputCellWidth(item);
+    const int press = item->press_cell;
+    const boolean enter_gather = item->gathering && item->gather_slot < 0;
+    const int target = item->gathering ? item->gather_slot : -1;
+    const int hover = (!item->gathering && ctx->mouse_inside)
+                          ? InputCellAt(item, ctx->mouse_x)
+                          : -1;
     int x = ctx->value_x + MN_PAD;
 
     for (int i = 0; i < INPUT_SEG_NUM; ++i)
     {
-        V_ShadeRect(video.deltaw + x, ctx->y, seg_w, ctx->h, 60);
+        const boolean pressed = (i == press);
+        const boolean gray = pressed || enter_gather || (i == target);
 
-        if (i < count)
+        if (pressed)
+        {
+            V_FillRect(video.deltaw + x, ctx->y, seg_w, ctx->h,
+                       MN_MenuColor(CR_WHITE, false));
+        }
+        else
+        {
+            V_ShadeRect(video.deltaw + x, ctx->y, seg_w, ctx->h, 90);
+        }
+
+        if (i < count && inputs[i].type != INPUT_NULL)
         {
             const char *name = NULL;
             const char *icon = NULL;
@@ -1230,13 +1293,29 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
                 const patch_t *patch = V_CachePatchNum(lump, PU_CACHE);
                 V_DrawPatchTranslated(x + (seg_w - SHORT(patch->width)) / 2,
                                       ctx->y + (ctx->h - SHORT(patch->height)) / 2,
-                                      patch, ValueColor(ctx));
+                                      patch,
+                                      gray ? xlat[CR_GRAY].table
+                                           : ValueColor(ctx));
             }
             else if (name)
             {
                 MN_DrawStringCR(x + (seg_w - MN_GetPixelWidth(name)) / 2,
                                 ctx->y + (ctx->h - MN_FNT_H) / 2,
-                                xlat[CR_GREEN].table, ValueColor(ctx), name);
+                                gray ? xlat[CR_GRAY].table
+                                     : xlat[CR_GREEN].table,
+                                gray ? NULL : ValueColor(ctx), name);
+            }
+        }
+
+        if (!pressed)
+        {
+            if (i == target)
+            {
+                MN_DrawFocusRect(x, ctx->y, seg_w, ctx->h, true, false);
+            }
+            else if (i == hover)
+            {
+                MN_DrawFocusRect(x, ctx->y, seg_w, ctx->h, false, false);
             }
         }
 
@@ -1256,6 +1335,7 @@ static boolean InputRespond(mn_item_t *item, menu_action_t action, int ch)
 
         if (action & MENU_ENTER)
         {
+            item->gather_slot = -1;
             item->gathering = true;
             return true;
         }
@@ -1267,6 +1347,7 @@ static boolean InputRespond(mn_item_t *item, menu_action_t action, int ch)
     if (action & MENU_ESCAPE)
     {
         item->gathering = false;
+        item->gather_slot = -1;
         MN_ContainerEndEdit();
         return true;
     }
@@ -1274,6 +1355,7 @@ static boolean InputRespond(mn_item_t *item, menu_action_t action, int ch)
     if (MN_ContainerBindInput(item))
     {
         item->gathering = false;
+        item->gather_slot = -1;
         MN_ContainerEndEdit();
     }
 
@@ -1282,17 +1364,24 @@ static boolean InputRespond(mn_item_t *item, menu_action_t action, int ch)
 
 static boolean InputClick(mn_item_t *item, int x, int y)
 {
-    if (!item->gathering)
+    if (item->gathering)
     {
-        return false;
+        if (MN_ContainerBindInput(item))
+        {
+            item->gathering = false;
+            item->gather_slot = -1;
+            MN_ContainerEndEdit();
+        }
+
+        return true;
     }
 
-    if (MN_ContainerBindInput(item))
-    {
-        item->gathering = false;
-        MN_ContainerEndEdit();
-    }
+    const int cell = InputCellTarget(item, x);
 
+    item->gather_slot = cell;
+    item->press_cell = cell;
+    item->gathering = true;
+    MN_ContainerBeginEdit(item);
     return true;
 }
 
@@ -1313,6 +1402,8 @@ static const mn_item_ops_t text_ops = {TextDraw, TextRespond,
 static void BindItem(mn_item_t *item)
 {
     item->gathering = false;
+    item->gather_slot = -1;
+    item->press_cell = -1;
     item->gather_count = 0;
     item->gather[0] = '\0';
     item->action_pending = false;

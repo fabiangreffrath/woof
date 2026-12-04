@@ -473,6 +473,11 @@ void M_SaveDefaults(void)
                             }
                         }
                         break;
+                    case INPUT_NULL:
+                        // An empty slot between bindings, kept so the cells
+                        // stay in place after a reload.
+                        M_fprintf(f, "%s", "NONE");
+                        break;
                     default:
                         break;
                 }
@@ -649,7 +654,12 @@ boolean M_ParseOption(const char *p, boolean wad)
         {
             if (sscanf(scan, "%79s", buffer) == 1)
             {
-                if (strlen(buffer) == 1)
+                if (!strcasecmp(buffer, "NONE"))
+                {
+                    // Empty slot between bindings.
+                    M_InputAddNull(dp->input_id);
+                }
+                else if (strlen(buffer) == 1)
                 {
                     // The '=', ',', and '.' keys originally meant the shifted
                     // versions of those keys, but w/o having to shift them in
