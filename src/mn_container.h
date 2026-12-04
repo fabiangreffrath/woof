@@ -248,6 +248,8 @@ struct mn_menu_s
     int footer_x;
     int footer_w;
 
+    int header_x;
+
     int highlight_tab;
 
     mrect_t scroll_track;

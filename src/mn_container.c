@@ -451,7 +451,9 @@ static void LayoutMenu(mn_menu_t *menu)
             footer_def);
 
     menu->footer_w = CLAMP(footer_w, 0, avail);
-    menu->footer_x = (avail - menu->footer_w) / 2 - video.deltaw;
+    menu->footer_x = (avail - menu->footer_w) / 2 - video.deltaw + 2 * MN_PAD;
+
+    menu->header_x = menu->footer_x;
 
     // The viewport is the item area: it already leaves the focus ring out,
     // so the drawer can inflate it back for clipping.
@@ -2389,8 +2391,10 @@ static void DrawTitle(mn_menu_t *menu)
         char *title = M_StringJoin(parent->title_text, "  >  ");
         const int width = MN_GetPixelWidth(title);
 
-        MN_DrawStringCR(menu->viewport.x, 8, cr_shaded, NULL, title);
-        MN_DrawString(menu->viewport.x + width, 8, CR_NONE, menu->title_text);
+        const int x = menu->header_x;
+
+        MN_DrawStringCR(x, 8, cr_shaded, NULL, title);
+        MN_DrawString(x + width, 8, CR_NONE, menu->title_text);
 
         free(title);
         return;
