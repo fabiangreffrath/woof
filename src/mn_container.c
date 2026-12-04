@@ -105,7 +105,7 @@ byte MN_MenuColor(int cr, boolean shaded)
 void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out)
 {
     const byte color =
-        strong ? MN_MenuColor(CR_GRAY, false) : MN_MenuColor(CR_BLACK, true);
+        strong ? MN_MenuColor(CR_WHITE, false) : MN_MenuColor(CR_BLACK, true);
 
     x += video.deltaw;
 
@@ -1797,7 +1797,7 @@ static void DrawItemRing(const mn_draw_ctx_t *ctx, int top, int bottom,
                          boolean strong)
 {
     const byte color =
-        strong ? MN_MenuColor(CR_GRAY, false) : MN_MenuColor(CR_BLACK, true);
+        strong ? MN_MenuColor(CR_WHITE, false) : MN_MenuColor(CR_BLACK, true);
     const int left = ctx->x + video.deltaw - 1;
     const int right = ctx->x + video.deltaw + ctx->w;
 
@@ -2100,7 +2100,7 @@ static void DrawScrollbar(const mn_menu_t *menu)
                menu->scroll_thumb.y,
                menu->scroll_thumb.w - 2,
                menu->scroll_thumb.h,
-               MN_MenuColor(CR_GRAY, false));
+               MN_MenuColor(CR_WHITE, false));
 }
 
 // A key hint is either a button icon (gamepad help) or a text name (keyboard
