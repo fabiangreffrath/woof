@@ -402,7 +402,7 @@ vissprite_t *R_NewVisSprite(void)
 
 THREADLOCAL int   *mfloorclip; // [FG] 32-bit integer math
 THREADLOCAL int   *mceilingclip; // [FG] 32-bit integer math
-THREADLOCAL fixed_t spryscale;
+THREADLOCAL int64_t spryscale;
 THREADLOCAL int64_t sprtopscreen; // [FG] 64-bit integer math
 
 static THREADLOCAL boolean can_copy_column;

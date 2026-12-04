@@ -229,7 +229,7 @@ void R_RenderMaskedSegRange(drawseg_t *ds, int x1, int x2)
   for (dc_x = x1 ; dc_x <= x2 ; dc_x++, rspryscale += rw_scalestep)
     if (maskedtexturecol[dc_x] != INT_MAX) // [FG] 32-bit integer math
       {
-        spryscale = RendFixedToFixed(rspryscale);
+        spryscale = RendFixedToFixed64(rspryscale);
 
         int column = maskedtexturecol[dc_x] + FixedToInt(side->offsetx_mid);
         // killough 11/98:
@@ -248,13 +248,15 @@ void R_RenderMaskedSegRange(drawseg_t *ds, int x1, int x2)
         {
           int64_t t = ((int64_t) centeryfrac << FRACBITS) -
             (int64_t) dc_texturemid * spryscale;
+
           if (t + (int64_t) textureheight[texnum] * spryscale < 0 ||
               t > (int64_t) video.height << FRACBITS*2)
             continue;        // skip if the texture is out of screen's range
+
           sprtopscreen = (int64_t)(t >> FRACBITS); // [FG] 64-bit integer math
         }
 
-        dc_iscale = 0xffffffffu / (unsigned) spryscale;
+        dc_iscale = 0xffffffffu / (uint64_t) spryscale;
 
         // killough 1/25/98: here's where Medusa came in, because
         // it implicitly assumed that the column was all one patch.
