@@ -2349,23 +2349,7 @@ static void DrawTitle(mn_menu_t *menu)
         y = menu->pages[0].items[0].rect.y;
     }
 
-    if (menu->title_patch && menu->title_patch[0])
-    {
-        int lump = W_CheckNumForName(menu->title_patch);
-        if (lump < 0)
-        {
-            I_Error("Patch '%s' not found.", menu->title_patch);
-        }
-        patch_t *patch = V_CachePatchNum(lump, PU_CACHE);
-        V_DrawPatchGeneral(SCREENWIDTH / 2 - patch->width / 2, y, 0, 0, NULL, 0,
-                           patch, no_crop);
-    }
-    else if (menu->title_text && menu->title_text[0])
-    {
-        MN_DrawString(SCREENWIDTH - MN_GetPixelWidth(menu->title_text) / 2,
-                      y + 8 - MN_StringHeight(menu->title_text) / 2, CR_GOLD,
-                      menu->title_text);
-    }
+    MN_DrawTitle(M_X_CENTER, y, false, menu->title_patch, menu->title_text);
 }
 
 static double EaseOutQuad(double x)

@@ -110,7 +110,8 @@ typedef enum
 } menu_action_t;
 
 #define M_X_CENTER (-1)
-void MN_DrawTitle(int x, int y, const char *patch, const char *alttext);
+void MN_DrawTitle(int x, int y, boolean offsets, const char *patch,
+                  const char *alttext);
 
 void MN_DrawSkull(int x, int y);
 

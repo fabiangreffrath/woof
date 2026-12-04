@@ -535,7 +535,7 @@ void MN_AddEpisode(const char *map, const char *gfx, const char *txt, char key)
 
 static void M_DrawEpisode(void)
 {
-    MN_DrawTitle(54, EpiDef.y - 25, "M_EPISOD", "Which Episode?");
+    MN_DrawTitle(54, EpiDef.y - 25, true, "M_EPISOD", "Which Episode?");
 }
 
 static void M_Episode(int choice)
@@ -624,8 +624,8 @@ static void InitializeSkillMenu(void)
 static void M_DrawNewGame(void)
 {
     customskill_active = false;
-    MN_DrawTitle(96, 14, "M_NEWG", "NEW GAME");
-    MN_DrawTitle(54, 38, "M_SKILL", "Choose Skill Level:");
+    MN_DrawTitle(96, 14, true, "M_NEWG", "NEW GAME");
+    MN_DrawTitle(54, 38, true, "M_SKILL", "Choose Skill Level:");
 }
 
 static void M_NewGame(int choice)
@@ -906,7 +906,7 @@ static menu_t SoundDef = {
 
 static void M_DrawSound(void)
 {
-    MN_DrawTitle(M_X_CENTER, 38, "M_SVOL", "Sound Volume");
+    MN_DrawTitle(M_X_CENTER, 38, true, "M_SVOL", "Sound Volume");
 
     int index = highlight_item + 1;
     menuitem_t *item = &currentMenu->menuitems[index];
@@ -2701,7 +2701,8 @@ static void WriteText(int x, int y, const char *string)
     WriteTextCR(x, y, NULL, string);
 }
 
-void MN_DrawTitle(int x, int y, const char *patch, const char *alttext)
+void MN_DrawTitle(int x, int y, boolean offsets, const char *patch,
+                  const char *alttext)
 {
     int patch_lump = -1;
     if (patch && patch[0] != '\0')
@@ -2718,8 +2719,15 @@ void MN_DrawTitle(int x, int y, const char *patch, const char *alttext)
     if (patch_lump >= 0 && patch_priority >= bigfont_priority)
     {
         patch_t *patch = V_CachePatchNum(patch_lump, PU_CACHE);
-        V_DrawPatch(x == M_X_CENTER ? SCREENWIDTH / 2 - patch->width / 2 : x, y,
-                    patch);
+        x = (x == M_X_CENTER) ? SCREENWIDTH / 2 - patch->width / 2 : x;
+        if (offsets)
+        {
+            V_DrawPatch(x, y, patch);
+        }
+        else
+        {
+            V_DrawPatchGeneral(x, y, 0, 0, NULL, NULL, patch, no_crop);
+        }
     }
     else
     {
