@@ -228,6 +228,64 @@ static boolean ToggleRespond(mn_item_t *item, menu_action_t action, int ch)
 // Value Display and Numeric Editing
 //---------------------------------------------------------------------------
 
+// Numeric items read their field sizes from the item; zero means the default,
+// so the data tables only spell out the exceptions.
+enum
+{
+    VALUE_INPUT_SIZE_DEFAULT = 4,
+    VALUE_DISPLAY_SIZE_DEFAULT = 4,
+    VALUE_FLOAT_PRECISION_DEFAULT = 2,
+    VALUE_FLOAT_PRECISION_MAX = 6,
+};
+
+static int ValueInputSize(const mn_item_t *item)
+{
+    const int size =
+        item->input_size > 0 ? item->input_size : VALUE_INPUT_SIZE_DEFAULT;
+
+    return CLAMP(size, 1, (int)sizeof(item->gather) - 1);
+}
+
+static int ValueDisplaySize(const mn_item_t *item)
+{
+    return item->value_size > 0 ? item->value_size
+                                : VALUE_DISPLAY_SIZE_DEFAULT;
+}
+
+static int ValueFloatPrecision(const mn_item_t *item)
+{
+    int precision = VALUE_FLOAT_PRECISION_DEFAULT;
+
+    if (item->float_precision == MN_FLOAT_NO_DECIMALS)
+    {
+        precision = 0;
+    }
+    else if (item->float_precision > 0)
+    {
+        precision = item->float_precision;
+    }
+
+    return MIN(precision, VALUE_FLOAT_PRECISION_MAX);
+}
+
+// Only the sign and the integer digits count toward the display size: the
+// decimal fraction and the suffix are kept, so a float keeps its precision
+// and a unit label is never cut off.
+static void ValueLimitDigits(char *number, int size)
+{
+    int integer = 0;
+
+    while (number[integer] && number[integer] != '.')
+    {
+        integer++;
+    }
+
+    if (integer > size)
+    {
+        memmove(number + size, number + integer, strlen(number + integer) + 1);
+    }
+}
+
 // Shared by the numeric items: shows what is being typed, or the value
 // mapped to a choice string, or the number with its suffix.
 static void ValueFormat(const mn_item_t *item, char *buffer, int size)
@@ -240,17 +298,21 @@ static void ValueFormat(const mn_item_t *item, char *buffer, int size)
         return;
     }
 
+    char number[32];
+
     if (ItemIsFloat(item))
     {
-        const double value = OptionValueF(item);
+        M_snprintf(number, sizeof(number), "%.*f", ValueFloatPrecision(item),
+                   OptionValueF(item));
+        ValueLimitDigits(number, ValueDisplaySize(item));
 
         if (item->suffix)
         {
-            M_snprintf(buffer, size, "%.2f %s", value, item->suffix);
+            M_snprintf(buffer, size, "%s %s", number, item->suffix);
         }
         else
         {
-            M_snprintf(buffer, size, "%.2f", value);
+            M_snprintf(buffer, size, "%s", number);
         }
 
         return;
@@ -261,18 +323,23 @@ static void ValueFormat(const mn_item_t *item, char *buffer, int size)
     if (item->choices && value >= 0 && value < item->num_choices)
     {
         M_snprintf(buffer, size, "%s", item->choices[value]);
+        return;
     }
-    else if (item->suffix && !strcmp(item->suffix, "%"))
+
+    M_snprintf(number, sizeof(number), "%d", value);
+    ValueLimitDigits(number, ValueDisplaySize(item));
+
+    if (item->suffix && !strcmp(item->suffix, "%"))
     {
-        M_snprintf(buffer, size, "%d%%", value);
+        M_snprintf(buffer, size, "%s%%", number);
     }
     else if (item->suffix)
     {
-        M_snprintf(buffer, size, "%d %s", value, item->suffix);
+        M_snprintf(buffer, size, "%s %s", number, item->suffix);
     }
     else
     {
-        M_snprintf(buffer, size, "%d", value);
+        M_snprintf(buffer, size, "%s", number);
     }
 }
 
@@ -330,7 +397,7 @@ static void ValueEditKey(mn_item_t *item, menu_action_t action, int ch)
              || (ch == '.' && ItemIsFloat(item)
                  && !strchr(item->gather, '.')))
     {
-        if (item->gather_count < (int)sizeof(item->gather) - 1)
+        if (item->gather_count < ValueInputSize(item))
         {
             item->gather[item->gather_count++] = ch;
             item->gather[item->gather_count] = '\0';
@@ -1014,7 +1081,9 @@ static void SliderDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     const int cr = (box_hover && !ctx->active) ? CR_GRAY : CR_GREEN;
 
-    const int text_x = x + (SLIDER_VAL_W - MN_GetPixelWidth(buffer)) / 2;
+    const int text_x = item->gathering
+                           ? x + MN_PAD
+                           : x + (SLIDER_VAL_W - MN_GetPixelWidth(buffer)) / 2;
     const int text_y = y + (item->height - mn_fnt_h) / 2;
 
     MN_DrawStringCR(text_x, text_y,

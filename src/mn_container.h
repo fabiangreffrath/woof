@@ -90,6 +90,9 @@ typedef enum
     MN_ARROW_RIGHT
 } mn_arrow_dir_t;
 
+// float_precision of an item that draws a float value without a decimal part.
+#define MN_FLOAT_NO_DECIMALS (-1)
+
 struct mn_item_s
 {
     // Declarative part.
@@ -109,6 +112,14 @@ struct mn_item_s
     mn_item_flags_t flags;
     const char *description;
     const char *suffix;
+
+    // Numeric fields. The typed buffer is limited to input_size characters;
+    // only the digits of the drawn number count toward value_sizeю
+    int input_size;
+    int value_size;
+
+    int float_precision;
+
     void (*action)(void);
     mn_menu_t *submenu;
     int input_id;
