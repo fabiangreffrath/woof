@@ -30,8 +30,8 @@
 #include "m_json.h"
 #include "m_misc.h"
 #include "mn_container.h"
+#include "mn_defs.h"
 #include "mn_font.h"
-#include "mn_common.h"
 #include "mn_menu.h"
 #include "mn_saveload.h"
 #include "mn_snapshot.h"
@@ -74,7 +74,7 @@
 // Space reserved to the left of the list for the snapshot, the gap between
 // the snapshot and the list, and the smallest useful snapshot width.
 #define SAVE_PREVIEW_EDGE      8
-#define SAVE_PREVIEW_GAP       16
+#define SAVE_PREVIEW_GAP       32
 #define SAVE_PREVIEW_MIN_WIDTH (SCREENWIDTH / 2)
 #define SAVE_PREVIEW_LIST_X \
     (SAVE_PREVIEW_EDGE + SAVE_PREVIEW_MIN_WIDTH + SAVE_PREVIEW_GAP)
@@ -593,7 +593,7 @@ static void SlotDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     const int x = ctx->x;
     const int y = ctx->y;
-    byte *cr = ctx->selected ? xlat[CR_BRIGHT].table : NULL;
+    byte *cr = (ctx->selected || ctx->mouse_inside) ? xlat[CR_BRIGHT].table : NULL;
 
     V_DrawPatchTranslated(x, y + SAVE_BORDER_Y,
                           V_CachePatchName("M_LSLEFT", PU_CACHE), cr);
@@ -718,7 +718,7 @@ static boolean LoadSlotRespond(mn_item_t *item, menu_action_t action, int ch)
 
     EnsureLoaded(entry);
 
-    if (action == MENU_ENTER)
+    if (action & MENU_ENTER)
     {
         if (!entries[entry].exists)
         {
@@ -734,7 +734,7 @@ static boolean LoadSlotRespond(mn_item_t *item, menu_action_t action, int ch)
         return true;
     }
 
-    if (action == MENU_CLEAR)
+    if (action & MENU_CLEAR)
     {
         if (entries[entry].exists)
         {
@@ -756,7 +756,7 @@ static boolean SaveSlotRespond(mn_item_t *item, menu_action_t action, int ch)
 
     EnsureLoaded(entry);
 
-    if (action == MENU_ENTER)
+    if (action & MENU_ENTER)
     {
         if (editing && edit_entry == entry)
         {
@@ -774,7 +774,7 @@ static boolean SaveSlotRespond(mn_item_t *item, menu_action_t action, int ch)
         return true;
     }
 
-    if (action == MENU_CLEAR)
+    if (action & MENU_CLEAR)
     {
         if (entries[entry].exists)
         {
@@ -806,16 +806,18 @@ static mn_page_t save_page = {
 };
 
 static mn_menu_t load_menu = {
-    .title_patch = "M_LOADG",
+    .title_patch = "M_LGTTL",
     .title_text = "Load Game",
+    .flags = MN_MENU_NO_FOCUS_OUTLINE,
     .layout = {.max_width = MN_PX(SAVE_LIST_WIDTH)},
     .pages = &load_page,
     .num_pages = 1,
 };
 
 static mn_menu_t save_menu = {
-    .title_patch = "M_SAVEG",
+    .title_patch = "M_SGTTL",
     .title_text = "Save Game",
+    .flags = MN_MENU_NO_FOCUS_OUTLINE,
     .layout = {.max_width = MN_PX(SAVE_LIST_WIDTH)},
     .pages = &save_page,
     .num_pages = 1,
@@ -831,6 +833,7 @@ static void InitItems(int count)
             .label = "",
             .type = ItemType_SaveSlot,
             .height = SAVE_ROW_HEIGHT,
+            .flags = MN_ITEM_SKULL_SAVELOAD,
             .ops = &load_slot_ops
         };
 
@@ -838,6 +841,7 @@ static void InitItems(int count)
             .label = (i < SAVE_ENTRY_FIRST) ? NULL : "",
             .type = (i < SAVE_ENTRY_FIRST) ? ItemType_Skip : ItemType_SaveSlot,
             .height = SAVE_ROW_HEIGHT,
+            .flags = MN_ITEM_SKULL_SAVELOAD,
             .ops = (i < SAVE_ENTRY_FIRST) ? NULL : &save_slot_ops,
         };
     }
@@ -889,6 +893,15 @@ void MN_SaveLoadOpen(boolean save)
     }
 }
 
+boolean MN_SaveLoadActive(const mn_menu_t *menu)
+{
+    if (menu == &save_menu || menu == &load_menu)
+    {
+        return true;
+    }
+    return false;
+}
+
 boolean MN_SaveLoadTextInput(const event_t *ev, menu_action_t action, int ch)
 {
     if (!editing)
@@ -914,13 +927,13 @@ boolean MN_SaveLoadTextInput(const event_t *ev, menu_action_t action, int ch)
             description[edit_char_index] = 0;
         }
     }
-    else if (action == MENU_ESCAPE)
+    else if (action & MENU_ESCAPE)
     {
         I_StopTextInput();
         editing = false;
         M_StringCopy(description, edit_old_string, SAVE_STRING_SIZE);
     }
-    else if (action == MENU_ENTER)
+    else if (action & MENU_ENTER)
     {
         I_StopTextInput();
         editing = false;

@@ -32,12 +32,8 @@ typedef enum
 } setup_group;
 
 extern mn_menu_t video_menu;
-extern mn_menu_t display_menu;
 extern mn_menu_t audio_menu;
-extern mn_menu_t equalizer_menu;
 extern mn_menu_t controls_menu;
-extern mn_menu_t advanced_gamepad_menu;
-extern mn_menu_t advanced_gyro_menu;
 extern mn_menu_t input_bindings_menu;
 extern mn_menu_t interface_menu;
 extern mn_menu_t gameplay_menu;
@@ -63,7 +59,6 @@ void MN_OptionsRestartMusic(void);
 void MN_OptionsEqualizerPreset(void);
 void MN_GetMidiPlayerStrings(mn_item_t *item);
 void MN_OptionsSetMidiPlayer(void);
-void MN_GetResamplerStrings(mn_item_t *item);
 void MN_OptionsResetAutoGain(void);
 void MN_OptionsUpdateAdvancedSoundItems(boolean toggle);
 
@@ -73,13 +68,9 @@ void MN_OptionsUpdateFreeLookMode(void);
 void MN_GetGamepadDeviceStrings(mn_item_t *item);
 void MN_OptionsUpdateGamepadDevice(void);
 void MN_OptionsUpdateGamepad(void);
-void MN_GetMsTimeStrings(mn_item_t *item);
 void MN_OptionsUpdateRumble(void);
-void MN_GetMovementSensitivityStrings(mn_item_t *item);
 void MN_OptionsUpdateGyroAiming(void);
-void MN_GetGyroSensitivityStrings(mn_item_t *item);
-void MN_GetGyroAccelStrings(mn_item_t *item);
-void MN_OptionsUpdateGyroSteadying(void);
+void MN_OptionsUpdateGyroOrientation(void);
 void MN_OptionsUpdateGyroAcceleration(void);
 void MN_OptionsUpdateAllGamepadItems(void);
 
@@ -94,8 +85,9 @@ void MN_OptionsUpdateWeaponSlotSelection(void);
 void MN_OptionsUpdateWeaponSlots(void);
 void MN_GetWeaponSlotStrings(mn_item_t *item);
 
-void MN_GetScreenSizeStrings(mn_item_t *item);
+void MN_GetHudLayoutStrings(mn_item_t *item);
 void MN_OptionsViewSize(void);
+void MN_OptionsUpdateSolidBackgroundItem(void);
 void MN_OptionsUpdateStatsFormatItem(void);
 void MN_OptionsUpdateCrosshairItems(void);
 

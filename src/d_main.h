@@ -55,6 +55,9 @@ boolean D_AllowEndDoom(void);
 // Called by IO functions when input is detected.
 void D_PostEvent(struct event_s *ev);
 
+// Drop input that was queued while the main loop was blocked.
+void D_DiscardEvents(void);
+
 void D_BindMiscVariables(void);
 
 //

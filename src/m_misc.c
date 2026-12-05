@@ -578,26 +578,49 @@ int M_snprintf(char *buf, size_t buf_len, const char *s, ...)
     return result;
 }
 
-// Source - https://stackoverflow.com/questions/27303062/strstr-function-like-that-ignores-upper-or-lower-case
-// Posted by chux, modified by community. See post 'Timeline' for change history
-// Retrieved 2026-01-03, License - CC BY-SA 3.0
+int M_fprintf(FILE *stream, const char *fmt, ...)
+{
+    va_list ap;
+    char *buffer = NULL;
+    int needed;
+    int written = -1;
+
+    if (!stream || !fmt)
+    {
+        return -1;
+    }
+
+    va_start(ap, fmt);
+    // SDL_vasprintf automatically allocates a buffer large enough for the
+    // formatted string. It is locale-independent and does not rely on the
+    // C runtime's formatting behavior.
+    needed = SDL_vasprintf(&buffer, fmt, ap);
+    va_end(ap);
+
+    if (needed < 0 || !buffer)
+    {
+        return -1;
+    }
+
+    size_t bytes_written = fwrite(buffer, 1, (size_t)needed, stream);
+    if (bytes_written == (size_t)needed)
+    {
+        written = (int)bytes_written;
+    }
+
+    // SDL_vasprintf allocates memory that must be freed with SDL_free.
+    SDL_free(buffer);
+    return written;
+}
+
 char *M_strcasestr(const char *haystack, const char *needle)
 {
-    do
-    {
-        const char *h = haystack;
-        const char *n = needle;
-        while (tolower((unsigned char)*h) == tolower((unsigned char)*n) && *n)
-        {
-            h++;
-            n++;
-        }
-        if (*n == 0)
-        {
-            return (char *)haystack;
-        }
-    } while (*haystack++);
-    return NULL;
+    return SDL_strcasestr(haystack, needle);
+}
+
+double M_strtod(const char *str, char **endp)
+{
+    return SDL_strtod(str, endp);
 }
 
 // Copies characters until either 8 characters are copied or a null terminator

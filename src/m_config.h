@@ -37,6 +37,8 @@ typedef union
     int *i;
     const char *string;
     int number;
+    double *d;
+    double dvalue;
 } config_t;
 
 typedef struct default_s
@@ -54,16 +56,23 @@ typedef struct default_s
 
     enum
     {
-        number,
-        string,
-        input,
-        menu // menu only
+        cfg_number,
+        cfg_string,
+        cfg_input,
+        cfg_float,
+        cfg_menu // menu only
     } type; // type
 
     wad_allowed_t wad_allowed; // whether it's allowed in wads
     const char *help;          // description of parameter
 
     int input_id;
+
+    struct
+    {
+        double min;
+        double max;
+    } float_limit; // numerical limits for cfg_float
 
     // internal fields (initialized implicitly to 0) follow
 
@@ -97,6 +106,13 @@ void M_BindBool(const char *name, boolean *location, boolean *current,
 
 #define BIND_BOOL(name, v, help) \
     M_BindBool(#name, &name, NULL, (v), wad_no, help)
+
+void M_BindFloat(const char *name, double *location, double *current,
+                 double default_val, double min_val, double max_val,
+                 wad_allowed_t wad, const char *help);
+
+#define BIND_FLOAT(name, v, a, b, help) \
+    M_BindFloat(#name, &name, NULL, (v), (a), (b), wad_no, help)
 
 void M_BindStr(char *name, const char **location, const char *default_val,
                wad_allowed_t wad, const char *help);

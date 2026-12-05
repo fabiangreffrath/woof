@@ -96,14 +96,14 @@ static space_t gyro_space;
 static roll_t gyro_local_roll;
 static int gyro_button_action;
 static int gyro_stick_action;
-static int gyro_turn_sensitivity;
-static int gyro_look_sensitivity;
-static int gyro_acceleration;
+static double gyro_turn_sensitivity;
+static double gyro_look_sensitivity;
+static double gyro_acceleration;
 static int gyro_accel_min_threshold;
 static int gyro_accel_max_threshold;
-static int gyro_smooth_threshold;
-static int gyro_smooth_time;
-static int gyro_tightening;
+static double gyro_steadying_threshold;
+static double gyro_smoothing_threshold;
+static double gyro_smoothing_time;
 static fixed_t gyro_calibration_a;
 static fixed_t gyro_calibration_x;
 static fixed_t gyro_calibration_y;
@@ -138,7 +138,7 @@ typedef struct motion_s
     float smooth_time;                  // Smoothing window (seconds);
     float lower_smooth;                 // Lower smoothing threshold (rad/s).
     float upper_smooth;                 // Upper smoothing threshold (rad/s).
-    float tightening;                   // Tightening threshold (rad/s).
+    float steadying;                    // Steadying threshold (rad/s).
     float min_pitch_sens;               // Min pitch sensitivity.
     float max_pitch_sens;               // Max pitch sensitivity.
     float min_yaw_sens;                 // Min yaw sensitivity.
@@ -277,9 +277,14 @@ boolean I_GyroEnabled(void)
     return gyro_enable;
 }
 
+boolean I_GyroLocalSpace(void)
+{
+    return (gyro_space == SPACE_LOCAL);
+}
+
 boolean I_GyroAcceleration(void)
 {
-    return (gyro_acceleration > 10);
+    return (gyro_acceleration - 1.0) > 1.0e-6;
 }
 
 void I_SetStickMoving(boolean condition)
@@ -456,20 +461,20 @@ static void AccelerateGyro_Full(void)
         (motion.min_yaw_sens * no_accel + motion.max_yaw_sens * accel);
 }
 
-static void (*TightenGyro)(void);
+static void (*SteadyGyro)(void);
 
-static void TightenGyro_Skip(void)
+static void SteadyGyro_Skip(void)
 {
     // no-op
 }
 
-static void TightenGyro_Full(void)
+static void SteadyGyro_Full(void)
 {
     const float magnitude = LENGTH_F(motion.gyro.x, motion.gyro.y);
 
-    if (magnitude < motion.tightening)
+    if (magnitude < motion.steadying)
     {
-        const float factor = magnitude / motion.tightening;
+        const float factor = magnitude / motion.steadying;
         motion.gyro.x *= factor;
         motion.gyro.y *= factor;
     }
@@ -541,7 +546,7 @@ void I_GetRawGyroScaleMenu(float *scale, float *limit)
 {
     const float deg_per_sec = LENGTH_F(raw[0], raw[1]) * 180.0f / PI_F;
     *scale = CLAMP(deg_per_sec, 0.0f, 50.0f) / 50.0f;
-    *limit = gyro_smooth_threshold / 500.0f;
+    *limit = gyro_smoothing_threshold / 50.0f;
 }
 
 static void SaveRawGyroData(void)
@@ -709,7 +714,7 @@ void I_UpdateGyroData(const event_t *ev)
     SaveRawGyroData();
 
     SmoothGyro();
-    TightenGyro();
+    SteadyGyro();
     AccelerateGyro();
 
     gyro_axes[GYRO_LOOK] += motion.gyro.x * motion.delta_time;
@@ -760,13 +765,6 @@ void I_ResetGyro(void)
     gyro_time = 0;
 }
 
-void I_UpdateGyroSteadying(void)
-{
-    // Menu item for gyro "steadying" controls both smoothing threshold and
-    // tightening threshold.
-    gyro_tightening = gyro_smooth_threshold;
-}
-
 void I_RefreshGyroSettings(void)
 {
     if (gyro_space == SPACE_PLAYER)
@@ -785,23 +783,25 @@ void I_RefreshGyroSettings(void)
 
     AccelerateGyro =
         I_GyroAcceleration() ? AccelerateGyro_Full : AccelerateGyro_Skip;
-    motion.min_pitch_sens = gyro_look_sensitivity / 10.0f;
-    motion.min_yaw_sens = gyro_turn_sensitivity / 10.0f;
-    motion.max_pitch_sens = motion.min_pitch_sens * gyro_acceleration / 10.0f;
-    motion.max_yaw_sens = motion.min_yaw_sens * gyro_acceleration / 10.0f;
+    motion.min_pitch_sens = gyro_look_sensitivity;
+    motion.min_yaw_sens = gyro_turn_sensitivity;
+    motion.max_pitch_sens = motion.min_pitch_sens * gyro_acceleration;
+    motion.max_yaw_sens = motion.min_yaw_sens * gyro_acceleration;
     gyro_accel_max_threshold =
         MAX(gyro_accel_max_threshold, gyro_accel_min_threshold);
     motion.accel_min_thresh = gyro_accel_min_threshold * PI_F / 180.0f;
     motion.accel_max_thresh = gyro_accel_max_threshold * PI_F / 180.0f;
 
-    SmoothGyro = (gyro_smooth_threshold && gyro_smooth_time) ? SmoothGyro_Full
-                                                             : SmoothGyro_Skip;
-    motion.upper_smooth = gyro_smooth_threshold / 10.0f * PI_F / 180.0f;
-    motion.lower_smooth = motion.upper_smooth * 0.5f;
-    motion.smooth_time = gyro_smooth_time / 1000.0f;
+    SteadyGyro =
+        (gyro_steadying_threshold > 0.0) ? SteadyGyro_Full : SteadyGyro_Skip;
+    motion.steadying = gyro_steadying_threshold * PI_F / 180.0f;
 
-    TightenGyro = gyro_tightening ? TightenGyro_Full : TightenGyro_Skip;
-    motion.tightening = gyro_tightening / 10.0f * PI_F / 180.0f;
+    SmoothGyro = (gyro_smoothing_threshold > 0.0 && gyro_smoothing_time > 0.0)
+                     ? SmoothGyro_Full
+                     : SmoothGyro_Skip;
+    motion.upper_smooth = gyro_smoothing_threshold * PI_F / 180.0f;
+    motion.lower_smooth = motion.upper_smooth * 0.5f;
+    motion.smooth_time = gyro_smoothing_time;
 }
 
 void I_BindGyroVaribales(void)
@@ -822,24 +822,19 @@ void I_BindGyroVaribales(void)
     BIND_NUM(gyro_stick_action,
         ACTION_NONE, ACTION_NONE, ACTION_ENABLE,
         "Camera stick action (0 = None; 1 = Disable Gyro; 2 = Enable Gyro)");
-    BIND_NUM(gyro_turn_sensitivity, 25, 0, 200,
-        "Gyro turn sensitivity (0 = 0.0x; 200 = 20.0x)");
-    BIND_NUM(gyro_look_sensitivity, 25, 0, 200,
-        "Gyro look sensitivity (0 = 0.0x; 200 = 20.0x)");
-    BIND_NUM(gyro_acceleration, 10, 10, 200,
-        "Gyro acceleration multiplier (10 = 1.0x; 200 = 20.0x)");
+    BIND_FLOAT(gyro_turn_sensitivity, 2.5, 0.0, 20.0, "Gyro turn sensitivity");
+    BIND_FLOAT(gyro_look_sensitivity, 2.5, 0.0, 20.0, "Gyro look sensitivity");
+    BIND_FLOAT(gyro_acceleration, 1.0, 1.0, 20.0, "Gyro acceleration multiplier");
     BIND_NUM(gyro_accel_min_threshold, 0, 0, 300,
         "Lower threshold for applying gyro acceleration [degrees/second]");
     BIND_NUM(gyro_accel_max_threshold, 75, 0, 300,
         "Upper threshold for applying gyro acceleration [degrees/second]");
-    BIND_NUM(gyro_smooth_threshold, 30, 0, 500,
-        "Gyro steadying: smoothing threshold "
-        "(0 = Off; 500 = 50.0 degrees/second)");
-    BIND_NUM(gyro_smooth_time, 125, 0, 500,
-        "Gyro steadying: smoothing time [milliseconds]");
-    BIND_NUM(gyro_tightening, 30, 0, 500,
-        "Gyro steadying: tightening threshold "
-        "(0 = Off; 500 = 50.0 degrees/second)");
+    BIND_FLOAT(gyro_steadying_threshold, 3.0, 0.0, 50.0,
+        "Gyro steadying threshold [degrees/second]");
+    BIND_FLOAT(gyro_smoothing_threshold, 3.0, 0.0, 50.0,
+        "Gyro smoothing threshold [degrees/second]");
+    BIND_FLOAT(gyro_smoothing_time, 0.125, 0.0, 0.5,
+        "Gyro smoothing time [seconds]");
 
     BIND_NUM(gyro_calibration_a, 0, UL, UL, "Accelerometer calibration");
     BIND_NUM(gyro_calibration_x, 0, UL, UL, "Gyro calibration (x-axis)");

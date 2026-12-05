@@ -14,10 +14,9 @@
 // DESCRIPTION:
 //      Custom input
 
-#include <string.h>
-
 #include "d_event.h"
 #include "doomkeys.h"
+#include "doomtype.h"
 #include "g_game.h"
 #include "m_input.h"
 #include "m_config.h"
@@ -30,7 +29,7 @@ static input_t *composite_inputs[NUM_INPUT_ID];
 
 static event_t *event;
 
-static boolean InputMatch(int id, input_type_t type, int value)
+static boolean InputMatch(input_id_t id, input_type_t type, int value)
 {
     input_t *inputs = composite_inputs[id];
 
@@ -44,7 +43,7 @@ static boolean InputMatch(int id, input_type_t type, int value)
     return false;
 }
 
-static void InputRemove(int id, input_type_t type, int value)
+static void InputRemove(input_id_t id, input_type_t type, int value)
 {
     input_t *inputs = composite_inputs[id];
 
@@ -52,12 +51,15 @@ static void InputRemove(int id, input_type_t type, int value)
     {
         if (inputs[i].type == type && inputs[i].value == value)
         {
-            array_delete(inputs, i);
+            // Leave a hole so the remaining bindings keep their cell index.
+            inputs[i].type = INPUT_NULL;
+            inputs[i].value = 0;
+            break;
         }
     }
 }
 
-static boolean InputAdd(int id, input_type_t type, int value)
+static boolean InputAdd(input_id_t id, input_type_t type, int value)
 {
     if (InputMatch(id, type, value))
     {
@@ -65,6 +67,17 @@ static boolean InputAdd(int id, input_type_t type, int value)
     }
 
     input_t *inputs = composite_inputs[id];
+
+    // Reuse an empty slot left by per-cell editing.
+    for (int i = 0; i < array_size(inputs); ++i)
+    {
+        if (inputs[i].type == INPUT_NULL)
+        {
+            inputs[i].type = type;
+            inputs[i].value = value;
+            return true;
+        }
+    }
 
     if (array_size(inputs) >= NUM_INPUTS)
     {
@@ -77,22 +90,22 @@ static boolean InputAdd(int id, input_type_t type, int value)
     return true;
 }
 
-const input_t *M_Input(int id)
+const input_t *M_Input(input_id_t id)
 {
     return composite_inputs[id];
 }
 
-boolean M_InputAddKey(int id, int value)
+boolean M_InputAddKey(input_id_t id, int value)
 {
     return InputAdd(id, INPUT_KEY, value);
 }
 
-boolean M_InputAddMouseB(int id, int value)
+boolean M_InputAddMouseB(input_id_t id, int value)
 {
     return InputAdd(id, INPUT_MOUSEB, value);
 }
 
-boolean M_InputAddJoyB(int id, int value)
+boolean M_InputAddJoyB(input_id_t id, int value)
 {
     return InputAdd(id, INPUT_JOYB, value);
 }
@@ -102,7 +115,7 @@ void M_InputTrackEvent(event_t *ev)
     event = ev;
 }
 
-boolean M_InputActivated(int id)
+boolean M_InputActivated(input_id_t id)
 {
     switch (event->type)
     {
@@ -117,7 +130,7 @@ boolean M_InputActivated(int id)
     }
 }
 
-boolean M_InputDeactivated(int id)
+boolean M_InputDeactivated(input_id_t id)
 {
     switch (event->type)
     {
@@ -132,7 +145,7 @@ boolean M_InputDeactivated(int id)
     }
 }
 
-boolean M_InputAddActivated(int id)
+boolean M_InputAddActivated(input_id_t id)
 {
     switch (event->type)
     {
@@ -147,7 +160,7 @@ boolean M_InputAddActivated(int id)
     }
 }
 
-void M_InputRemoveActivated(int id)
+void M_InputRemoveActivated(input_id_t id)
 {
     switch (event->type)
     {
@@ -165,6 +178,76 @@ void M_InputRemoveActivated(int id)
     }
 }
 
+boolean M_InputSetActivated(input_id_t id, int slot)
+{
+    input_type_t type;
+
+    switch (event->type)
+    {
+        case ev_keydown:
+            type = INPUT_KEY;
+            break;
+        case ev_mouseb_down:
+            type = INPUT_MOUSEB;
+            break;
+        case ev_joyb_down:
+            type = INPUT_JOYB;
+            break;
+        default:
+            return false;
+    }
+
+    const int value = event->data1.i;
+    input_t *inputs = composite_inputs[id];
+
+    if (slot < 0 || slot >= NUM_INPUTS)
+    {
+        return false;
+    }
+
+    // Keep the cell indices stable: fill the gap up to the clicked cell
+    // with empty slots.
+    while (array_size(inputs) <= slot)
+    {
+        input_t empty = {INPUT_NULL, 0};
+        array_push(inputs, empty);
+    }
+
+    // Pressing the binding that already occupies the slot removes it.
+    if (inputs[slot].type == type && inputs[slot].value == value)
+    {
+        inputs[slot].type = INPUT_NULL;
+        inputs[slot].value = 0;
+    }
+    else
+    {
+        // The same input cannot be listed twice; move it out of its old slot.
+        for (int i = 0; i < array_size(inputs); ++i)
+        {
+            if (i != slot && inputs[i].type == type && inputs[i].value == value)
+            {
+                inputs[i].type = INPUT_NULL;
+                inputs[i].value = 0;
+            }
+        }
+
+        inputs[slot].type = type;
+        inputs[slot].value = value;
+    }
+
+    composite_inputs[id] = inputs;
+    return true;
+}
+
+void M_InputAddNull(input_id_t id)
+{
+    input_t *inputs = composite_inputs[id];
+    input_t empty = {INPUT_NULL, 0};
+
+    array_push(inputs, empty);
+    composite_inputs[id] = inputs;
+}
+
 static boolean InputActive(boolean *buttons, int id, input_type_t type)
 {
     input_t *inputs = composite_inputs[id];
@@ -179,14 +262,14 @@ static boolean InputActive(boolean *buttons, int id, input_type_t type)
     return false;
 }
 
-boolean M_InputGameActive(int id)
+boolean M_InputGameActive(input_id_t id)
 {
     return InputActive(gamekeydown, id, INPUT_KEY)
            || InputActive(mousebuttons, id, INPUT_MOUSEB)
            || InputActive(joybuttons, id, INPUT_JOYB);
 }
 
-void M_InputGameDeactivate(int id)
+void M_InputGameDeactivate(input_id_t id)
 {
     input_t *inputs = composite_inputs[id];
 
@@ -209,13 +292,13 @@ void M_InputGameDeactivate(int id)
     }
 }
 
-void M_InputReset(int id)
+void M_InputReset(input_id_t id)
 {
     input_t *inputs = composite_inputs[id];
     array_clear(inputs);
 }
 
-static void InputSet(int id, input_t *inputs, int size)
+static void InputSet(input_id_t id, input_t *inputs, int size)
 {
     input_t *local_inputs = composite_inputs[id];
 
@@ -239,102 +322,106 @@ static const struct
 {
     int key;
     const char *name;
+    const char *short_name;
 } key_names[] = {
-    {0,              "none"      },
-    {KEY_TAB,        "tab"       },
-    {KEY_ENTER,      "enter"     },
-    {KEY_ESCAPE,     "esc"       },
-    {' ',            "spacebar"  },
-    {KEY_BACKSPACE,  "backspace" },
-    {KEY_RCTRL,      "ctrl"      },
-    {KEY_LEFTARROW,  "leftarrow" },
-    {KEY_UPARROW,    "uparrow"   },
-    {KEY_RIGHTARROW, "rightarrow"},
-    {KEY_DOWNARROW,  "downarrow" },
-    {KEY_RSHIFT,     "shift"     },
-    {KEY_RALT,       "alt"       },
-    {KEY_CAPSLOCK,   "capslock"  },
-    {KEY_F1,         "f1"        },
-    {KEY_F2,         "f2"        },
-    {KEY_F3,         "f3"        },
-    {KEY_F4,         "f4"        },
-    {KEY_F5,         "f5"        },
-    {KEY_F6,         "f6"        },
-    {KEY_F7,         "f7"        },
-    {KEY_F8,         "f8"        },
-    {KEY_F9,         "f9"        },
-    {KEY_F10,        "f10"       },
-    {KEY_F11,        "f11"       },
-    {KEY_F12,        "f12"       },
-    {KEY_SCRLCK,     "scrolllock"},
-    {KEY_HOME,       "home"      },
-    {KEY_PGUP,       "pageup"    },
-    {KEY_END,        "end"       },
-    {KEY_PGDN,       "pagedown"  },
-    {KEY_INS,        "insert"    },
-    {KEY_PAUSE,      "pause"     },
-    {KEY_DEL,        "del"       },
-    {KEY_PRTSCR,     "prtscr"    },
-    {KEYP_0,         "num0"      },
-    {KEYP_1,         "num1"      },
-    {KEYP_2,         "num2"      },
-    {KEYP_3,         "num3"      },
-    {KEYP_4,         "num4"      },
-    {KEYP_5,         "num5"      },
-    {KEYP_6,         "num6"      },
-    {KEYP_7,         "num7"      },
-    {KEYP_8,         "num8"      },
-    {KEYP_9,         "num9"      },
-    {KEYP_DIVIDE,    "num/"      },
-    {KEYP_PLUS,      "num+"      },
-    {KEYP_MINUS,     "num-"      },
-    {KEYP_MULTIPLY,  "num*"      },
-    {KEYP_PERIOD,    "num."      },
-    {KEYP_BACKSLASH, "num\\"     },
+    {0,              "none",       "none"  },
+    {KEY_TAB,        "tab",        "tab"   },
+    {KEY_ENTER,      "enter",      "enter" },
+    {KEY_ESCAPE,     "esc",        "esc"   },
+    {' ',            "spacebar",   "space" },
+    {KEY_BACKSPACE,  "backspace",  "bksp"  },
+    {KEY_RCTRL,      "ctrl",       "ctrl"  },
+    {KEY_LEFTARROW,  "leftarrow",  "left"  },
+    {KEY_UPARROW,    "uparrow",    "up"    },
+    {KEY_RIGHTARROW, "rightarrow", "right" },
+    {KEY_DOWNARROW,  "downarrow",  "down"  },
+    {KEY_RSHIFT,     "shift",      "shift" },
+    {KEY_RALT,       "alt",        "alt"   },
+    {KEY_CAPSLOCK,   "capslock",   "caps"  },
+    {KEY_F1,         "f1",         "f1"    },
+    {KEY_F2,         "f2",         "f2"    },
+    {KEY_F3,         "f3",         "f3"    },
+    {KEY_F4,         "f4",         "f4"    },
+    {KEY_F5,         "f5",         "f5"    },
+    {KEY_F6,         "f6",         "f6"    },
+    {KEY_F7,         "f7",         "f7"    },
+    {KEY_F8,         "f8",         "f8"    },
+    {KEY_F9,         "f9",         "f9"    },
+    {KEY_F10,        "f10",        "f10"   },
+    {KEY_F11,        "f11",        "f11"   },
+    {KEY_F12,        "f12",        "f12"   },
+    {KEY_SCRLCK,     "scrolllock", "scrlk" },
+    {KEY_HOME,       "home",       "home"  },
+    {KEY_PGUP,       "pageup",     "pgup"  },
+    {KEY_END,        "end",        "end"   },
+    {KEY_PGDN,       "pagedown",   "pgdn"  },
+    {KEY_INS,        "insert",     "insert"},
+    {KEY_PAUSE,      "pause",      "pause" },
+    {KEY_DEL,        "del",        "del"   },
+    {KEY_PRTSCR,     "prtscr",     "prtscr"},
+    {KEYP_0,         "num0",       "num0"  },
+    {KEYP_1,         "num1",       "num1"  },
+    {KEYP_2,         "num2",       "num2"  },
+    {KEYP_3,         "num3",       "num3"  },
+    {KEYP_4,         "num4",       "num4"  },
+    {KEYP_5,         "num5",       "num5"  },
+    {KEYP_6,         "num6",       "num6"  },
+    {KEYP_7,         "num7",       "num7"  },
+    {KEYP_8,         "num8",       "num8"  },
+    {KEYP_9,         "num9",       "num9"  },
+    {KEYP_DIVIDE,    "num/",       "num/"  },
+    {KEYP_PLUS,      "num+",       "num+"  },
+    {KEYP_MINUS,     "num-",       "num-"  },
+    {KEYP_MULTIPLY,  "num*",       "num*"  },
+    {KEYP_PERIOD,    "num.",       "num."  },
+    {KEYP_BACKSLASH, "num\\",      "num\\" },
 };
 
 #define JOYB_LEN 16
 #define JOYB_COPY(x, y) M_StringCopy(joyb_platform_names[(x)], (y), JOYB_LEN)
 static char joyb_platform_names[NUM_GAMEPAD_BUTTONS][JOYB_LEN];
 
-static const char joyb_names[NUM_GAMEPAD_BUTTONS][JOYB_LEN] = {
-    [GAMEPAD_SOUTH]                = "pada",
-    [GAMEPAD_EAST]                 = "padb",
-    [GAMEPAD_WEST]                 = "padx",
-    [GAMEPAD_NORTH]                = "pady",
-    [GAMEPAD_BACK]                 = "back",
-    [GAMEPAD_GUIDE]                = "guide",
-    [GAMEPAD_START]                = "start",
-    [GAMEPAD_LEFT_STICK]           = "ls",
-    [GAMEPAD_RIGHT_STICK]          = "rs",
-    [GAMEPAD_LEFT_SHOULDER]        = "lb",
-    [GAMEPAD_RIGHT_SHOULDER]       = "rb",
-    [GAMEPAD_DPAD_UP]              = "padup",
-    [GAMEPAD_DPAD_DOWN]            = "paddown",
-    [GAMEPAD_DPAD_LEFT]            = "padleft",
-    [GAMEPAD_DPAD_RIGHT]           = "padright",
-    [GAMEPAD_MISC1]                = "misc1",
-    [GAMEPAD_RIGHT_PADDLE1]        = "rpaddle1",
-    [GAMEPAD_LEFT_PADDLE1]         = "lpaddle1",
-    [GAMEPAD_RIGHT_PADDLE2]        = "rpaddle2",
-    [GAMEPAD_LEFT_PADDLE2]         = "lpaddle2",
-    [GAMEPAD_TOUCHPAD_PRESS]       = "tppress",
-    [GAMEPAD_MISC2]                = "misc2",
-    [GAMEPAD_MISC3]                = "misc3",
-    [GAMEPAD_MISC4]                = "misc4",
-    [GAMEPAD_MISC5]                = "misc5",
-    [GAMEPAD_MISC6]                = "misc6",
-    [GAMEPAD_TOUCHPAD_TOUCH]       = "tptouch",
-    [GAMEPAD_LEFT_TRIGGER]         = "lt",
-    [GAMEPAD_RIGHT_TRIGGER]        = "rt",
-    [GAMEPAD_LEFT_STICK_UP]        = "lsup",
-    [GAMEPAD_LEFT_STICK_DOWN]      = "lsdown",
-    [GAMEPAD_LEFT_STICK_LEFT]      = "lsleft",
-    [GAMEPAD_LEFT_STICK_RIGHT]     = "lsright",
-    [GAMEPAD_RIGHT_STICK_UP]       = "rsup",
-    [GAMEPAD_RIGHT_STICK_DOWN]     = "rsdown",
-    [GAMEPAD_RIGHT_STICK_LEFT]     = "rsleft",
-    [GAMEPAD_RIGHT_STICK_RIGHT]    = "rsright",
+static struct {
+    const char *name;
+    const char *icon;
+} joyb_names[NUM_GAMEPAD_BUTTONS] = {
+    [GAMEPAD_SOUTH]                = {"pada",     "ui/input_icons/default/south.png"},
+    [GAMEPAD_EAST]                 = {"padb",     "ui/input_icons/default/east.png"},
+    [GAMEPAD_WEST]                 = {"padx",     "ui/input_icons/default/west.png"},
+    [GAMEPAD_NORTH]                = {"pady",     "ui/input_icons/default/north.png"},
+    [GAMEPAD_BACK]                 = {"back",     "ui/input_icons/default/back.png"},
+    [GAMEPAD_GUIDE]                = {"guide",    "ui/input_icons/default/guide.png"},
+    [GAMEPAD_START]                = {"start",    "ui/input_icons/default/start.png"},
+    [GAMEPAD_LEFT_STICK]           = {"ls",       "ui/input_icons/default/left_stick.png"},
+    [GAMEPAD_RIGHT_STICK]          = {"rs",       "ui/input_icons/default/right_stick.png"},
+    [GAMEPAD_LEFT_SHOULDER]        = {"lb",       "ui/input_icons/default/left_shoulder.png"},
+    [GAMEPAD_RIGHT_SHOULDER]       = {"rb",       "ui/input_icons/default/right_shoulder.png"},
+    [GAMEPAD_DPAD_UP]              = {"padup",    "ui/input_icons/default/dpad_up.png"},
+    [GAMEPAD_DPAD_DOWN]            = {"paddown",  "ui/input_icons/default/dpad_down.png"},
+    [GAMEPAD_DPAD_LEFT]            = {"padleft",  "ui/input_icons/default/dpad_left.png"},
+    [GAMEPAD_DPAD_RIGHT]           = {"padright", "ui/input_icons/default/dpad_right.png"},
+    [GAMEPAD_MISC1]                = {"misc1",    "ui/input_icons/default/misc1.png"},
+    [GAMEPAD_RIGHT_PADDLE1]        = {"rpaddle1", "ui/input_icons/default/right_paddle1.png"},
+    [GAMEPAD_LEFT_PADDLE1]         = {"lpaddle1", "ui/input_icons/default/left_paddle1.png"},
+    [GAMEPAD_RIGHT_PADDLE2]        = {"rpaddle2", "ui/input_icons/default/right_paddle2.png"},
+    [GAMEPAD_LEFT_PADDLE2]         = {"lpaddle2", "ui/input_icons/default/left_paddle2.png"},
+    [GAMEPAD_TOUCHPAD_PRESS]       = {"tppress",  "ui/input_icons/default/touchpad_press.png"},
+    [GAMEPAD_MISC2]                = {"misc2",    "ui/input_icons/default/misc2.png"},
+    [GAMEPAD_MISC3]                = {"misc3",    "ui/input_icons/default/misc3.png"},
+    [GAMEPAD_MISC4]                = {"misc4",    "ui/input_icons/default/misc4.png"},
+    [GAMEPAD_MISC5]                = {"misc5",    "ui/input_icons/default/misc5.png"},
+    [GAMEPAD_MISC6]                = {"misc6",    "ui/input_icons/default/misc6.png"},
+    [GAMEPAD_TOUCHPAD_TOUCH]       = {"tptouch",  "ui/input_icons/default/touchpad_touch.png"},
+    [GAMEPAD_LEFT_TRIGGER]         = {"lt",       "ui/input_icons/default/left_trigger.png"},
+    [GAMEPAD_RIGHT_TRIGGER]        = {"rt",       "ui/input_icons/default/right_trigger.png"},
+    [GAMEPAD_LEFT_STICK_UP]        = {"lsup",     "ui/input_icons/default/left_stick_up.png"},
+    [GAMEPAD_LEFT_STICK_DOWN]      = {"lsdown",   "ui/input_icons/default/left_stick_down.png"},
+    [GAMEPAD_LEFT_STICK_LEFT]      = {"lsleft",   "ui/input_icons/default/left_stick_left.png"},
+    [GAMEPAD_LEFT_STICK_RIGHT]     = {"lsright",  "ui/input_icons/default/left_stick_right.png"},
+    [GAMEPAD_RIGHT_STICK_UP]       = {"rsup",     "ui/input_icons/default/right_stick_up.png"},
+    [GAMEPAD_RIGHT_STICK_DOWN]     = {"rsdown",   "ui/input_icons/default/right_stick_down.png"},
+    [GAMEPAD_RIGHT_STICK_LEFT]     = {"rsleft",   "ui/input_icons/default/right_stick_left.png"},
+    [GAMEPAD_RIGHT_STICK_RIGHT]    = {"rsright",  "ui/input_icons/default/right_stick_right.png"},
 };
 
 static void UpdateConfirmCancel(boolean swap_confirm);
@@ -366,7 +453,7 @@ void M_UpdatePlatform(joy_platform_t platform)
 
     for (int i = 0; i < arrlen(joyb_names); i++)
     {
-        JOYB_COPY(i, joyb_names[i]);
+        JOYB_COPY(i, joyb_names[i].name);
     }
 
     switch ((int)platform)
@@ -460,16 +547,20 @@ void M_UpdatePlatform(joy_platform_t platform)
     }
 }
 
-static const char *mouseb_names[] = {
-    [MOUSE_BUTTON_LEFT]       = "mouse1",
-    [MOUSE_BUTTON_RIGHT]      = "mouse2",
-    [MOUSE_BUTTON_MIDDLE]     = "mouse3",
-    [MOUSE_BUTTON_X1]         = "mouse4",
-    [MOUSE_BUTTON_X2]         = "mouse5",
-    [MOUSE_BUTTON_WHEELUP]    = "wheelup",
-    [MOUSE_BUTTON_WHEELDOWN]  = "wheeldown",
-    [MOUSE_BUTTON_WHEELLEFT]  = "wheelleft",
-    [MOUSE_BUTTON_WHEELRIGHT] = "wheelright",
+static struct {
+    const char *name;
+    const char *short_name;
+    const char *icon;
+} mouseb_names[NUM_MOUSE_BUTTONS] = {
+    [MOUSE_BUTTON_LEFT]       = {"mouse1",     "mouse1", "ui/input_icons/mouse/mouse1.png"},
+    [MOUSE_BUTTON_RIGHT]      = {"mouse2",     "mouse2", "ui/input_icons/mouse/mouse2.png"},
+    [MOUSE_BUTTON_MIDDLE]     = {"mouse3",     "mouse3", "ui/input_icons/mouse/mouse3.png"},
+    [MOUSE_BUTTON_X1]         = {"mouse4",     "mouse4", "ui/input_icons/mouse/mouse4.png"},
+    [MOUSE_BUTTON_X2]         = {"mouse5",     "mouse5", "ui/input_icons/mouse/mouse5.png"},
+    [MOUSE_BUTTON_WHEELUP]    = {"wheelup",    "whlup",  "ui/input_icons/mouse/wheel_up.png" },
+    [MOUSE_BUTTON_WHEELDOWN]  = {"wheeldown",  "whldn",  "ui/input_icons/mouse/wheel_down.png" },
+    [MOUSE_BUTTON_WHEELLEFT]  = {"wheelleft",  "whllf",  "ui/input_icons/mouse/wheel_left.png" },
+    [MOUSE_BUTTON_WHEELRIGHT] = {"wheelright", "whlrt",  "ui/input_icons/mouse/wheel_right.png" },
 };
 
 const char *M_GetNameForKey(int key)
@@ -479,6 +570,18 @@ const char *M_GetNameForKey(int key)
         if (key_names[i].key == key)
         {
             return key_names[i].name;
+        }
+    }
+    return NULL;
+}
+
+const char *M_GetShortNameForKey(int key)
+{
+    for (int i = 0; i < arrlen(key_names); ++i)
+    {
+        if (key_names[i].key == key)
+        {
+            return key_names[i].short_name;
         }
     }
     return NULL;
@@ -509,7 +612,16 @@ const char *M_GetNameForJoyB(int joyb)
 {
     if (joyb >= 0 && joyb < arrlen(joyb_names))
     {
-        return joyb_names[joyb];
+        return joyb_names[joyb].name;
+    }
+    return NULL;
+}
+
+const char *M_GetIconForJoyB(int joyb)
+{
+    if (joyb >= 0 && joyb < arrlen(joyb_names))
+    {
+        return joyb_names[joyb].icon;
     }
     return NULL;
 }
@@ -518,7 +630,7 @@ int M_GetJoyBForName(const char *name)
 {
     for (int i = 0; i < arrlen(joyb_names); ++i)
     {
-        if (strcasecmp(name, joyb_names[i]) == 0)
+        if (strcasecmp(name, joyb_names[i].name) == 0)
         {
             return i;
         }
@@ -530,7 +642,25 @@ const char *M_GetNameForMouseB(int mouseb)
 {
     if (mouseb >= 0 && mouseb < arrlen(mouseb_names))
     {
-        return mouseb_names[mouseb];
+        return mouseb_names[mouseb].name;
+    }
+    return NULL;
+}
+
+const char *M_GetShortNameForMouseB(int mouseb)
+{
+    if (mouseb >= 0 && mouseb < arrlen(mouseb_names))
+    {
+        return mouseb_names[mouseb].short_name;
+    }
+    return NULL;
+}
+
+const char *M_GetIconForMouseB(int mouseb)
+{
+    if (mouseb >= 0 && mouseb < arrlen(mouseb_names))
+    {
+        return mouseb_names[mouseb].icon;
     }
     return NULL;
 }
@@ -539,7 +669,7 @@ int M_GetMouseBForName(const char *name)
 {
     for (int i = 0; i < arrlen(mouseb_names); ++i)
     {
-        if (strcasecmp(name, mouseb_names[i]) == 0)
+        if (strcasecmp(name, mouseb_names[i].name) == 0)
         {
             return i;
         }
@@ -573,6 +703,7 @@ static void UpdateConfirmCancel(boolean swap_confirm)
 
     input_t enter[] = {
         {INPUT_KEY,    KEY_ENTER        },
+        {INPUT_KEY,    ' '              },
         {INPUT_JOYB,   gamepad_confirm  },
         {INPUT_MOUSEB, MOUSE_BUTTON_LEFT}
     };
@@ -585,24 +716,37 @@ void M_InputPredefined(void)
 {
     input_t right[] = {
         {INPUT_KEY,    KEY_RIGHTARROW             },
+        {INPUT_KEY,    'd'                        },
         {INPUT_JOYB,   GAMEPAD_DPAD_RIGHT         },
         {INPUT_JOYB,   GAMEPAD_LEFT_STICK_RIGHT   },
-        {INPUT_JOYB,   GAMEPAD_RIGHT_SHOULDER     },
-        {INPUT_MOUSEB, MOUSE_BUTTON_WHEELDOWN     }
     };
     InputSet(input_menu_right, right, arrlen(right));
 
     input_t left[] = {
         {INPUT_KEY,    KEY_LEFTARROW             },
+        {INPUT_KEY,    'a'                       },
         {INPUT_JOYB,   GAMEPAD_DPAD_LEFT         },
         {INPUT_JOYB,   GAMEPAD_LEFT_STICK_LEFT   },
-        {INPUT_JOYB,   GAMEPAD_LEFT_SHOULDER     },
-        {INPUT_MOUSEB, MOUSE_BUTTON_WHEELUP      },
     };
     InputSet(input_menu_left, left, arrlen(left));
 
+    input_t right_tab[] = {
+        {INPUT_KEY,    'e'                        },
+        {INPUT_KEY,    KEY_PGDN                   },
+        {INPUT_JOYB,   GAMEPAD_RIGHT_SHOULDER     },
+    };
+    InputSet(input_menu_tab_right, right_tab, arrlen(right_tab));
+
+    input_t left_tab[] = {
+        {INPUT_KEY,    'q'                       },
+        {INPUT_KEY,    KEY_PGUP                  },
+        {INPUT_JOYB,   GAMEPAD_LEFT_SHOULDER     },
+    };
+    InputSet(input_menu_tab_left, left_tab, arrlen(left_tab));
+
     input_t up[] = {
         {INPUT_KEY,  KEY_UPARROW             },
+        {INPUT_KEY,  'w'                     },
         {INPUT_JOYB, GAMEPAD_DPAD_UP         },
         {INPUT_JOYB, GAMEPAD_LEFT_STICK_UP   }
     };
@@ -610,6 +754,7 @@ void M_InputPredefined(void)
 
     input_t down[] = {
         {INPUT_KEY,  KEY_DOWNARROW             },
+        {INPUT_KEY,  's'                       },
         {INPUT_JOYB, GAMEPAD_DPAD_DOWN         },
         {INPUT_JOYB, GAMEPAD_LEFT_STICK_DOWN   }
     };
@@ -626,6 +771,18 @@ void M_InputPredefined(void)
         {INPUT_JOYB, GAMEPAD_NORTH}
     };
     InputSet(input_menu_clear, clear, arrlen(clear));
+
+    input_t def[] = {
+        {INPUT_KEY,  'r'         },
+        {INPUT_JOYB, GAMEPAD_WEST}
+    };
+    InputSet(input_menu_default, def, arrlen(def));
+
+    input_t apply[] = {
+        {INPUT_KEY,  'f'          },
+        {INPUT_JOYB, GAMEPAD_NORTH}
+    };
+    InputSet(input_menu_apply, apply, arrlen(apply));
 
     UpdateConfirmCancel(false);
 
@@ -713,7 +870,7 @@ static input_t default_inputs[NUM_INPUT_ID][NUM_INPUTS] =
     [input_msgreview]   = { {INPUT_KEY, KEY_ENTER} },
 };
 
-void M_InputSetDefault(int id)
+void M_InputSetDefault(input_id_t id)
 {
     InputSet(id, default_inputs[id], NUM_INPUTS);
 }
@@ -825,4 +982,6 @@ void M_BindInputVariables(void)
     BIND_INPUT(input_notarget, "No-target mode");
     BIND_INPUT(input_freeze, "Freeze mode");
     BIND_INPUT(input_avj, "Fake Archvile Jump");
+
+#undef BIND_INPUT
 }

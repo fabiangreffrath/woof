@@ -14,8 +14,8 @@
 // DESCRIPTION:
 //      Custom input
 
-#ifndef __M_INPUT__
-#define __M_INPUT__
+#ifndef M_INPUT_H
+#define M_INPUT_H
 
 #include "doomtype.h"
 #include "i_gamepad.h"
@@ -24,7 +24,7 @@ struct event_s;
 
 #define NUM_INPUTS 4
 
-enum
+typedef enum
 {
     input_null,
     input_forward,
@@ -63,10 +63,14 @@ enum
     input_menu_down,
     input_menu_left,
     input_menu_right,
+    input_menu_tab_left,
+    input_menu_tab_right,
     input_menu_backspace,
     input_menu_enter,
     input_menu_escape,
     input_menu_clear,
+    input_menu_default,
+    input_menu_apply,
     input_menu_reloadlevel,
     input_menu_nextlevel,
     input_menu_prevlevel,
@@ -143,7 +147,7 @@ enum
     input_avj,
 
     NUM_INPUT_ID
-};
+} input_id_t;
 
 typedef enum
 {
@@ -159,33 +163,40 @@ typedef struct
     int value;
 } input_t;
 
-const input_t *M_Input(int id);
+const input_t *M_Input(input_id_t id);
 
-boolean M_InputAddKey(int id, int value);
-boolean M_InputAddMouseB(int id, int value);
-boolean M_InputAddJoyB(int id, int value);
+boolean M_InputAddKey(input_id_t id, int value);
+boolean M_InputAddMouseB(input_id_t id, int value);
+boolean M_InputAddJoyB(input_id_t id, int value);
 
 void M_InputTrackEvent(struct event_s *ev);
-boolean M_InputActivated(int id);
-boolean M_InputDeactivated(int id);
-boolean M_InputAddActivated(int id);
-void M_InputRemoveActivated(int id);
+boolean M_InputActivated(input_id_t id);
+boolean M_InputDeactivated(input_id_t id);
+boolean M_InputAddActivated(input_id_t id);
+void M_InputRemoveActivated(input_id_t id);
 
-boolean M_InputGameActive(int id);
-void M_InputGameDeactivate(int id);
+boolean M_InputSetActivated(input_id_t id, int slot);
+void M_InputAddNull(input_id_t id);
 
-void M_InputReset(int id);
-void M_InputSetDefault(int id);
+boolean M_InputGameActive(input_id_t id);
+void M_InputGameDeactivate(input_id_t id);
+
+void M_InputReset(input_id_t id);
+void M_InputSetDefault(input_id_t id);
 
 const char *M_GetNameForKey(int key);
+const char *M_GetShortNameForKey(int key);
 int M_GetKeyForName(const char *name);
 
 void M_UpdatePlatform(joy_platform_t platform);
 const char *M_GetPlatformName(int joyb);
 const char *M_GetNameForJoyB(int joyb);
+const char *M_GetIconForJoyB(int joyb);
 int M_GetJoyBForName(const char *name);
 
-const char *M_GetNameForMouseB(int joyb);
+const char *M_GetNameForMouseB(int mouseb);
+const char *M_GetShortNameForMouseB(int mouseb);
+const char *M_GetIconForMouseB(int mouseb);
 int M_GetMouseBForName(const char *name);
 
 boolean M_IsMouseWheel(int mouseb);

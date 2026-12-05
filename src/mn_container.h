@@ -15,23 +15,20 @@
 #define MN_CONTAINER_H
 
 #include "doomtype.h"
-#include "mn_common.h"
-
-#define MN_SPC        9
-#define MN_SPC_ITEM   (MN_SPC + 3)
-#define MN_SPC_SLIDER (MN_SPC + 5)
-#define MN_SPC_CHOICE (MN_SPC + 3)
-#define MN_MAX_TABS   16
+#include "mn_menu.h"
 
 struct event_s;
 
 typedef enum
 {
-    MN_MENU_CENTER = (1u << 0),
-    MN_MENU_HINTS = (1u << 1),
+    MN_MENU_HINTS = (1u << 0),
 
     // Centers the whole layout box.
-    MN_MENU_CENTER_LAYOUT = (1u << 2),
+    MN_MENU_CENTER_H = (1u << 1),
+    MN_MENU_CENTER_W = (1u << 2),
+
+    MN_MENU_BREAD_CRUMB_TITLE = (1u << 3),
+    MN_MENU_NO_FOCUS_OUTLINE = (1u << 4),
 } mn_menu_flags_t;
 
 typedef enum
@@ -44,7 +41,6 @@ typedef enum
     ItemType_Input,
     ItemType_Text,
     ItemType_Action,
-    ItemType_Reset,
     ItemType_SubMenu,
     ItemType_Skip,
     ItemType_SaveSlot,
@@ -60,8 +56,9 @@ typedef enum
     MN_ITEM_DIRECT_COORDS = (1u << 5),
     MN_ITEM_DRAW_CROSSHAIR = (1u << 6),
     MN_ITEM_HIDE_VALUE = (1u << 7),
-    MN_ITEM_BIG_FONT = (1u << 8),
-    MN_ITEM_INVERTED = (1u << 9)
+    MN_ITEM_INVERTED = (1u << 8),
+    MN_ITEM_SKULL = (1u << 9),
+    MN_ITEM_SKULL_SAVELOAD = (1u << 10),
 } mn_item_flags_t;
 
 typedef struct mn_item_ops_s mn_item_ops_t;
@@ -76,7 +73,6 @@ typedef struct
     int w;
     int h;
     int value_x;
-    int value_w;
     int mouse_x;
     int color;
     boolean selected;
@@ -84,6 +80,18 @@ typedef struct
     boolean disabled;
     boolean mouse_inside;
 } mn_draw_ctx_t;
+
+// A choice arrow currently held down, for the pressed arrow outline. Zero is
+// "none", so items that are never bound through MN_BindItem stay valid.
+typedef enum
+{
+    MN_ARROW_NONE,
+    MN_ARROW_LEFT,
+    MN_ARROW_RIGHT
+} mn_arrow_dir_t;
+
+// float_precision of an item that draws a float value without a decimal part.
+#define MN_FLOAT_NO_DECIMALS (-1)
 
 struct mn_item_s
 {
@@ -94,11 +102,24 @@ struct mn_item_s
     void (*get_choices)(mn_item_t *item);
     const char **choices;
     int num_choices;
-    int slider_size;
-    int choice_size;
+    union
+    {
+        int slider_size;
+        int choice_size;
+    };
+    double slider_step; // 0 = item-type default
+    int offset;
     mn_item_flags_t flags;
     const char *description;
     const char *suffix;
+
+    // Numeric fields. The typed buffer is limited to input_size characters;
+    // only the digits of the drawn number count toward value_sizeю
+    int input_size;
+    int value_size;
+
+    int float_precision;
+
     void (*action)(void);
     mn_menu_t *submenu;
     int input_id;
@@ -112,13 +133,28 @@ struct mn_item_s
 
     boolean gathering;
     int gather_count;
-    char gather[8];
+    char gather[16];
 
     boolean disabled;
     boolean action_pending;
 
     int draw_value_x;
     int draw_value_w;
+
+    // Target binding slot for an input item, -1 = add or toggle.
+    int gather_slot;
+
+    // Clicked input binding cell, -1 when none is held.
+    int press_cell;
+
+    // Choice arrow held down by the keyboard, gamepad or mouse.
+    mn_arrow_dir_t press_arrow;
+    boolean press_mouse;
+
+    // Acceleration of repeated MENU_LEFT/RIGHT on sliders.
+    int step_dir;
+    int step_repeat;
+    int step_ms;
 };
 
 struct mn_item_ops_s
@@ -143,8 +179,13 @@ struct mn_page_s
     int selected;
     int scroll;
     int scroll_target;
+    int scroll_start;
+    int scroll_anim_start_ms;
+    int scroll_anim_target;
+
     int content_h;
     int label_width;
+    int value_x;
 
     // Empty space kept above the first row and below the last one, for
     // item graphics that overhang their rect and would otherwise be clipped
@@ -173,21 +214,26 @@ typedef struct
 #define MN_PX(v)  {.value = (v), .unit = MN_UNIT_PX}
 #define MN_PCT(v) {.value = (v), .unit = MN_UNIT_PERCENT}
 
-// Margins and the layout width resolve percentages against the full logical
-// screen width, hint sizes resolve them against the resulting content box.
-// MN_UNIT_AUTO fields keep the original hard-coded geometry.
+// Margins, max_width, items_max_width and footer_max_width resolve
+// percentages against the full logical screen width; items_min_width
+// resolves against the resulting content box. value_column is the distance
+// from the right edge of the items box to the item values.
 typedef struct
 {
     mn_length_t margin_left;
     mn_length_t margin_right;
-    mn_length_t min_width;
     mn_length_t max_width;
-    mn_length_t hint_width;
-    mn_length_t hint_min_width;
-    mn_length_t hint_max_width;
+    mn_length_t value_column;
     mn_length_t items_min_width;
-    int hint_gap;
+    mn_length_t items_max_width;
+    mn_length_t footer_max_width;
+    int item_spacing;
 } mn_layout_t;
+
+enum
+{
+    MN_MAX_TABS = 8
+};
 
 struct mn_menu_s
 {
@@ -195,7 +241,6 @@ struct mn_menu_s
     const char *title_text;
     const char *background;
     mn_menu_flags_t flags;
-    int item_spacing;
     mn_layout_t layout;
     boolean init;
 
@@ -208,17 +253,26 @@ struct mn_menu_s
     mn_item_t *active_item;
     mn_item_t *drag_item;
 
-    mrect_t tabbar;
     mrect_t viewport;
     mrect_t hint_rect;
     mrect_t tab_rects[MN_MAX_TABS];
+
+    // Footer reference area: left edge and width in logical coordinates.
+    int footer_x;
+    int footer_w;
+
+    int header_x;
 
     int highlight_tab;
 
     mrect_t scroll_track;
     mrect_t scroll_thumb;
+    mrect_t scroll_hit;
     boolean dragging_scroll;
-    int drag_offset;
+
+    // List offset and mouse y where a scrollbar drag started
+    int drag_scroll;
+    int drag_y;
 
     boolean confirm;
     const char *confirm_text;
@@ -226,43 +280,6 @@ struct mn_menu_s
 
     void (*ticker)(mn_menu_t *menu);
 };
-
-#define MN_GAP(gap)   {.type = ItemType_Skip, .height = (gap)}
-#define MN_TITLE(txt) {.label = (txt), .type = ItemType_Title}
-
-#define MN_TAB(tab_, items_) \
-    {.tab = (tab_), .items = (items_), .num_items = arrlen(items_)}
-
-#define MN_TOGGLE(lbl, key, desc) \
-    {.label = (lbl),              \
-     .cfg = (key),                \
-     .type = ItemType_Toggle,     \
-     .description = (desc)}
-
-#define MN_TEXT(lbl, key, size, desc) \
-    {.label = (lbl),                  \
-     .cfg = (key),                    \
-     .type = ItemType_Text,           \
-     .choice_size = (size),           \
-     .description = (desc)}
-
-#define MN_CHOICE(lbl, key, strs, size, desc) \
-    {.label = (lbl),                          \
-     .cfg = (key),                            \
-     .type = ItemType_Choice,                 \
-     .choices = (strs),                       \
-     .num_choices = arrlen(strs),             \
-     .choice_size = (size),                   \
-     .description = (desc)}
-#define MN_CHOICE_ACT(lbl, key, strs, size, act, desc) \
-    {.label = (lbl),                                   \
-     .cfg = (key),                                     \
-     .type = ItemType_Choice,                          \
-     .choices = (strs),                                \
-     .num_choices = arrlen(strs),                      \
-     .choice_size = (size),                            \
-     .action = (act),                                  \
-     .description = (desc)}
 
 typedef enum
 {
@@ -293,6 +310,7 @@ void MN_ContainerConfirm(const char *text, void (*action)(void));
 void MN_ContainerEnsureVisible(mn_item_t *item);
 void MN_ContainerRefresh(void);
 void MN_ContainerEndEdit(void);
+void MN_ContainerBeginEdit(mn_item_t *item);
 
 mn_menu_t *MN_ContainerGetCurrentMenu(void);
 
@@ -304,6 +322,17 @@ int MN_ContainerHighlightedIndex(const mn_menu_t *menu);
 boolean MN_ContainerPointInside(const mrect_t *rect, int x, int y);
 void MN_ContainerItemChanged(mn_item_t *item);
 
+// Color of a menu pixel: the palette white or its shaded variant, translated
+// to the given color range.
+byte MN_MenuColor(int cr, boolean shaded);
+
+// Draws a one-pixel focus outline around a rectangle. A strong outline marks
+// the selected row, a weak one the mouse-hovered element.
+void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out);
+
+// Clears pressed choice arrows when the left/right input is released.
+void MN_ContainerReleaseInput(void);
+
 // Binds the input that triggered the current event to the item's action.
 boolean MN_ContainerBindInput(mn_item_t *item);
 
@@ -312,14 +341,6 @@ boolean MN_ContainerBindInput(mn_item_t *item);
 // returns the number of lines. Truncates a single line to the width.
 int MN_WrapText(char *buffer, int width);
 void MN_TruncateText(char *buffer, int width);
-
-void MN_DrawNotification(const char *text, int color, boolean blink);
-
-void MN_DisableItemInternal(boolean condition, const char *names[], int size);
-#define MN_DisableItem(condition, ...)                                 \
-    MN_DisableItemInternal((condition), (const char *[]){__VA_ARGS__}, \
-                           sizeof((const char *[]){__VA_ARGS__})       \
-                               / sizeof(const char *))
 
 void MN_BindMenuVariables(void);
 

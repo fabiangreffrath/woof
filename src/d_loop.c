@@ -32,6 +32,7 @@
 #include "i_video.h"
 #include "m_argv.h"
 #include "m_fixed.h"
+#include "m_misc.h"
 #include "mp_start.h"
 #include "nw_client.h"
 #include "nw_common.h"
@@ -599,18 +600,35 @@ boolean D_InitNetGame(nw_connect_data_t *connect_data)
     boolean server = M_CheckParm("-server") > 0
                      || M_CheckParm("-privateserver") > 0;
 
-    return D_InitNetGameParams(server, NULL, true, connect_data);
+    return D_InitNetGameParams(server, NULL, true, connect_data, NULL, 0);
+}
+
+// Record why a connection attempt failed. The multiplayer menu shows it, so
+// the server's own reject text reaches the player.
+
+static void SetConnectError(char *error, size_t error_size, const char *text)
+{
+    if (error != NULL && error_size > 0 && text != NULL)
+    {
+        M_StringCopy(error, text, error_size);
+    }
 }
 
 // Connect to a server or start one. When fatal is false, connection
 // failures are reported and false is returned instead of exiting.
 
 boolean D_InitNetGameParams(boolean server, const char *connect_addr,
-                            boolean fatal, nw_connect_data_t *connect_data)
+                            boolean fatal, nw_connect_data_t *connect_data,
+                            char *error, size_t error_size)
 {
     boolean result = false;
     nw_addr_t *addr = NULL;
     int i;
+
+    if (error != NULL && error_size > 0)
+    {
+        error[0] = '\0';
+    }
 
     // Call D_QuitNetGame on exit:
 
@@ -649,6 +667,13 @@ boolean D_InitNetGameParams(boolean server, const char *connect_addr,
             }
 
             I_Printf(VB_WARNING, "Unable to resolve '%s'", connect_addr);
+
+            if (error != NULL && error_size > 0)
+            {
+                M_snprintf(error, error_size, "Unable to resolve '%s'",
+                           connect_addr);
+            }
+
             return false;
         }
     }
@@ -668,6 +693,8 @@ boolean D_InitNetGameParams(boolean server, const char *connect_addr,
                 }
 
                 I_Printf(VB_WARNING, "No server found on local LAN");
+                SetConnectError(error, error_size,
+                                "No server found on local LAN");
                 return false;
             }
         }
@@ -688,6 +715,13 @@ boolean D_InitNetGameParams(boolean server, const char *connect_addr,
                 }
 
                 I_Printf(VB_WARNING, "Unable to resolve '%s'", myargv[i + 1]);
+
+                if (error != NULL && error_size > 0)
+                {
+                    M_snprintf(error, error_size, "Unable to resolve '%s'",
+                               myargv[i + 1]);
+                }
+
                 return false;
             }
         }
@@ -711,6 +745,13 @@ boolean D_InitNetGameParams(boolean server, const char *connect_addr,
             I_Printf(VB_WARNING, "Failed to connect to %s:\n%s",
                      NW_AddrToString(addr), nw_client_reject_reason);
             NW_ReleaseAddress(addr);
+
+            // The server's own reject text, when it sent one.
+            SetConnectError(error, error_size,
+                            nw_client_reject_reason != NULL
+                                ? nw_client_reject_reason
+                                : "Could not connect to the server.");
+
             return false;
         }
 
@@ -719,6 +760,16 @@ boolean D_InitNetGameParams(boolean server, const char *connect_addr,
         NW_ReleaseAddress(addr);
 
         result = true;
+    }
+
+    // Nothing more specific was recorded: the local server could not be
+    // started, or no address was given at all.
+
+    if (!result && error != NULL && error_size > 0 && error[0] == '\0')
+    {
+        SetConnectError(error, error_size,
+                        server ? "Could not start the server."
+                               : "Could not connect to the server.");
     }
 
     return result;

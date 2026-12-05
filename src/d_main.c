@@ -67,6 +67,7 @@
 #include "i_printf.h"
 #include "i_richpresence.h"
 #include "i_sound.h"
+#include "i_system.h"
 #include "i_timer.h"
 #include "i_video.h"
 #include "info.h"
@@ -77,7 +78,6 @@
 #include "m_io.h"
 #include "m_misc.h"
 #include "m_swap.h"
-#include "mn_font.h"
 #include "mn_menu.h"
 #include "mn_options.h"
 #include "mp_start.h"
@@ -218,6 +218,22 @@ void D_ProcessEvents(void)
             G_Responder(events + eventtail);
         }
     }
+}
+
+//
+// D_DiscardEvents
+// Input is pumped only by the tic loop, so everything pressed while the
+// main loop was blocked (a connection attempt, the first tic of a network
+// game) is delivered afterwards and acts on the screen that replaced the
+// one it was meant for. Drop it, together with whatever the last tic
+// captured.
+//
+
+void D_DiscardEvents(void)
+{
+    I_StartTic();
+    eventtail = eventhead;
+    G_ClearInput();
 }
 
 //
@@ -2109,7 +2125,6 @@ void D_DoomMain(void)
 
     I_Printf(VB_INFO, "ST_Init: Init status bar.");
     ST_Init();
-    MN_SetHUFontKerning();
 
     // andrewj: voxel support
     I_Printf(VB_INFO, "VX_Init: ");

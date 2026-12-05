@@ -198,6 +198,54 @@ set(BASE_SOURCES
     sprites/pls2e0.png
     sprites/tnt1a0.png
 
+    ui/input_icons/default/back.png
+    ui/input_icons/default/dpad_down.png
+    ui/input_icons/default/dpad_left.png
+    ui/input_icons/default/dpad_right.png
+    ui/input_icons/default/dpad_up.png
+    ui/input_icons/default/east.png
+    ui/input_icons/default/guide.png
+    ui/input_icons/default/left_paddle1.png
+    ui/input_icons/default/left_paddle2.png
+    ui/input_icons/default/left_shoulder.png
+    ui/input_icons/default/left_stick.png
+    ui/input_icons/default/left_stick_down.png
+    ui/input_icons/default/left_stick_left.png
+    ui/input_icons/default/left_stick_right.png
+    ui/input_icons/default/left_stick_up.png
+    ui/input_icons/default/left_trigger.png
+    ui/input_icons/default/misc1.png
+    ui/input_icons/default/misc2.png
+    ui/input_icons/default/misc3.png
+    ui/input_icons/default/misc4.png
+    ui/input_icons/default/misc5.png
+    ui/input_icons/default/misc6.png
+    ui/input_icons/default/north.png
+    ui/input_icons/default/right_paddle1.png
+    ui/input_icons/default/right_paddle2.png
+    ui/input_icons/default/right_shoulder.png
+    ui/input_icons/default/right_stick.png
+    ui/input_icons/default/right_stick_down.png
+    ui/input_icons/default/right_stick_left.png
+    ui/input_icons/default/right_stick_right.png
+    ui/input_icons/default/right_stick_up.png
+    ui/input_icons/default/right_trigger.png
+    ui/input_icons/default/south.png
+    ui/input_icons/default/start.png
+    ui/input_icons/default/touchpad_press.png
+    ui/input_icons/default/touchpad_touch.png
+    ui/input_icons/default/west.png
+
+    ui/input_icons/mouse/mouse1.png
+    ui/input_icons/mouse/mouse2.png
+    ui/input_icons/mouse/mouse3.png
+    ui/input_icons/mouse/mouse4.png
+    ui/input_icons/mouse/mouse5.png
+    ui/input_icons/mouse/wheel_down.png
+    ui/input_icons/mouse/wheel_left.png
+    ui/input_icons/mouse/wheel_right.png
+    ui/input_icons/mouse/wheel_up.png
+
     animated.lmp
     amapdef.json
     chexdeh.lmp

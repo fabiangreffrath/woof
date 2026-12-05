@@ -55,6 +55,7 @@
 #include "mn_container.h"
 #include "mn_csmenu.h"
 #include "mn_multiplayer.h"
+#include "mn_newgame.h"
 #include "mn_options.h"
 #include "r_main.h"
 #include "s_sound.h"
@@ -82,16 +83,28 @@ void M_BindNum(const char *name, void *location, void *current,
                int default_val, int min_val, int max_val, wad_allowed_t wad,
                const char *help)
 {
-    default_t item = { name, {.i = location}, {.i = current},
-                       {.number = default_val}, {min_val, max_val},
-                       number, wad, help };
+    default_t item = {
+        .name = name,
+        .location = {.i = location},
+        .current = {.i = current},
+        .defaultvalue = {.number = default_val},
+        .limit = {min_val, max_val},
+        .type = cfg_number,
+        .wad_allowed = wad,
+        .help = help
+    };
     array_push(defaults, item);
 }
 
 void M_BindMenuNum(const char *name, void *location, int min_val, int max_val)
 {
-    default_t item = { name, {.i = location}, {0}, {0}, {min_val, max_val},
-                       menu, wad_no, NULL };
+    default_t item = {
+        .name = name,
+        .location = {.i = location},
+        .limit = {min_val, max_val},
+        .type = cfg_menu,
+        .wad_allowed = wad_no
+    };
     array_push(defaults, item);
 }
 
@@ -106,17 +119,34 @@ void M_BindBool(const char *name, boolean *location, boolean *current,
     M_BindNum(name, location, current, (int)default_val, 0, 1, wad, help);
 }
 
+void M_BindFloat(const char *name, double *location, double *current,
+                 double default_val, double min_val, double max_val,
+                 wad_allowed_t wad, const char *help)
+{
+    default_t item = {
+        .name = name,
+        .location = {.d = location},
+        .current = {.d = current},
+        .defaultvalue = {.dvalue = default_val},
+        .float_limit = {min_val, max_val},
+        .type = cfg_float,
+        .wad_allowed = wad,
+        .help = help,
+    };
+    array_push(defaults, item);
+}
+
 void M_BindStr(char *name, const char **location, const char *default_val,
                wad_allowed_t wad, const char *help)
 {
     default_t item = { name, {.s = (char **)location}, {0},
-                       {.string = default_val}, {0}, string, wad, help };
+                       {.string = default_val}, {0}, cfg_string, wad, help };
     array_push(defaults, item);
 }
 
 void M_BindInput(const char *name, int input_id, const char *help)
 {
-    default_t item = { name, {0}, {0}, {0}, {UL,UL}, input, wad_no, help,
+    default_t item = { name, {0}, {0}, {0}, {UL,UL}, cfg_input, wad_no, help,
                        input_id };
     array_push(defaults, item);
 }
@@ -137,6 +167,7 @@ void M_InitConfig(void)
     MN_BindOptionsVariables();
     MN_BindMultiplayerVariables();
     MN_BindCSMenuVariables();
+    MN_BindNewGameVariables();
     D_BindMiscVariables();
     G_BindGameVariables();
     G_BindRewindVariables();
@@ -253,7 +284,7 @@ void M_SaveDefaults(void)
     // killough 10/98: use executable's name
 
     if (config_help
-        && fprintf(f,
+        && M_fprintf(f,
                    ";%s.cfg format:\n"
                    ";[min-max(default)] description of variable\n"
                    ";* at end indicates variable is settable in wads\n"
@@ -270,7 +301,7 @@ void M_SaveDefaults(void)
     {
         config_t value = {0};
 
-        if (dp->type == menu)
+        if (dp->type == cfg_menu)
         {
             continue;
         }
@@ -299,20 +330,24 @@ void M_SaveDefaults(void)
 
         if (config_help)
         {
-            if ((dp->type == string
-                     ? fprintf(f, "[(\"%s\")]", (char *)dp->defaultvalue.string)
-                     : dp->limit.min == UL
+            if ((dp->type == cfg_string
+                     ? M_fprintf(f, "[(\"%s\")]", (char *)dp->defaultvalue.string)
+                     : dp->type == cfg_float
+                        ? M_fprintf(f, "[%g-%g(%g)]", dp->float_limit.min,
+                                  dp->float_limit.max,
+                                  dp->defaultvalue.dvalue)
+                        : dp->limit.min == UL
                         ? dp->limit.max == UL
-                           ? fprintf(f, "[?-?(%d)]", dp->defaultvalue.number)
-                           : fprintf(f, "[?-%d(%d)]", dp->limit.max,
+                           ? M_fprintf(f, "[?-?(%d)]", dp->defaultvalue.number)
+                           : M_fprintf(f, "[?-%d(%d)]", dp->limit.max,
                                      dp->defaultvalue.number)
                         : dp->limit.max == UL
-                           ? fprintf(f, "[%d-?(%d)]", dp->limit.min,
+                           ? M_fprintf(f, "[%d-?(%d)]", dp->limit.min,
                                      dp->defaultvalue.number)
-                           : fprintf(f, "[%d-%d(%d)]", dp->limit.min, dp->limit.max,
+                           : M_fprintf(f, "[%d-%d(%d)]", dp->limit.min, dp->limit.max,
                                      dp->defaultvalue.number))
                        == EOF
-                || fprintf(f, " %s%s\n", dp->help, dp->wad_allowed ? " *" : "")
+                || M_fprintf(f, " %s%s\n", dp->help, dp->wad_allowed ? " *" : "")
                        == EOF)
             {
                 goto error;
@@ -322,11 +357,11 @@ void M_SaveDefaults(void)
         // killough 11/98:
         // Write out original default if .wad file has modified the default
 
-        if (dp->type == string)
+        if (dp->type == cfg_string)
         {
             value.string = dp->modified ? dp->orig_default.string : *dp->location.s;
         }
-        else if (dp->type == number)
+        else if (dp->type == cfg_number)
         {
             if (dp->modified)
             {
@@ -337,34 +372,52 @@ void M_SaveDefaults(void)
                 value.number = *dp->location.i;
             }
         }
+        else if (dp->type == cfg_float)
+        {
+            if (dp->modified)
+            {
+                value.dvalue = dp->orig_default.dvalue;
+            }
+            else
+            {
+                value.dvalue = *dp->location.d;
+            }
+        }
 
         // jff 4/10/98 kill super-hack on pointer value
         //  killough 3/6/98:
         //  use spaces instead of tabs for uniform justification
 
-        if (dp->type != input)
+        if (dp->type == cfg_float)
         {
-            if (dp->type == number
-                    ? fprintf(f, "%-*s %i\n", maxlen, dp->name, value.number) == EOF
-                    : fprintf(f, "%-*s \"%s\"\n", maxlen, dp->name, value.string)
+            if (M_fprintf(f, "%-*s %g\n", maxlen, dp->name, value.dvalue) == EOF)
+            {
+                goto error;
+            }
+        }
+        else if (dp->type != cfg_input)
+        {
+            if (dp->type == cfg_number
+                    ? M_fprintf(f, "%-*s %i\n", maxlen, dp->name, value.number) == EOF
+                    : M_fprintf(f, "%-*s \"%s\"\n", maxlen, dp->name, value.string)
                           == EOF)
             {
                 goto error;
             }
         }
 
-        if (dp->type == input)
+        if (dp->type == cfg_input)
         {
             int i;
             const input_t *inputs = M_Input(dp->input_id);
 
-            fprintf(f, "%-*s ", maxlen, dp->name);
+            M_fprintf(f, "%-*s ", maxlen, dp->name);
 
             for (i = 0; i < array_size(inputs); ++i)
             {
                 if (i > 0)
                 {
-                    fprintf(f, ", ");
+                    M_fprintf(f, ", ");
                 }
 
                 switch (inputs[i].type)
@@ -391,14 +444,14 @@ void M_SaveDefaults(void)
                                 c = '+';
                             }
 
-                            fprintf(f, "%c", c);
+                            M_fprintf(f, "%c", c);
                         }
                         else
                         {
                             s = M_GetNameForKey(inputs[i].value);
                             if (s)
                             {
-                                fprintf(f, "%s", s);
+                                M_fprintf(f, "%s", s);
                             }
                         }
                         break;
@@ -407,7 +460,7 @@ void M_SaveDefaults(void)
                             s = M_GetNameForMouseB(inputs[i].value);
                             if (s)
                             {
-                                fprintf(f, "%s", s);
+                                M_fprintf(f, "%s", s);
                             }
                         }
                         break;
@@ -416,9 +469,14 @@ void M_SaveDefaults(void)
                             s = M_GetNameForJoyB(inputs[i].value);
                             if (s)
                             {
-                                fprintf(f, "%s", s);
+                                M_fprintf(f, "%s", s);
                             }
                         }
+                        break;
+                    case INPUT_NULL:
+                        // An empty slot between bindings, kept so the cells
+                        // stay in place after a reload.
+                        M_fprintf(f, "%s", "NONE");
                         break;
                     default:
                         break;
@@ -427,10 +485,10 @@ void M_SaveDefaults(void)
 
             if (i == 0)
             {
-                fprintf(f, "%s", "NONE");
+                M_fprintf(f, "%s", "NONE");
             }
 
-            fprintf(f, "\n");
+            M_fprintf(f, "\n");
         }
     }
 
@@ -478,7 +536,7 @@ boolean M_ParseOption(const char *p, boolean wad)
 
     if (sscanf(p, "%79s %1023[^\n]", name, strparm) != 2 || !isalnum(*name)
         || !(dp = M_LookupDefault(name))
-        || (*strparm == '"') == (dp->type != string)
+        || (*strparm == '"') == (dp->type != cfg_string)
         || (wad && !dp->wad_allowed))
     {
         return 1;
@@ -495,7 +553,7 @@ boolean M_ParseOption(const char *p, boolean wad)
     }
 #endif
 
-    if (dp->type == string) // get a string default
+    if (dp->type == cfg_string) // get a string default
     {
         int len = strlen(strparm) - 1;
 
@@ -529,7 +587,7 @@ boolean M_ParseOption(const char *p, boolean wad)
             *dp->current.s = strdup(strparm + 1); // Change current value
         }
     }
-    else if (dp->type == number)
+    else if (dp->type == cfg_number)
     {
         if (sscanf(strparm, "%i", &parm) != 1)
         {
@@ -556,7 +614,34 @@ boolean M_ParseOption(const char *p, boolean wad)
             *dp->location.i = parm; // Change default
         }
     }
-    else if (dp->type == input)
+    else if (dp->type == cfg_float)
+    {
+        double fparm;
+
+        if (sscanf(strparm, "%lf", &fparm) != 1)
+        {
+            return 1; // Not A Number
+        }
+
+        if (fparm >= dp->float_limit.min && fparm <= dp->float_limit.max)
+        {
+            if (wad)
+            {
+                if (!dp->modified) // First time it's modified by wad
+                {
+                    dp->modified = 1; // Mark it as modified
+                    // Save original default
+                    dp->orig_default.dvalue = *dp->location.d;
+                }
+                if (dp->current.d) // Change current value
+                {
+                    *dp->current.d = fparm;
+                }
+            }
+            *dp->location.d = fparm; // Change default
+        }
+    }
+    else if (dp->type == cfg_input)
     {
         char buffer[80];
         char *scan;
@@ -569,7 +654,12 @@ boolean M_ParseOption(const char *p, boolean wad)
         {
             if (sscanf(scan, "%79s", buffer) == 1)
             {
-                if (strlen(buffer) == 1)
+                if (!strcasecmp(buffer, "NONE"))
+                {
+                    // Empty slot between bindings.
+                    M_InputAddNull(dp->input_id);
+                }
+                else if (strlen(buffer) == 1)
                 {
                     // The '=', ',', and '.' keys originally meant the shifted
                     // versions of those keys, but w/o having to shift them in
@@ -682,15 +772,19 @@ void M_LoadDefaults(void)
 
     for (dp = defaults; dp->name; dp++)
     {
-        if (dp->type == string)
+        if (dp->type == cfg_string)
         {
             *dp->location.s = strdup(dp->defaultvalue.string);
         }
-        else if (dp->type == number)
+        else if (dp->type == cfg_number)
         {
             *dp->location.i = dp->defaultvalue.number;
         }
-        else if (dp->type == input)
+        else if (dp->type == cfg_float)
+        {
+            *dp->location.d = dp->defaultvalue.dvalue;
+        }
+        else if (dp->type == cfg_input)
         {
             M_InputSetDefault(dp->input_id);
         }

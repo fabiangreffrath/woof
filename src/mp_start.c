@@ -19,6 +19,7 @@
 #include "d_loop.h"
 #include "d_main.h"
 #include "d_net.h"
+#include "d_englsh.h"
 #include "doomdef.h"
 #include "doomstat.h"
 #include "g_game.h"
@@ -27,10 +28,11 @@
 #include "m_argv.h"
 #include "m_misc.h"
 #include "mn_container.h"
+#include "mn_defs.h"
 #include "mn_font.h"
 #include "mn_menu.h"
 #include "mn_multiplayer.h"
-#include "mn_options.h"
+#include "mn_newgame.h"
 #include "mp_start.h"
 #include "nw_client.h"
 #include "nw_defs.h"
@@ -44,15 +46,22 @@ static boolean waiting;
 static boolean is_server;
 static boolean launch_sent;
 static boolean reopen_menu;
+
+// Set when a game started from the menu still owes the wipe that shows the
+// first frame, because the tic clock is resynced once the wipe has finished.
+// It stays set while drawing is skipped, so a game started with the window
+// minimised resyncs on the first wipe that does run.
+
 static boolean start_wipe_pending;
 static boolean fail_pending;
 
 static char wait_message[128];
-static char fail_message[128];
+static char fail_message[256];
 
 static mp_request_t request;
 
 static void DrawStatusScreen(const char *text);
+static void MP_Fail(const char *text);
 
 //
 // Requests
@@ -147,18 +156,8 @@ static void MP_BackToWaitScreen(void)
 static void MP_ReopenMenu(void)
 {
     MN_StartControlPanel();
-    MN_OptionsOpen();
+    MN_NewGameMenuOpen();
     MN_ContainerPushMenu(&multiplayer_menu);
-}
-
-// Report a failure and go back to the menu: the message is shown once the
-// menu is up, so that dismissing it keeps the menu open.
-
-static void MP_Fail(const char *text)
-{
-    M_StringCopy(fail_message, text, sizeof(fail_message));
-    fail_pending = true;
-    reopen_menu = true;
 }
 
 static void MP_StopNetwork(void)
@@ -202,6 +201,29 @@ static void MP_LeaveNetGame(void)
     timelimit = 0;
 }
 
+static void MP_Fail(const char *text)
+{
+    waiting = false;
+    launch_sent = false;
+    start_wipe_pending = false;
+
+    MP_LeaveNetGame();
+    MP_BackToTitle();
+
+    char message[sizeof(fail_message)];
+
+    M_StringCopy(message, text != NULL ? text : "", sizeof(message));
+
+    M_snprintf(fail_message, sizeof(fail_message), "%s\n\n" PRESSKEY, message);
+
+    // The server's text is not formatted for this screen.
+
+    MN_WrapText(fail_message, 300);
+
+    fail_pending = true;
+    reopen_menu = true;
+}
+
 //
 // Drawing
 //
@@ -241,8 +263,8 @@ static void DrawWaitScreen(void)
 
     const int total = MIN(data->num_players + data->num_drones, NW_MAXPLAYERS);
 
-    const int list_width = 360;
-    const int left = (SCREENWIDTH - list_width) / 2;
+    const int list_width = SCREENWIDTH - 8;
+    const int left = (video.unscaledw - list_width) / 2 - video.deltaw;
 
     for (int i = 0; i < total; ++i)
     {
@@ -306,6 +328,7 @@ static void MP_BeginStart(const mp_request_t *pending)
 
     is_server = (pending->type == MP_REQUEST_CREATE);
     launch_sent = false;
+    start_wipe_pending = false;
 
     if (is_server)
     {
@@ -336,15 +359,23 @@ static void MP_BeginStart(const mp_request_t *pending)
         I_FinishUpdate();
     }
 
+    char error[sizeof(fail_message)];
+
     if (!D_InitNetGameFromMenu(is_server,
-                               is_server ? NULL : pending->address))
+                               is_server ? NULL : pending->address, error,
+                               sizeof(error)))
     {
-        waiting = false;
+        // MP_StopNetwork() also tells MP_LeaveNetGame() that there is
+        // nothing left to leave, so the failure does not draw a second
+        // status screen.
         MP_StopNetwork();
-        MP_Fail(is_server ? "Could not start the server."
-                          : "Could not connect to the server.");
+        MP_Fail(error);
         return;
     }
+
+    // Keys pressed while the connection was being set up belong to the
+    // screen that was up then.
+    D_DiscardEvents();
 
     I_Printf(VB_INFO, "Multiplayer: connected, waiting for the game to start");
 
@@ -385,6 +416,10 @@ static void MP_FinishStart(void)
     // wipe without this.
     D_RunFirstTic();
 
+    // The wait for the first tic blocks the loop, so keys pressed meanwhile
+    // would otherwise act on the freshly started game.
+    D_DiscardEvents();
+
     D_StartGameLoop();
 
     // The wipe freezes the loop for a while; the tic clock is resynced
@@ -407,6 +442,8 @@ void MP_AfterStartWipe(void)
 static void MP_Abort(void)
 {
     waiting = false;
+    launch_sent = false;
+    start_wipe_pending = false;
 
     MP_LeaveNetGame();
 
@@ -421,10 +458,6 @@ static void MP_Abort(void)
 
 void MP_StartTick(void)
 {
-    // A start wipe always happens right after a request, so a pending flag
-    // here means that the wipe was skipped.
-    start_wipe_pending = false;
-
     if (reopen_menu)
     {
         reopen_menu = false;
@@ -433,7 +466,7 @@ void MP_StartTick(void)
         if (fail_pending)
         {
             fail_pending = false;
-            M_StartMessage(fail_message, NULL, false);
+            M_StartMessageEx(fail_message, NULL, false, MSG_KEEP_MENU);
         }
 
         return;
@@ -443,10 +476,9 @@ void MP_StartTick(void)
     {
         if (!nw_client_connected)
         {
-            waiting = false;
-            MP_LeaveNetGame();
-            MP_BackToTitle();
-            MP_Fail("Lost connection to the server.");
+            MP_Fail(nw_client_reject_reason != NULL
+                        ? nw_client_reject_reason
+                        : "Lost connection to the server.");
             return;
         }
 
@@ -496,13 +528,13 @@ boolean MP_Responder(menu_action_t action)
         return false;
     }
 
-    if (action == MENU_ESCAPE)
+    if (action & (MENU_ESCAPE | MENU_BACKSPACE))
     {
         MP_Abort();
         return true;
     }
 
-    if (action == MENU_ENTER && nw_client_received_wait_data
+    if ((action & MENU_ENTER) && nw_client_received_wait_data
         && nw_client_wait_data.is_controller && !launch_sent)
     {
         NW_CL_LaunchGame();

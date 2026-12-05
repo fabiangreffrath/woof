@@ -46,11 +46,12 @@
 #include "m_input.h"
 #include "m_misc.h"
 #include "m_swap.h"
+#include "mn_defs.h"
 #include "mn_font.h"
 #include "mn_container.h"
 #include "mn_csmenu.h"
-#include "mn_common.h"
 #include "mn_menu.h"
+#include "mn_newgame.h"
 #include "mn_options.h"
 #include "mn_saveload.h"
 #include "mp_start.h"
@@ -90,6 +91,8 @@ static int messageLastMenuActive;
 static boolean messageNeedsInput; // timed message = no input from user
 
 static void (*messageRoutine)(int response);
+
+static message_menu_t messageMenu;
 
 boolean menuactive; // The menus are up
 static boolean mouse_active_thermo;
@@ -210,8 +213,6 @@ static void M_InitExtendedHelp(void);
 static void M_ExtHelpNextScreen(int choice);
 static void M_ExtHelp(int choice);
 static void M_DrawExtHelp(void);
-
-static void M_CustomSkill(int choice);
 
 static void M_PauseSound(void)
 {
@@ -536,7 +537,7 @@ void MN_AddEpisode(const char *map, const char *gfx, const char *txt, char key)
 
 static void M_DrawEpisode(void)
 {
-    MN_DrawTitle(54, EpiDef.y - 25, "M_EPISOD", "Which Episode?");
+    MN_DrawTitle(54, EpiDef.y - 25, true, "M_EPISOD", "Which Episode?");
 }
 
 static void M_Episode(int choice)
@@ -586,8 +587,8 @@ static void InitializeSkillMenu(void)
     }
 
     NewDef.lastOn = default_skill - 1;
-    NewDef.numitems = num_skills;
-    NewDef.menuitems = calloc(num_skills, sizeof(*NewDef.menuitems));
+    NewDef.numitems = num_skills - 1;
+    NewDef.menuitems = calloc(num_skills - 1, sizeof(*NewDef.menuitems));
 
     for (int i = 0; i < num_og_skills; ++i)
     {
@@ -609,15 +610,6 @@ static void InitializeSkillMenu(void)
             NewDef.lastOn = i;
         }
     }
-    menuitem_t cskill_item = {.status = 1,
-                              .name = "M_CSTSKL",
-                              .routine = M_CustomSkill,
-                              .alphaKey = 'c',
-                              .alttext = "Custom Skill...",
-                              .rect = NEW_GAME_RECT(num_cskill),
-                              .flags = MF_OPTLUMP};
-
-    NewDef.menuitems[num_cskill] = cskill_item;
 
     if (NewDef.lastOn >= num_skills)
     {
@@ -634,8 +626,8 @@ static void InitializeSkillMenu(void)
 static void M_DrawNewGame(void)
 {
     customskill_active = false;
-    MN_DrawTitle(96, 14, "M_NEWG", "NEW GAME");
-    MN_DrawTitle(54, 38, "M_SKILL", "Choose Skill Level:");
+    MN_DrawTitle(96, 14, true, "M_NEWG", "NEW GAME");
+    MN_DrawTitle(54, 38, true, "M_SKILL", "Choose Skill Level:");
 }
 
 static void M_NewGame(int choice)
@@ -647,6 +639,27 @@ static void M_NewGame(int choice)
                        NULL, false); // killough 5/26/98: not externalized
         return;
     }
+
+    if (MN_NewGameMenuOpen())
+    {
+        return;
+    }
+
+    if (((gamemode == commercial) && !EpiCustom) || EpiDef.numitems <= 1)
+    {
+        SetNextMenu(&NewDef);
+    }
+    else
+    {
+        epiChoice = 0;
+        SetNextMenu(&EpiDef);
+    }
+}
+
+void MN_NewGame(void)
+{
+    MN_ContainerClose();
+    M_StartSound(sfx_mnuact);
 
     if (((gamemode == commercial) && !EpiCustom) || EpiDef.numitems <= 1)
     {
@@ -722,12 +735,6 @@ void M_ChooseSkill(int choice)
     }
 
     FinishGameSelection();
-}
-
-static void M_CustomSkill(int choice)
-{
-    customskill_active = true;
-    MN_CSMenuOpen();
 }
 
 /////////////////////////////
@@ -901,7 +908,7 @@ static menu_t SoundDef = {
 
 static void M_DrawSound(void)
 {
-    MN_DrawTitle(M_X_CENTER, 38, "M_SVOL", "Sound Volume");
+    MN_DrawTitle(M_X_CENTER, 38, true, "M_SVOL", "Sound Volume");
 
     int index = highlight_item + 1;
     menuitem_t *item = &currentMenu->menuitems[index];
@@ -1900,8 +1907,8 @@ boolean M_Responder(event_t *ev)
     int ch;
     static int joywait = 0;
 
-    static menu_action_t repeat = MENU_NULL;
-    menu_action_t action = MENU_NULL;
+    static menu_action_t repeat = 0;
+    menu_action_t action = 0;
 
     old_help_input = help_input;
     old_menu_input = menu_input;
@@ -1914,7 +1921,7 @@ boolean M_Responder(event_t *ev)
             if (menu_input == pad_mode && repeat != MENU_NULL
                 && joywait < I_GetTime())
             {
-                action = repeat;
+                action |= repeat;
                 joywait = I_GetTime() + 2;
             }
             else
@@ -1936,6 +1943,7 @@ boolean M_Responder(event_t *ev)
             {
                 repeat = MENU_NULL;
             }
+            MN_ContainerReleaseInput();
             return false;
 
         case ev_keydown:
@@ -1946,6 +1954,7 @@ boolean M_Responder(event_t *ev)
             break;
 
         case ev_keyup:
+            MN_ContainerReleaseInput();
             return false;
 
         case ev_mouseb_down:
@@ -2032,47 +2041,66 @@ boolean M_Responder(event_t *ev)
 
     if (M_InputActivated(input_menu_up))
     {
-        action = MENU_UP;
+        action |= MENU_UP;
     }
-    else if (M_InputActivated(input_menu_down))
+    if (M_InputActivated(input_menu_down))
     {
-        action = MENU_DOWN;
+        action |= MENU_DOWN;
     }
-    else if (M_InputActivated(input_menu_left))
+    if (M_InputActivated(input_menu_left))
     {
-        action = MENU_LEFT;
+        action |= MENU_LEFT;
     }
-    else if (M_InputActivated(input_menu_right))
+    if (M_InputActivated(input_menu_right))
     {
-        action = MENU_RIGHT;
+        action |= MENU_RIGHT;
     }
-    else if (M_InputActivated(input_menu_backspace))
+    if (M_InputActivated(input_menu_tab_left))
     {
-        action = MENU_BACKSPACE;
+        action |= MENU_TAB_LEFT;
     }
-    else if (M_InputActivated(input_menu_enter))
+    if (M_InputActivated(input_menu_tab_right))
     {
-        action = MENU_ENTER;
+        action |= MENU_TAB_RIGHT;
     }
-    else if (M_InputActivated(input_menu_escape))
+    if (M_InputActivated(input_menu_clear))
     {
-        action = MENU_ESCAPE;
+        action |= MENU_CLEAR;
     }
-    else if (M_InputActivated(input_menu_clear))
+    if (M_InputActivated(input_menu_apply))
     {
-        action = MENU_CLEAR;
+        action |= MENU_APPLY;
+    }
+    if (M_InputActivated(input_menu_default))
+    {
+        action |= MENU_DEFAULT;
+    }
+    if (M_InputActivated(input_menu_backspace))
+    {
+        action |= MENU_BACKSPACE;
+    }
+    if (M_InputActivated(input_menu_enter))
+    {
+        action |= MENU_ENTER;
+    }
+    if (M_InputActivated(input_menu_escape))
+    {
+        action |= MENU_ESCAPE;
     }
 
-    if (ev->type == ev_joyb_down && action >= MENU_UP && action <= MENU_RIGHT)
+    if (ev->type == ev_joyb_down
+        && (action & (MENU_UP | MENU_DOWN | MENU_RIGHT | MENU_LEFT)))
     {
-        repeat = action;
+        repeat |= action;
         joywait = I_GetTime() + 15;
     }
 
     // These keys act on the highlighted item and must not switch the input
     // mode, or the selection would jump to the keyboard cursor.
-    if (ev->type == ev_keydown && action != MENU_CLEAR
-        && action != MENU_ESCAPE && action != MENU_BACKSPACE)
+    if (ev->type == ev_keydown
+        && !(action & (MENU_CLEAR | MENU_ESCAPE | MENU_BACKSPACE | MENU_DEFAULT
+                       | MENU_APPLY))
+        )
     {
         help_input = key_mode;
         menu_input = key_mode;
@@ -2094,7 +2122,7 @@ boolean M_Responder(event_t *ev)
 
     // Network game waiting screen
 
-    if (MP_Responder(action))
+    if (!messageToPrint && MP_Responder(action))
     {
         return true;
     }
@@ -2103,17 +2131,20 @@ boolean M_Responder(event_t *ev)
 
     if (messageToPrint)
     {
-        if (action == MENU_ENTER)
+        if (action & MENU_ENTER)
         {
             ch = 'y';
         }
 
         if (messageNeedsInput == true
             && !(ch == ' ' || ch == 'n' || ch == 'y' || ch == key_escape
-                 || action == MENU_BACKSPACE)) // phares
+                 || action & MENU_BACKSPACE)) // phares
         {
             return false;
         }
+
+        // The routine runs with the menu state that was up before the
+        // message, so that it can act on it (close it, start a game, ...).
 
         menuactive = messageLastMenuActive;
         messageToPrint = 0;
@@ -2122,10 +2153,20 @@ boolean M_Responder(event_t *ev)
             messageRoutine(ch);
         }
 
-        I_SetSensorEventState(false);
-        G_ClearInput();
-        menuactive = false;
-        M_ResumeSound();
+        // Ending only menuactive would leave the container stack alive, and
+        // the next key would go to a menu that is not drawn.
+
+        if (messageMenu == MSG_KEEP_MENU && messageLastMenuActive)
+        {
+            // The menu stays up: only the input that dismissed the message
+            // has to go.
+            G_ClearInput();
+        }
+        else
+        {
+            M_ClearMenus();
+        }
+
         M_StartSound(sfx_mnucls);
         return true;
     }
@@ -2157,8 +2198,8 @@ boolean M_Responder(event_t *ev)
     {
         if (!chat_on
             && ((demoplayback
-                 && (action == MENU_ENTER || action == MENU_BACKSPACE))
-                || action == MENU_ESCAPE)) // phares
+                 && (action & MENU_ENTER || action & MENU_BACKSPACE))
+                || action & MENU_ESCAPE)) // phares
         {
             I_ShowMouseCursor(menu_input != pad_mode);
             MN_StartControlPanel();
@@ -2175,7 +2216,7 @@ boolean M_Responder(event_t *ev)
     // From here on, these navigation keys are used on the BIG FONT menus
     // like the Main Menu.
 
-    if (action == MENU_DOWN) // phares 3/7/98
+    if (action & MENU_DOWN) // phares 3/7/98
     {
         do
         {
@@ -2192,7 +2233,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_UP) // phares 3/7/98
+    if (action & MENU_UP) // phares 3/7/98
     {
         do
         {
@@ -2209,7 +2250,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_LEFT) // phares 3/7/98
+    if (action & MENU_LEFT) // phares 3/7/98
     {
         if (currentMenu->menuitems[itemOn].routine
             && currentMenu->menuitems[itemOn].status == 2)
@@ -2220,7 +2261,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_RIGHT) // phares 3/7/98
+    if (action & MENU_RIGHT) // phares 3/7/98
     {
         if (currentMenu->menuitems[itemOn].routine
             && currentMenu->menuitems[itemOn].status == 2)
@@ -2231,7 +2272,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_ENTER) // phares 3/7/98
+    if (action & MENU_ENTER) // phares 3/7/98
     {
         if (currentMenu->menuitems[itemOn].routine
             && currentMenu->menuitems[itemOn].status)
@@ -2258,7 +2299,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_ESCAPE) // phares 3/7/98
+    if (action & MENU_ESCAPE) // phares 3/7/98
     {
         currentMenu->lastOn = itemOn;
         M_ClearMenus();
@@ -2269,7 +2310,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action == MENU_BACKSPACE) // phares 3/7/98
+    if (action & MENU_BACKSPACE) // phares 3/7/98
     {
         menuitem_t *current_item = &currentMenu->menuitems[itemOn];
         currentMenu->lastOn = itemOn;
@@ -2283,7 +2324,13 @@ boolean M_Responder(event_t *ev)
 
         if (currentMenu->prevMenu)
         {
-            if (currentMenu == &ExtHelpDef)
+            if (((currentMenu == &NewDef && currentMenu->prevMenu != &EpiDef)
+                || currentMenu == &EpiDef)
+                && MN_NewGameEnabled())
+            {
+                MN_NewGameMenuOpen();
+            }
+            else if (currentMenu == &ExtHelpDef)
             {
                 if (--extended_help_index == 0)
                 {
@@ -2390,12 +2437,6 @@ void MN_StartControlPanel(void)
 // killough 9/29/98: Significantly reformatted source
 //
 
-boolean MN_MenuIsShaded(void)
-{
-    return (options_active || customskill_active)
-           && menu_backdrop == MENU_BG_DARK;
-}
-
 void M_Drawer(void)
 {
     // Horiz. & Vertically center string and print it.
@@ -2437,11 +2478,6 @@ void M_Drawer(void)
     if (!menuactive)
     {
         return;
-    }
-
-    if (MN_MenuIsShaded())
-    {
-        V_ShadeScreen();
     }
 
     if (MN_ContainerActive())
@@ -2558,20 +2594,32 @@ void M_Drawer(void)
                 V_CachePatchName(skullName[whichSkull], PU_CACHE));
 }
 
+void MN_DrawSkull(int x, int y)
+{
+    V_DrawPatch(x + SKULLXOFF, y - 9,
+                V_CachePatchName(skullName[whichSkull], PU_CACHE));
+}
+
 /////////////////////////////
 //
 // Message Routines
 //
 
-void M_StartMessage(const char *string, void (*routine)(int), boolean input)
+void M_StartMessageEx(const char *string, void (*routine)(int), boolean input,
+                      message_menu_t menu)
 {
     messageLastMenuActive = menuactive;
     messageToPrint = 1;
     messageString = string;
     messageRoutine = routine;
     messageNeedsInput = input;
+    messageMenu = menu;
     menuactive = true;
-    return;
+}
+
+void M_StartMessage(const char *string, void (*routine)(int), boolean input)
+{
+    M_StartMessageEx(string, routine, input, MSG_CLOSE_MENU);
 }
 
 /////////////////////////////
@@ -2674,9 +2722,14 @@ static void WriteText(int x, int y, const char *string)
     WriteTextCR(x, y, NULL, string);
 }
 
-void MN_DrawTitle(int x, int y, const char *patch, const char *alttext)
+void MN_DrawTitle(int x, int y, boolean offsets, const char *patch,
+                  const char *alttext)
 {
-    int patch_lump = W_CheckNumForName(patch);
+    int patch_lump = -1;
+    if (patch && patch[0] != '\0')
+    {
+        patch_lump = W_CheckNumForName(patch);
+    }
     int patch_priority = -1;
 
     if (patch_lump >= 0)
@@ -2687,8 +2740,15 @@ void MN_DrawTitle(int x, int y, const char *patch, const char *alttext)
     if (patch_lump >= 0 && patch_priority >= bigfont_priority)
     {
         patch_t *patch = V_CachePatchNum(patch_lump, PU_CACHE);
-        V_DrawPatch(x == M_X_CENTER ? SCREENWIDTH / 2 - patch->width / 2 : x, y,
-                    patch);
+        x = (x == M_X_CENTER) ? SCREENWIDTH / 2 - patch->width / 2 : x;
+        if (offsets)
+        {
+            V_DrawPatch(x, y, patch);
+        }
+        else
+        {
+            V_DrawPatchIgnoreOffsets(x, y, patch);
+        }
     }
     else
     {

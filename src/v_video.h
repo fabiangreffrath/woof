@@ -106,11 +106,7 @@ void V_DrawPatch(
     const patch_t *patch
 );
 
-void V_DrawPatchDirect(
-    int x,
-    int y,
-    const patch_t *patch
-);
+void V_DrawPatchIgnoreOffsets(int x, int y, const patch_t *patch);
 
 void V_DrawPatchCastCall(
     const patch_t *patch,
@@ -174,7 +170,7 @@ void V_DrawBackground(const char *patchname);
 
 void V_ShadeScreen(void);
 
-void V_ShadeRect(int x, int y, int width, int height);
+void V_ShadeRect(int x, int y, int width, int height, int opacity);
 
 void V_ScreenShot(void);
 

@@ -50,16 +50,16 @@ int joy_device, last_joy_device;
 joy_platform_t joy_platform;
 joy_confirm_t joy_confirm;
 static int joy_stick_layout;
-static int joy_forward_sensitivity;
-static int joy_strafe_sensitivity;
+static double joy_forward_sensitivity;
+static double joy_strafe_sensitivity;
 static int joy_turn_speed;
 static int joy_look_speed;
 static int joy_outer_turn_speed;
 static int joy_outer_look_speed;
-static int joy_outer_ramp_time;
+static double joy_outer_ramp_time;
 static int joy_movement_type;
-static int joy_movement_curve;
-static int joy_camera_curve;
+static double joy_movement_curve;
+static double joy_camera_curve;
 static int joy_movement_deadzone_type;
 static int joy_camera_deadzone_type;
 static int joy_movement_inner_deadzone;
@@ -459,20 +459,20 @@ static void RefreshSettings(void)
     CalcMovement = axes_func[joy_movement_deadzone_type];
     CalcCamera = axes_func[joy_camera_deadzone_type];
 
-    movement.x.sens = joy_strafe_sensitivity / 10.0f;
-    movement.y.sens = joy_forward_sensitivity / 10.0f;
+    movement.x.sens = joy_strafe_sensitivity;
+    movement.y.sens = joy_forward_sensitivity;
 
     camera.x.sens = joy_turn_speed / (float)DEFAULT_SPEED;
     camera.y.sens = joy_look_speed / (float)DEFAULT_SPEED;
 
     camera.x.extra_sens = joy_outer_turn_speed / (float)DEFAULT_SPEED;
     camera.y.extra_sens = joy_outer_look_speed / (float)DEFAULT_SPEED;
-    camera.ramp_time = joy_outer_ramp_time * 10000;
+    camera.ramp_time = lround(joy_outer_ramp_time * 1.0e6);
 
     movement.circle_to_square = (joy_movement_type > 0);
 
-    movement.exponent = joy_movement_curve / 10.0f;
-    camera.exponent = I_StandardLayout() ? (joy_camera_curve / 10.0f) : 1.0f;
+    movement.exponent = joy_movement_curve;
+    camera.exponent = I_StandardLayout() ? joy_camera_curve : 1.0f;
 
     movement.inner_deadzone = joy_movement_inner_deadzone / 100.0f;
     camera.inner_deadzone = joy_camera_inner_deadzone / 100.0f;
@@ -501,10 +501,10 @@ void I_BindGamepadVariables(void)
     BIND_NUM(joy_stick_layout, LAYOUT_DEFAULT, 0, NUM_LAYOUTS - 1,
         "Analog stick layout (0 = Off; 1 = Default; 2 = Southpaw; 3 = Legacy; "
         "4 = Legacy Southpaw; 5 = Flick Stick; 6 = Flick Stick Southpaw)");
-    BIND_NUM(joy_forward_sensitivity, 10, 0, 40,
-        "Forward sensitivity (0 = 0.0x; 40 = 4.0x)");
-    BIND_NUM(joy_strafe_sensitivity, 10, 0, 40,
-        "Strafe sensitivity (0 = 0.0x; 40 = 4.0x)");
+    BIND_FLOAT(joy_forward_sensitivity, 1.0, 0.0, 4.0,
+        "Forward sensitivity");
+    BIND_FLOAT(joy_strafe_sensitivity, 1.0, 0.0, 4.0,
+        "Strafe sensitivity");
     BIND_NUM(joy_turn_speed, DEFAULT_SPEED, 0, 720,
         "Turn speed [degrees/second]");
     BIND_NUM(joy_look_speed, DEFAULT_SPEED * 9 / 16, 0, 720,
@@ -513,14 +513,14 @@ void I_BindGamepadVariables(void)
         "Extra turn speed at outer deadzone [degrees/second]");
     BIND_NUM(joy_outer_look_speed, 0, 0, 720,
         "Extra look speed at outer deadzone [degrees/second]");
-    BIND_NUM(joy_outer_ramp_time, 20, 0, 100,
+    BIND_FLOAT(joy_outer_ramp_time, 0.2, 0.0, 1.0,
         "Ramp time for extra speed (0 = Instant; 100 = 1000 ms)");
     BIND_NUM(joy_movement_type, 1, 0, 1,
         "Movement type (0 = Normalized; 1 = Faster Diagonals)");
-    BIND_NUM(joy_movement_curve, 10, 10, 30,
-        "Movement response curve (10 = Linear; 20 = Squared; 30 = Cubed)");
-    BIND_NUM(joy_camera_curve, 20, 10, 30,
-        "Camera response curve (10 = Linear; 20 = Squared; 30 = Cubed)");
+    BIND_FLOAT(joy_movement_curve, 1.0, 1.0, 3.0,
+        "Movement response curve (1.0 = Linear; 2.0 = Squared; 3.0 = Cubed)");
+    BIND_FLOAT(joy_camera_curve, 2.0, 1.0, 3.0,
+        "Camera response curve (1.0 = Linear; 2.0 = Squared; 3.0 = Cubed)");
     BIND_NUM(joy_movement_deadzone_type, 1, 0, 1,
         "Movement deadzone type (0 = Axial; 1 = Radial)");
     BIND_NUM(joy_camera_deadzone_type, 1, 0, 1,

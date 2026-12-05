@@ -58,10 +58,12 @@ boolean D_InitNetGame(nw_connect_data_t *connect_data);
 
 // Same, but with explicit parameters. A NULL connect_addr means that the
 // address is taken from the command line. When fatal is false, failures are
-// reported and false is returned instead of exiting.
+// reported and false is returned instead of exiting. If error is not NULL,
+// the reason for the failure is copied into it.
 
 boolean D_InitNetGameParams(boolean server, const char *connect_addr,
-                            boolean fatal, nw_connect_data_t *connect_data);
+                            boolean fatal, nw_connect_data_t *connect_data,
+                            char *error, size_t error_size);
 
 // Start game with specified settings. The structure will be updated
 // with the actual settings for the game.

@@ -51,7 +51,7 @@
 #include "m_io.h"
 #include "m_misc.h"
 #include "m_profiler.h"
-#include "mn_container.h"
+#include "mn_menu.h"
 #include "mn_options.h"
 #include "r_draw.h"
 #include "r_main.h"

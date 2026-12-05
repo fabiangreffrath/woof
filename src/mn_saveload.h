@@ -15,13 +15,15 @@
 #define MN_SAVELOAD_H
 
 #include "doomtype.h"
-#include "mn_common.h"
+#include "mn_menu.h"
 
 #define SAVE_STRING_SIZE 24
 
 struct event_s;
+struct mn_menu_s;
 
 void MN_SaveLoadOpen(boolean save);
+boolean MN_SaveLoadActive(const struct mn_menu_s *menu);
 boolean MN_SaveLoadTextInput(const struct event_s *ev, menu_action_t action,
                              int ch);
 

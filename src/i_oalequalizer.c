@@ -332,9 +332,8 @@ void I_OAL_EqualizerPreset(void)
 void I_BindEqualizerVariables(void)
 {
     BIND_NUM_EQ(snd_equalizer, default_equalizer,
-        EQ_PRESET_OFF, EQ_PRESET_OFF, EQ_PRESET_CUSTOM,
-        "Equalizer preset (0 = Off; 1 = Classical; 2 = Rock; 3 = Vocal; "
-        "4 = Custom)");
+        EQ_PRESET_OFF, EQ_PRESET_OFF, EQ_PRESET_VOCAL,
+        "Equalizer preset (0 = Off; 1 = Classical; 2 = Rock; 3 = Vocal)");
 
     // Preamp
     BIND_NUM_EQ(snd_eq_preamp, default_preamp, 0, -24, 0,

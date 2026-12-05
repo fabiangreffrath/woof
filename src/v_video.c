@@ -506,14 +506,9 @@ void V_DrawPatch(
     );
 }
 
-// Ignore clipping
-void V_DrawPatchDirect(int x, int y, const patch_t *patch)
+void V_DrawPatchIgnoreOffsets(int x, int y, const patch_t *patch)
 {
-    int saved_top = clip_top;
-    int saved_bottom = clip_bottom;
-    V_ResetClipY();
-    V_DrawPatch(x, y, patch);
-    V_SetClipY(saved_top, saved_bottom);
+    DrawPatchInternal(x, y, 0, 0, NULL, NULL, NULL, no_crop, patch, false);
 }
 
 // 160px X centers the sprite in the middle
@@ -686,7 +681,7 @@ void V_FillRect(int x, int y, int width, int height, byte color)
     }
 }
 
-void V_ShadeRect(int x, int y, int width, int height)
+void V_ShadeRect(int x, int y, int width, int height, int opacity)
 {
     vrect_t dstrect;
 
@@ -707,7 +702,9 @@ void V_ShadeRect(int x, int y, int width, int height)
 
     pixel_t *col = V_ADDRESS(dest_screen, dstrect.sx, dstrect.sy);
 
-    const byte *darkcolormap = &colormaps[0][PLAYPAL_SIZE * 20];
+    int index = clampi(31 * opacity / 100, 1, 31);
+
+    const byte *darkcolormap = &colormaps[0][PLAYPAL_SIZE * index];
 
     while (dstrect.sw--)
     {
@@ -726,7 +723,7 @@ void V_ShadeRect(int x, int y, int width, int height)
 
 void V_ShadeScreen(void)
 {
-    V_ShadeRect(0, 0, video.unscaledw, SCREENHEIGHT);
+    V_ShadeRect(0, 0, video.unscaledw, SCREENHEIGHT, 65);
 }
 
 //

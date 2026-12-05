@@ -62,6 +62,8 @@ void MN_ClearEpisodes(void);
 
 void MN_ForcedLoadGame(const char *msg); // killough 5/15/98: forced loadgames
 
+void MN_NewGame(void);
+
 typedef enum
 {
     MENU_BG_OFF,
@@ -70,18 +72,71 @@ typedef enum
 } backdrop_t;
 
 extern backdrop_t menu_backdrop;
-boolean MN_MenuIsShaded(void);
 
 void MN_CloseMenu(void);
 
+// What happens to the menu that was up when a message is shown.
+
+typedef enum
+{
+    // Dismissing the message ends the menu, as in vanilla.
+    MSG_CLOSE_MENU,
+    // The menu stays up and comes back when the message is dismissed.
+    MSG_KEEP_MENU
+} message_menu_t;
+
 // Shows a centered message. When input is true, the given routine is called
-// with the key that dismissed the message.
+// with the key that dismissed the message. Dismissing it ends the menu.
 
 void M_StartMessage(const char *string, void (*routine)(int), boolean input);
+
+// Same, but chooses what happens to the menu behind the message.
+
+void M_StartMessageEx(const char *string, void (*routine)(int), boolean input,
+                      message_menu_t menu);
 
 void M_SaveAutoSave(void);
 
 void M_StartSound(int sound_id);
+
+typedef struct
+{
+    short x;
+    short y;
+    short w;
+    short h;
+} mrect_t;
+
+typedef enum
+{
+    MENU_NULL = 0,
+    MENU_UP = (1u << 0),
+    MENU_DOWN = (1u << 1),
+    MENU_LEFT = (1u << 2),
+    MENU_RIGHT = (1u << 3),
+    MENU_TAB_LEFT = (1u << 4),
+    MENU_TAB_RIGHT = (1u << 5),
+    MENU_BACKSPACE = (1u << 6),
+    MENU_ENTER = (1u << 7),
+    MENU_ESCAPE = (1u << 8),
+    MENU_CLEAR = (1u << 9),
+    MENU_DEFAULT = (1u << 10),
+    MENU_APPLY = (1u << 11),
+} menu_action_t;
+
+#define M_X_CENTER (-1)
+void MN_DrawTitle(int x, int y, boolean offsets, const char *patch,
+                  const char *alttext);
+
+void MN_DrawSkull(int x, int y);
+
+void MN_DrawNotification(const char *text, int color, boolean blink);
+
+void MN_DisableItemInternal(boolean condition, const char *names[], int size);
+#define MN_DisableItem(condition, ...)                                 \
+    MN_DisableItemInternal((condition), (const char *[]){__VA_ARGS__}, \
+                           sizeof((const char *[]){__VA_ARGS__})       \
+                               / sizeof(const char *))
 
 #endif
 
