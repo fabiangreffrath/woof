@@ -60,14 +60,6 @@
 #define MAXZ        (FRACUNIT*8192)
 #define BASEYCENTER 100
 
-typedef struct {
-  int x1;
-  int x2;
-  int column;
-  int topclip;
-  int bottomclip;
-} maskdraw_t;
-
 //
 // Sprite rotation 0 is facing the viewer,
 //  rotation 1 is one angle turn CLOCKWISE around the axis.
@@ -410,7 +402,7 @@ vissprite_t *R_NewVisSprite(void)
 
 THREADLOCAL int   *mfloorclip; // [FG] 32-bit integer math
 THREADLOCAL int   *mceilingclip; // [FG] 32-bit integer math
-THREADLOCAL fixed_t spryscale;
+THREADLOCAL int64_t spryscale;
 THREADLOCAL int64_t sprtopscreen; // [FG] 64-bit integer math
 
 static THREADLOCAL boolean can_copy_column;
