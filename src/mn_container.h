@@ -181,6 +181,8 @@ struct mn_page_s
     int scroll_target;
     int scroll_start;
     int scroll_anim_start_ms;
+    int scroll_anim_target;
+
     int content_h;
     int label_width;
     int value_x;
@@ -267,7 +269,10 @@ struct mn_menu_s
     mrect_t scroll_thumb;
     mrect_t scroll_hit;
     boolean dragging_scroll;
-    int drag_offset;
+
+    // List offset and mouse y where a scrollbar drag started
+    int drag_scroll;
+    int drag_y;
 
     boolean confirm;
     const char *confirm_text;

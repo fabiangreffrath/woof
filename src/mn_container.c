@@ -251,6 +251,29 @@ static void ClampScroll(const mn_menu_t *menu, mn_page_t *page)
     page->scroll = CLAMP(page->scroll, 0, MaxScroll(menu, page));
 }
 
+// Places the list at its target without animating.
+static void SnapScroll(mn_page_t *page)
+{
+    page->scroll = page->scroll_target;
+    page->scroll_start = page->scroll;
+    page->scroll_anim_start_ms = 0;
+    page->scroll_anim_target = page->scroll_target;
+}
+
+static void RevealPage(mn_menu_t *menu, int page_index)
+{
+    mn_page_t *page = &menu->pages[page_index];
+
+    EnsureValidSelection(menu, page_index);
+
+    if (page->selected >= 0 && page->selected < page->num_items)
+    {
+        MN_ContainerEnsureVisible(&page->items[page->selected]);
+    }
+
+    SnapScroll(page);
+}
+
 static int ResolveLength(const mn_length_t *length, int base, int fallback)
 {
     switch (length->unit)
@@ -484,14 +507,7 @@ void MN_ContainerRelayout(void)
     }
 
     LayoutMenu(active_menu);
-
-    mn_page_t *page = &active_menu->pages[active_menu->page];
-    EnsureValidSelection(active_menu, active_menu->page);
-
-    if (page->num_items > 0)
-    {
-        MN_ContainerEnsureVisible(&page->items[page->selected]);
-    }
+    RevealPage(active_menu, active_menu->page);
 }
 
 void MN_ContainerEnsureVisible(mn_item_t *item)
@@ -539,23 +555,6 @@ void MN_ContainerEnsureVisible(mn_item_t *item)
     }
 
     ClampScroll(active_menu, page);
-}
-
-static void SelectFirst(mn_menu_t *menu)
-{
-    mn_page_t *page = &menu->pages[menu->page];
-
-    // Only select first item if no valid selection is preserved
-    if (page->selected < 0 || page->selected >= page->num_items
-        || !IsNavigable(&page->items[page->selected]))
-    {
-        page->selected = FirstNavigable(page);
-    }
-
-    if (page->num_items > 0)
-    {
-        MN_ContainerEnsureVisible(&page->items[page->selected]);
-    }
 }
 
 static void MoveSelection(mn_menu_t *menu, int direction)
@@ -676,16 +675,6 @@ static void ResetMenuState(mn_menu_t *menu)
     menu->dragging_scroll = false;
     menu->confirm = false;
     menu->highlight_tab = -1;
-
-    for (int i = 0; i < menu->num_pages; ++i)
-    {
-        mn_page_t *page = &menu->pages[i];
-
-        page->scroll = 0;
-        page->scroll_target = 0;
-        page->scroll_start = 0;
-        page->scroll_anim_start_ms = 0;
-    }
 }
 
 static void EnterMenu(mn_menu_t *menu)
@@ -693,7 +682,7 @@ static void EnterMenu(mn_menu_t *menu)
     active_menu = menu;
     ResetMenuState(menu);
     LayoutMenu(menu);
-    SelectFirst(menu);
+    RevealPage(menu, menu->page);
 }
 
 static void PushMenu(mn_menu_t *menu)
@@ -748,9 +737,8 @@ static boolean PopMenu(void)
     active_menu->highlight_tab = -1;
 
     LayoutMenu(active_menu);
-    EnsureValidSelection(active_menu, active_menu->page);
 
-    MN_ContainerEnsureVisible(&page->items[page->selected]);
+    RevealPage(active_menu, active_menu->page);
 
     return true;
 }
@@ -782,9 +770,7 @@ static boolean NextPage(mn_menu_t *menu, int direction)
     menu->page = page;
     menu->hover = -1;
     menu->help_hover = -1;
-    EnsureValidSelection(menu, page);
-    MN_ContainerEnsureVisible(
-        &menu->pages[page].items[menu->pages[page].selected]);
+    RevealPage(menu, page);
     M_StartSound(sfx_mnumov);
     return true;
 }
@@ -1049,7 +1035,10 @@ static void UpdateScrollbar(mn_menu_t *menu)
         (mrect_t){menu->scroll_track.x, thumb_y, menu->scroll_track.w, thumb_h};
 }
 
-static void ScrollToThumb(mn_menu_t *menu, int mouse_y, boolean instant)
+// Jumps the list so that the thumb lands at the clicked track position. Only
+// clicks on the track use it, a thumb drag works from the grab point instead,
+// see BeginScrollDrag.
+static void ScrollToThumb(mn_menu_t *menu, int mouse_y, int offset)
 {
     mn_page_t *page = &menu->pages[menu->page];
     const int max = MaxScroll(menu, page);
@@ -1060,19 +1049,45 @@ static void ScrollToThumb(mn_menu_t *menu, int mouse_y, boolean instant)
         return;
     }
 
-    int value =
-        (mouse_y - menu->scroll_track.y - menu->drag_offset) * max / range;
+    const int value =
+        (mouse_y - menu->scroll_track.y - offset) * max / range;
 
     page->scroll_target = CLAMP(value, 0, max);
-    if (instant)
+    SnapScroll(page);
+}
+
+// A drag is applied as a distance from the grab point, scaled like the thumb
+// travel, so the thumb follows the cursor at 1:1 and grabbing it never shifts
+// the list by the rounding error of its drawn position.
+static void ScrollByDrag(mn_menu_t *menu, int mouse_y)
+{
+    mn_page_t *page = &menu->pages[menu->page];
+    const int max = MaxScroll(menu, page);
+    const int range = menu->scroll_track.h - menu->scroll_thumb.h;
+
+    if (max <= 0 || range <= 0)
     {
-        page->scroll = page->scroll_target;
-        page->scroll_anim_start_ms = 0;
+        return;
     }
-    else
-    {
-        page->scroll_anim_start_ms = 0; // restart animation
-    }
+
+    const int value =
+        menu->drag_scroll + (mouse_y - menu->drag_y) * max / range;
+
+    page->scroll_target = CLAMP(value, 0, max);
+    SnapScroll(page);
+}
+
+static void BeginScrollDrag(mn_menu_t *menu, int mouse_y)
+{
+    mn_page_t *page = &menu->pages[menu->page];
+
+    // Stop a running animation and take its position as the drag origin.
+    page->scroll_target = page->scroll;
+    SnapScroll(page);
+
+    menu->dragging_scroll = true;
+    menu->drag_scroll = page->scroll;
+    menu->drag_y = mouse_y;
 }
 
 void MN_ContainerOpen(mn_menu_t *menu)
@@ -1437,7 +1452,7 @@ void MN_ContainerMouseMove(int x, int y)
 
     if (active_menu->dragging_scroll)
     {
-        ScrollToThumb(active_menu, y, true);
+        ScrollByDrag(active_menu, y);
     }
 
     int highlight_tab = -1;
@@ -1546,8 +1561,7 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
     if (MN_ContainerPointInside(&menu->scroll_thumb, last_mouse_x,
                                 last_mouse_y))
     {
-        menu->dragging_scroll = true;
-        menu->drag_offset = last_mouse_y - menu->scroll_thumb.y;
+        BeginScrollDrag(menu, last_mouse_y);
         return MN_CONTAINER_HANDLED;
     }
 
@@ -1557,17 +1571,15 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
     thumb_hit.w += 8;
     if (MN_ContainerPointInside(&thumb_hit, last_mouse_x, last_mouse_y))
     {
-        menu->dragging_scroll = true;
-        menu->drag_offset = last_mouse_y - menu->scroll_thumb.y;
+        BeginScrollDrag(menu, last_mouse_y);
         return MN_CONTAINER_HANDLED;
     }
 
     if (MN_ContainerPointInside(&menu->scroll_hit, last_mouse_x,
                                 last_mouse_y))
     {
-        menu->dragging_scroll = true;
-        menu->drag_offset = menu->scroll_thumb.h / 2;
-        ScrollToThumb(menu, last_mouse_y, true);
+        ScrollToThumb(menu, last_mouse_y, menu->scroll_thumb.h / 2);
+        BeginScrollDrag(menu, last_mouse_y);
         return MN_CONTAINER_HANDLED;
     }
 
@@ -1583,9 +1595,7 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
             menu->hover = -1;
             menu->help_hover = -1;
             menu->highlight_tab = -1;
-            EnsureValidSelection(menu, i);
-            MN_ContainerEnsureVisible(
-                &menu->pages[i].items[menu->pages[i].selected]);
+            RevealPage(menu, i);
             M_StartSound(sfx_mnumov);
             return MN_CONTAINER_HANDLED;
         }
@@ -1658,6 +1668,74 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
     return MN_CONTAINER_HANDLED;
 }
 
+static void ScrollByRows(mn_menu_t *menu, mn_page_t *page, int rows)
+{
+    int current_row = -1;
+    int last_row = -1;
+    int row = 0;
+
+    for (int i = 0; i < page->num_items; ++i)
+    {
+        const mn_item_t *item = &page->items[i];
+
+        if (item->flags & MN_ITEM_DIRECT_COORDS)
+        {
+            continue;
+        }
+
+        if (item->rect.y - page->pad_top <= page->scroll_target)
+        {
+            current_row = row;
+        }
+
+        last_row = row;
+        ++row;
+    }
+
+    if (current_row < 0 || rows == 0)
+    {
+        return;
+    }
+
+    const int wanted = current_row + rows;
+
+    if (wanted <= 0)
+    {
+        page->scroll_target = 0;
+        ClampScroll(menu, page);
+        return;
+    }
+
+    if (wanted > last_row)
+    {
+        page->scroll_target = MaxScroll(menu, page);
+        ClampScroll(menu, page);
+        return;
+    }
+
+    row = 0;
+
+    for (int i = 0; i < page->num_items; ++i)
+    {
+        const mn_item_t *item = &page->items[i];
+
+        if (item->flags & MN_ITEM_DIRECT_COORDS)
+        {
+            continue;
+        }
+
+        if (row == wanted)
+        {
+            page->scroll_target = item->rect.y - page->pad_top;
+            break;
+        }
+
+        ++row;
+    }
+
+    ClampScroll(menu, page);
+}
+
 mn_container_result_t MN_ContainerWheel(int delta)
 {
     if (!active_menu)
@@ -1677,8 +1755,7 @@ mn_container_result_t MN_ContainerWheel(int delta)
     }
 
     mn_page_t *page = &active_menu->pages[active_menu->page];
-    page->scroll_target += delta * 3 * MN_SPC;
-    ClampScroll(active_menu, page);
+    ScrollByRows(active_menu, page, delta);
     return MN_CONTAINER_HANDLED;
 }
 
@@ -2427,13 +2504,19 @@ void MN_ContainerDrawer(void)
     mn_page_t *page = &menu->pages[menu->page];
     if (page->scroll != page->scroll_target)
     {
-        if (page->scroll_anim_start_ms == 0)
+        const int now = I_GetTimeMS();
+
+        // A target changed mid-animation (another wheel notch, keyboard
+        // navigation) re-anchors the curve at the current position.
+        if (page->scroll_anim_start_ms == 0
+            || page->scroll_anim_target != page->scroll_target)
         {
             page->scroll_start = page->scroll;
-            page->scroll_anim_start_ms = I_GetTimeMS();
+            page->scroll_anim_start_ms = now;
+            page->scroll_anim_target = page->scroll_target;
         }
 
-        const int elapsed = I_GetTimeMS() - page->scroll_anim_start_ms;
+        const int elapsed = now - page->scroll_anim_start_ms;
         const double progress = MIN(1.0f, elapsed / 170.0f); // 170ms duration
         const double eased = EaseOutQuad(progress);
         page->scroll = page->scroll_start
