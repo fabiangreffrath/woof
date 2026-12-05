@@ -2465,6 +2465,7 @@ void MN_ContainerDrawer(void)
     // Draw viewport background
     if (menu->flags & MN_MENU_BREAD_CRUMB_TITLE)
     {
+        const int scrollbar_width = (MaxScroll(menu, page) > 0 ? 8 : 0);
         const int ring_pad = 1;
         int items_height;
 
@@ -2480,7 +2481,7 @@ void MN_ContainerDrawer(void)
 
         V_ShadeRect(video.deltaw + menu->viewport.x - ring_pad,
                     menu->viewport.y - ring_pad,
-                    menu->viewport.w + 8 + 2 * ring_pad,
+                    menu->viewport.w + scrollbar_width + 2 * ring_pad,
                     items_height + 2 * ring_pad, SHADE_MENU_BG);
     }
 
