@@ -144,11 +144,6 @@ static int max_width, max_height;
 static int max_height_adjusted;
 static float display_refresh_rate;
 
-static inline int MaxHeightNonSquare(void)
-{
-    return max_height * SCREENHEIGHT / ACTUALHEIGHT;
-}
-
 static boolean use_limiter;
 static float targetrefresh;
 
@@ -406,6 +401,11 @@ static boolean ToggleFullScreenKeyShortcut(SDL_Scancode scancode)
     return (scancode == SDL_SCANCODE_RETURN
             || scancode == SDL_SCANCODE_KP_ENTER)
            && (SDL_GetModState() & flags) != 0;
+}
+
+static int MaxHeightNonSquare(void)
+{
+    return max_height * SCREENHEIGHT / ACTUALHEIGHT;
 }
 
 // Adjust window_width / window_height variables to be an an aspect
@@ -1447,7 +1447,7 @@ static void SetWindowPosition(void)
     SDL_SyncWindow(screen);
 }
 
-void I_SetResolution(const resolution_scaling_t resolution)
+void I_SetResolution(const res_scale_t resolution)
 {
     current_video_height = resolution.height;
     square_pixels = resolution.square;
@@ -1739,13 +1739,13 @@ static void InitGraphicsMode(void)
     UpdateLimiter();
 }
 
-const resolution_scaling_t *I_GetResolutionScaling(void)
+const res_scale_t *I_GetResolutionScaling(void)
 {
-    static resolution_scaling_t *resolution_list = NULL;
+    static res_scale_t *resolution_list = NULL;
 
     if (!resolution_list)
     {
-        array_push(resolution_list, ((resolution_scaling_t) { SCREENHEIGHT, false }));
+        array_push(resolution_list, ((res_scale_t){SCREENHEIGHT, false}));
 
         if (SCREENHEIGHT * 2 >= MaxHeightNonSquare())
         {
@@ -1753,7 +1753,8 @@ const resolution_scaling_t *I_GetResolutionScaling(void)
             // try adding one more resolution to match it
             if (SCREENHEIGHT < MaxHeightNonSquare())
             {
-                array_push(resolution_list, ((resolution_scaling_t) { MaxHeightNonSquare(), false }));
+                array_push(resolution_list,
+                    ((res_scale_t){MaxHeightNonSquare(), false}));
             }
 
             return resolution_list;
@@ -1762,21 +1763,18 @@ const resolution_scaling_t *I_GetResolutionScaling(void)
         // Resolutions with stretched pixels
         for (int i = 0; ; i++)
         {
-            const int step = SCREENHEIGHT / 4;
-
-            int height = SCREENHEIGHT * 2 + step * i;
-            height = MIN(height, MaxHeightNonSquare());
-
-            array_push(resolution_list, ((resolution_scaling_t) { height, false }));
+            int height = SCREENHEIGHT * 2 + SCREENHEIGHT * i;
 
             if (height >= MaxHeightNonSquare())
             {
                 break;
             }
+
+            array_push(resolution_list, ((res_scale_t){height, false}));
         }
 
         // Single resolution with square pixels (native)
-        array_push(resolution_list, ((resolution_scaling_t) { max_height, true }));
+        array_push(resolution_list, ((res_scale_t){max_height, true}));
     }
 
     return resolution_list;

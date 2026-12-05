@@ -131,15 +131,20 @@ const char *gamma_strings[] = {
 };
 
 static mn_item_t video_general_items[] = {
-    MN_CHOICE_ACT("Window Mode", "fullscreen",
+    MN_CHOICE_ACT(
+        "Window Mode", "fullscreen",
         window_mode_strings, MN_OptionsUpdateFullscreen,
         "Window Mode\n\nWindowed: Runs in a resizable window.\n\n"
         "Borderless: Fullscreen borderless window."),
-    MN_SLIDER_ACT_DYN(
-        "Resolution Scale", "resolution_scale",
-        MN_GetResolutionScaleStrings, MN_OptionsUpdateResolutionScale,
-        "Resolution Scale\n\nScales the internal rendering resolution.\nLower "
-        "values improve performance."),
+    {.label = "Resolution Scale",
+     .cfg = "resolution_scale",
+     .type = ItemType_Choice,
+     .get_choices = MN_GetResolutionScaleStrings,
+     .choice_size = MN_CHOICE_SIZE,
+     .action = MN_OptionsUpdateResolutionScale,
+     .description = "Resolution Scale\n\n"
+        "Scales the internal rendering resolution.\n"
+        "Lower values improve performance."},
     MN_TOGGLE_ACT(
         "  Dynamic Resolution", "dynamic_resolution", MN_OptionsResetVideo,
         "Dynamic Resolution\n\nAutomatically adjusts resolution "

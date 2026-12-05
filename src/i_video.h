@@ -33,10 +33,10 @@ typedef struct
 {
     int height;
     boolean square;
-} resolution_scaling_t;
+} res_scale_t;
 
-const resolution_scaling_t *I_GetResolutionScaling(void);
-void I_SetResolution(resolution_scaling_t resolution);
+const res_scale_t *I_GetResolutionScaling(void);
+void I_SetResolution(res_scale_t resolution);
 
 extern boolean adjust_aspect;
 

@@ -1573,38 +1573,27 @@ static int resolution_scale;
 
 void MN_GetResolutionScaleStrings(mn_item_t *item)
 {
-    const resolution_scaling_t *const resolution_list = I_GetResolutionScaling();
-    const int num_res = array_size(resolution_list);
+    const res_scale_t *list = I_GetResolutionScaling();
+    const int num_res = array_size(list);
 
     resolution_scale = 0;
 
-    for (int i = 0;  i < num_res;  i++)
+    for (int i = 0; i < num_res; ++i)
     {
-        const boolean square_res = resolution_list[i].square;
-        const int base_height = square_res ? ACTUALHEIGHT : SCREENHEIGHT;
-
-        const int height = resolution_list[i].height;
-
         char buf[16];
-
-        if (i < num_res - 1 || height <= SCREENHEIGHT)
+        if (i < num_res - 1)
         {
-            const int pct = 100 * height / base_height;
-            M_snprintf(buf, sizeof(buf), "%d%%", pct);
+            M_snprintf(buf, sizeof(buf), "%dx", i + 1);
         }
         else
         {
-            M_snprintf(buf, sizeof(buf), "Native");
+            M_StringCopy(buf, "Native", sizeof(buf));
         }
-
         array_push(item->choices, M_StringDuplicate(buf));
 
-        if (square_res == square_pixels)
+        if (list[i].height == current_video_height)
         {
-            if (height == current_video_height)
-            {
-                resolution_scale = i;
-            }
+            resolution_scale = i;
         }
     }
 
@@ -1613,9 +1602,9 @@ void MN_GetResolutionScaleStrings(mn_item_t *item)
 
 void MN_OptionsUpdateResolutionScale(void)
 {
-    const resolution_scaling_t *const resolution_list = I_GetResolutionScaling();
+    const res_scale_t *const list = I_GetResolutionScaling();
 
-    I_SetResolution(resolution_list[resolution_scale]);
+    I_SetResolution(list[resolution_scale]);
 
     MN_DisableItem(!I_DRSAvailable(), "dynamic_resolution");
 
