@@ -45,7 +45,6 @@
 #include "mn_options.h"
 #include "p_mobj.h"
 #include "r_main.h"
-#include "r_voxel.h"
 #include "s_sound.h"
 #include "sounds.h"
 #include "st_stuff.h"
@@ -1618,12 +1617,7 @@ void MN_OptionsUpdateResolutionScale(void)
 
     I_SetResolution(resolution_list[resolution_scale]);
 
-    if (!dynamic_resolution)
-    {
-        VX_ResetMaxDist();
-    }
-
-    MN_DisableItem(current_video_height <= DRS_MIN_HEIGHT, "dynamic_resolution");
+    MN_DisableItem(!I_DRSAvailable(), "dynamic_resolution");
 
     resetneeded = true;
 }

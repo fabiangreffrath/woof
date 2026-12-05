@@ -59,11 +59,14 @@ void I_ToggleVsync(void); // [JN] Calls native SDL vsync toggle
 void I_DynamicResolution(void);
 void I_ResetDRS(void);
 
+// Whether dynamic resolution has anything to choose from in the current mode:
+// it only applies to the post-process (texture-stretched) aspect correction.
+boolean I_DRSAvailable(void);
+
 extern int default_video_height;
 
 extern int current_video_height;
 extern boolean square_pixels;
-#define DRS_MIN_HEIGHT (video.unscaledh * 2)
 extern boolean dynamic_resolution;
 extern boolean uncapped;
 extern int fps;

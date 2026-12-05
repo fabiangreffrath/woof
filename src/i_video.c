@@ -75,10 +75,10 @@
 //      range of [0.0, 1.0).  Used for interpolation.
 fixed_t fractionaltic;
 
-boolean dynamic_resolution;
+static boolean dynamic_resolution;
+static int drs_min_scale; // lowest dynamic resolution scale (0 = auto)
 
 #define DEFAULT_VIDEO_HEIGHT (SCREENHEIGHT * 3)
-int default_video_height;
 
 int current_video_height;
 static int default_current_video_height;
@@ -160,8 +160,6 @@ static boolean grabmouse = true, default_grabmouse;
 // Flag indicating whether the screen is currently visible:
 // when the screen isnt visible, don't render the screen
 boolean screenvisible = true;
-
-static boolean drs_skip_frame;
 
 void *I_GetSDLWindow(void)
 {
@@ -280,7 +278,7 @@ static void UpdateGrab(void)
         SetShowCursor(true);
 
         SDL_GetWindowSize(screen, &w, &h);
-        SDL_WarpMouseInWindow(screen, 3 * w / 4, 4 * h / 5);
+        SDL_WarpMouseInWindow(screen,  (float)w * 3 / 4, (float)h * 4 / 5);
     }
 
     currently_grabbed = grab;
@@ -502,6 +500,7 @@ void I_ToggleVsync(void)
 {
     SDL_SetRenderVSync(renderer, use_vsync);
     UpdateLimiter();
+    I_ResetDRS();
 }
 
 static void ProcessEvent(SDL_Event *ev)
@@ -695,6 +694,84 @@ void I_StartFrame(void)
     ;
 }
 
+typedef struct
+{
+    int w, h;
+} aspect_ratio_t;
+
+typedef struct
+{
+    int height;
+    int width;
+    int actualheight; // presented height, 6/5 of the buffer height if corrected
+} video_size_t;
+
+// Aspect ratio in effect, resolved once per ResetResolution() so that every
+// size derived from it (including the dynamic resolution rungs) agrees.
+static aspect_ratio_t video_aspect_ratio;
+
+static aspect_ratio_t CurrentAspectRatio(void)
+{
+    int w, h;
+
+    switch (widescreen)
+    {
+        case RATIO_ORIG:
+            w = SCREENWIDTH;
+            h = unscaled_actualheight;
+            break;
+        case RATIO_AUTO:
+            w = max_width;
+            h = max_height;
+            break;
+        case RATIO_16_10:
+            w = 16;
+            h = 10;
+            break;
+        case RATIO_16_9:
+            w = 16;
+            h = 9;
+            break;
+        case RATIO_21_9:
+            w = 21;
+            h = 9;
+            break;
+        case RATIO_32_9:
+            w = 32;
+            h = 9;
+            break;
+        default:
+            w = 16;
+            h = 9;
+            break;
+    }
+
+    if (w > ASPECT_RATIO_MAX * h)
+    {
+        return (aspect_ratio_t){.w = 36, .h = 10};
+    }
+
+    return (aspect_ratio_t){.w = w, .h = h};
+}
+
+static video_size_t CalcVideoSize(int height)
+{
+    const aspect_ratio_t ar = video_aspect_ratio;
+
+    video_size_t size;
+    size.height = height;
+
+    const double stretch = (double)ACTUALHEIGHT / SCREENHEIGHT;
+    size.actualheight =
+        (int)lround(correct_aspect_ratio ? height * stretch : height);
+    size.actualheight = (size.actualheight + 1) & ~1;
+
+    size.width = (int)lround((double)size.actualheight * ar.w / ar.h);
+    size.width &= ~1;
+
+    return size;
+}
+
 static void UpdateRender(void)
 {
     // When using SDL_LockTexture, the pixels made available for editing may not
@@ -703,7 +780,12 @@ static void UpdateRender(void)
     void *pixels;
     int dst_pitch;
 
-    SDL_LockTexture(texture, &src_rect, &pixels, &dst_pitch);
+    if (!SDL_LockTexture(texture, &src_rect, &pixels, &dst_pitch))
+    {
+        I_Printf(VB_ERROR, "UpdateRender: SDL_LockTexture failed: %s",
+                 SDL_GetError());
+        return;
+    }
 
     int h = src_rect.h;
     const int src_pitch = video.height;
@@ -723,136 +805,335 @@ static void UpdateRender(void)
     SDL_RenderTextureRotated(renderer, texture, &src_frect, &dst_frect, 90.0, NULL, SDL_FLIP_VERTICAL);
 }
 
-static uint64_t frametime_start, frametime_withoutpresent;
+static uint64_t frametime_start;
+
+// Dynamic resolution frame time: the work done between two presents, with the
+// present and the frame limiter's wait excluded, since both are padding that
+// says nothing about the load.
+static uint64_t drs_frame_us;
 
 static void ResetResolution(int height);
 static void ResetLogicalSize(void);
 
 #define DRS_FRAME_HISTORY 60
+#define DRS_MAX_RUNGS     16
+
+// Frame time thresholds, relative to the target refresh. The gap between the
+// downscale and upscale thresholds is the hysteresis that stops a rung from
+// being undone by measurement noise.
+#define DRS_DOWNSCALE_T1 1.10 // 10% over budget: one rung down
+#define DRS_DOWNSCALE_T2 1.60 // 60% over budget: two rungs down
+#define DRS_UPSCALE_T    0.70 // well under budget: one rung up
+#define DRS_SPIKE_CLAMP  3.00 // slower samples are treated as this slow
 
 typedef struct
 {
+    int heights[DRS_MAX_RUNGS]; // ascending, the last one is the player's own
+    SDL_Texture *textures[DRS_MAX_RUNGS];
+    int count;
+    int texture_count; // how many of the textures above are allocated
+    int current;
+
+    // what the rungs above were built for
+    int ladder_height;
+    int ladder_max_height;
+    int ladder_min_scale;
+    boolean ladder_square;
+    boolean ladder_valid;
+
     double history[DRS_FRAME_HISTORY];
     int history_index;
+    int history_count;
     int history_frames;
-    int cooldown_counter;
-    int cooldown_frames;
+    int cooldown;
 } drs_t;
 
 static drs_t drs;
 
+static void DRS_ResetHistory(void)
+{
+    drs.history_index = 0;
+    drs.history_count = 0;
+    drs.history_frames =
+        CLAMP((int)(targetrefresh / 2.0f), 2, DRS_FRAME_HISTORY);
+    drs.cooldown = drs.history_frames;
+    drs_frame_us = 0;
+}
+
 void I_ResetDRS(void)
 {
-    memset(drs.history, 0, sizeof(drs.history));
-    drs.history_index = 0;
-    drs.history_frames = MIN(DRS_FRAME_HISTORY, (int)(targetrefresh / 2.0f));
-    drs.cooldown_counter = 0;
-    drs.cooldown_frames = drs.history_frames;
-    drs_skip_frame = true;
+    DRS_ResetHistory();
+}
+
+static void DRS_DestroyTextures(void)
+{
+    // texture_count, not count: a ladder that got shorter must still free the
+    // textures of its former rungs.
+    for (int i = 0; i < drs.texture_count; ++i)
+    {
+        SDL_DestroyTexture(drs.textures[i]);
+        drs.textures[i] = NULL;
+    }
+
+    drs.texture_count = 0;
+    texture = NULL;
+}
+
+static SDL_Texture *CreateRungTexture(int height, int width)
+{
+    SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8,
+                                        SDL_TEXTUREACCESS_STREAMING, height,
+                                        width);
+    if (!tex)
+    {
+        I_Error("Failed to create texture: %s", SDL_GetError());
+    }
+
+    if (!SDL_SetTexturePalette(tex, palette))
+    {
+        I_Error("Failed to set palette: %s", SDL_GetError());
+    }
+
+    SDL_SetTextureScaleMode(tex, smooth_scaling ? SDL_SCALEMODE_PIXELART
+                                                : SDL_SCALEMODE_NEAREST);
+
+    return tex;
+}
+
+// One texture per rung, created up front: changing the resolution then only
+// swaps a pointer instead of allocating a streaming texture mid-game.
+static void DRS_CreateTextures(void)
+{
+    DRS_DestroyTextures();
+
+    for (int i = 0; i < drs.count; ++i)
+    {
+        const video_size_t size = CalcVideoSize(drs.heights[i]);
+        drs.textures[i] = CreateRungTexture(size.height, size.width);
+    }
+
+    drs.texture_count = drs.count;
+}
+
+static int DRS_IndexForHeight(int height)
+{
+    for (int i = 0; i < drs.count; ++i)
+    {
+        if (drs.heights[i] == height)
+        {
+            return i;
+        }
+    }
+
+    return drs.count - 1;
+}
+
+static void DRS_SyncRungTexture(int rung)
+{
+    const video_size_t size = CalcVideoSize(drs.heights[rung]);
+
+    if (!drs.textures[rung] || size.height != video.height
+        || size.width != video.width)
+    {
+        SDL_DestroyTexture(drs.textures[rung]);
+        drs.heights[rung] = video.height;
+        drs.textures[rung] = CreateRungTexture(video.height, video.width);
+        drs.texture_count = MAX(drs.texture_count, rung + 1);
+    }
+
+    drs.current = rung;
+    texture = drs.textures[rung];
+}
+
+static int DRS_MinScale(void)
+{
+    if (drs_min_scale > 0)
+    {
+        return CLAMP(drs_min_scale, 2, DRS_MAX_RUNGS);
+    }
+
+    // A 4K-class output (9 or more unscaled heights) implies a machine that
+    // should hold at least 3x, so do not degrade it any further.
+    return (max_height_adjusted / video.unscaledh >= 9) ? 3 : 2;
+}
+
+static boolean DRS_BuildLadder(void)
+{
+    if (drs.ladder_valid && drs.ladder_height == current_video_height
+        && drs.ladder_max_height == max_height_adjusted
+        && drs.ladder_min_scale == drs_min_scale
+        && drs.ladder_square == square_pixels)
+    {
+        return drs.count > 1;
+    }
+
+    drs.ladder_height = current_video_height;
+    drs.ladder_max_height = max_height_adjusted;
+    drs.ladder_min_scale = drs_min_scale;
+    drs.ladder_square = square_pixels;
+    drs.ladder_valid = true;
+
+    const int keep_height = drs.count ? drs.heights[drs.current] : -1;
+
+    drs.count = 0;
+
+    if (video.unscaledh > 0 && !square_pixels)
+    {
+        const int unit = video.unscaledh;
+        const int min_scale = DRS_MinScale();
+        const int max_scale = current_video_height / unit;
+
+        // Keep the ladder short: the rungs nearest the ceiling are the useful
+        // ones. One slot is reserved for the top rung below.
+        const int first_scale =
+            MAX(min_scale, max_scale - (DRS_MAX_RUNGS - 2));
+
+        for (int scale = first_scale; scale <= max_scale; ++scale)
+        {
+            const int height = scale * unit;
+
+            if (height != current_video_height)
+            {
+                drs.heights[drs.count++] = height;
+            }
+        }
+    }
+
+    // The player's resolution is always the top rung, even when it is not a
+    // whole multiple of the unscaled height.
+    if (drs.count < DRS_MAX_RUNGS
+        && (drs.count == 0 || drs.heights[drs.count - 1] != current_video_height))
+    {
+        drs.heights[drs.count++] = current_video_height;
+    }
+
+    drs.current = DRS_IndexForHeight(keep_height);
+
+    return drs.count > 1;
+}
+
+boolean I_DRSAvailable(void)
+{
+    return DRS_BuildLadder();
+}
+
+static double DRS_MedianFrameTime(void)
+{
+    double sorted[DRS_FRAME_HISTORY];
+    const int n = drs.history_frames;
+
+    memcpy(sorted, drs.history, n * sizeof(*sorted));
+
+    // Insertion sort: n is at most 60 and this runs once per decision, which
+    // is why the median is affordable here and the mean is not good enough.
+    for (int i = 1; i < n; ++i)
+    {
+        const double value = sorted[i];
+        int j = i - 1;
+
+        while (j >= 0 && sorted[j] > value)
+        {
+            sorted[j + 1] = sorted[j];
+            --j;
+        }
+        sorted[j + 1] = value;
+    }
+
+    return sorted[n / 2];
+}
+
+static void DRS_Apply(int rung)
+{
+    ResetResolution(drs.heights[rung]);
+    I_UpdateHudAnchoring();
+
+    DRS_SyncRungTexture(rung);
+
+    ResetLogicalSize();
 }
 
 void I_DynamicResolution(void)
 {
-    if (!dynamic_resolution || current_video_height <= DRS_MIN_HEIGHT
-        || frametime_withoutpresent == 0 || menuactive)
+    if (!dynamic_resolution || !screenvisible)
+    {
+        drs_frame_us = 0;
+        DRS_ResetHistory();
+        return;
+    }
+
+    if (menuactive)
+    {
+        // Do not measure the menu frame; start over once play resumes.
+        drs_frame_us = 0;
+        DRS_ResetHistory();
+        return;
+    }
+
+    if (!DRS_BuildLadder() || drs_frame_us == 0)
     {
         return;
     }
 
-    if (drs_skip_frame)
-    {
-        frametime_start = frametime_withoutpresent = 0;
-        drs_skip_frame = false;
-        return;
-    }
+    // The present is excluded from the measurement (see DRS above), and the
+    // limiter's own wait is excluded too: it is the work that has to fit.
+    const double target = 1.0 / targetrefresh;
 
-    if (drs.cooldown_counter > 0)
-    {
-        --drs.cooldown_counter;
-        return;
-    }
+    double actual = drs_frame_us / 1000000.0;
+    drs_frame_us = 0;
 
-    // 1.25 milliseconds for SDL render present
-    double target = (1.0 / targetrefresh) - 0.00125;
-    double actual = frametime_withoutpresent / 1000000.0;
+    // A single spike (level load, texture upload, alt-tab) must not drag the
+    // whole window down; anything slower is treated as equally bad.
+    if (actual > DRS_SPIKE_CLAMP * target)
+    {
+        actual = DRS_SPIKE_CLAMP * target;
+    }
 
     drs.history[drs.history_index] = actual;
     drs.history_index = (drs.history_index + 1) % drs.history_frames;
-    double total = 0;
-    for (int i = 0; i < drs.history_frames; ++i)
+    drs.history_count = MIN(drs.history_count + 1, drs.history_frames);
+
+    if (drs.cooldown > 0)
     {
-        total += drs.history[i];
+        --drs.cooldown;
+        return;
     }
-    const double avg_frame_time = total / drs.history_frames;
-    const double performance_ratio = avg_frame_time / target;
 
-    static boolean needs_upscale;
-
-    #define DRS_STEP         (video.unscaledh / 2)
-    #define DRS_DOWNSCALE_T1 1.08
-    #define DRS_DOWNSCALE_T2 1.2   // 20% over target -> 2x step
-    #define DRS_DOWNSCALE_T3 1.5   // 50% over target -> 3x step
-    #define DRS_UPSCALE_T1   0.6
-    #define DRS_UPSCALE_T2   0.4
-
-    int oldheight = video.height;
-    int newheight = 0;
-    int step_multipler = 1;
-
-    if (performance_ratio > DRS_DOWNSCALE_T1)
-    {
-        if (performance_ratio > DRS_DOWNSCALE_T3)
-        {
-            step_multipler = 3;
-        }
-        else if (performance_ratio > DRS_DOWNSCALE_T2)
-        {
-            step_multipler = 2;
-        }
-
-        newheight = MAX(DRS_MIN_HEIGHT, oldheight - DRS_STEP * step_multipler);
-    }
-    else if (performance_ratio < DRS_UPSCALE_T1 && needs_upscale)
-    {
-        if (performance_ratio < DRS_UPSCALE_T2)
-        {
-            step_multipler = 2;
-        }
-
-        newheight =
-            MIN(current_video_height, oldheight + DRS_STEP * step_multipler);
-    }
-    else
+    if (drs.history_count < drs.history_frames)
     {
         return;
     }
 
-    if (newheight < current_video_height)
+    const double ratio = DRS_MedianFrameTime() / target;
+    int rung = drs.current;
+
+    if (ratio > DRS_DOWNSCALE_T2)
     {
-        int mul = (newheight + (DRS_STEP - 1)) / DRS_STEP;
-        newheight = mul * DRS_STEP;
+        rung = MAX(0, rung - 2);
+    }
+    else if (ratio > DRS_DOWNSCALE_T1)
+    {
+        rung = MAX(0, rung - 1);
+    }
+    else if (ratio < DRS_UPSCALE_T)
+    {
+        rung = MIN(drs.count - 1, rung + 1);
     }
 
-    if (newheight == oldheight)
+    if (rung == drs.current)
     {
         return;
     }
 
-    needs_upscale = newheight < current_video_height;
+    const boolean upscale = rung > drs.current;
 
-    drs.cooldown_counter = drs.cooldown_frames;
+    DRS_Apply(rung);
 
-    if (newheight < oldheight)
+    // Give an upscaled rung a full extra window to prove itself, so a
+    // borderline case cannot bounce up and down on consecutive decisions.
+    if (upscale)
     {
-        VX_DecreaseMaxDist(step_multipler);
+        drs.cooldown *= 2;
     }
-    else
-    {
-        VX_IncreaseMaxDist(step_multipler);
-    }
-
-    ResetResolution(newheight);
-    ResetLogicalSize();
 }
 
 static void DrawDiskIcon(), RestoreDiskBackground();
@@ -897,12 +1178,15 @@ void I_FinishUpdate(void)
 
     DrawDiskIcon();
 
-    UpdateRender();
+    // Dynamic resolution frame time, see the drs_frame_us declaration.
+    const uint64_t frametime_end = I_GetTimeUS();
 
     if (frametime_start)
     {
-        frametime_withoutpresent = I_GetTimeUS() - frametime_start;
+        drs_frame_us = frametime_end - frametime_start;
     }
+
+    UpdateRender();
 
     SDL_RenderPresent(renderer);
 
@@ -1169,60 +1453,15 @@ void I_SetResolution(const resolution_scaling_t resolution)
     square_pixels = resolution.square;
 }
 
-typedef struct
-{
-    int w, h;
-} aspect_ratio_t;
-
-static aspect_ratio_t CurrentAspectRatio(void)
-{
-    int w, h;
-
-    switch (widescreen)
-    {
-        case RATIO_ORIG:
-            w = SCREENWIDTH;
-            h = unscaled_actualheight;
-            break;
-        case RATIO_AUTO:
-            w = max_width;
-            h = max_height;
-            break;
-        case RATIO_16_10:
-            w = 16;
-            h = 10;
-            break;
-        case RATIO_16_9:
-            w = 16;
-            h = 9;
-            break;
-        case RATIO_21_9:
-            w = 21;
-            h = 9;
-            break;
-        case RATIO_32_9:
-            w = 32;
-            h = 9;
-            break;
-        default:
-            w = 16;
-            h = 9;
-            break;
-    }
-
-    if (w > ASPECT_RATIO_MAX * h)
-    {
-        return (aspect_ratio_t){.w = 36, .h = 10};
-    }
-
-    return (aspect_ratio_t){.w = w, .h = h};
-}
-
 static void ResetResolution(int height)
 {
-    const aspect_ratio_t aspect_ratio = CurrentAspectRatio();
+    video_aspect_ratio = CurrentAspectRatio();
+    const aspect_ratio_t aspect_ratio = video_aspect_ratio;
 
-    video.unscaledw = unscaled_actualheight * aspect_ratio.w / aspect_ratio.h;
+    video.unscaledw =
+        (int)lround((double)unscaled_actualheight * aspect_ratio.w
+                    / aspect_ratio.h);
+    video.unscaledw &= ~1;
 
     // Support internal aspect ratios below 16:10
     if (video.unscaledw < SCREENWIDTH)
@@ -1241,15 +1480,17 @@ static void ResetResolution(int height)
         video.unscaledw = SCREENWIDTH;
     }
 
-    actualheight = correct_aspect_ratio ? (6 * height / 5) : height;
-    video.height = height;
+    const video_size_t size = CalcVideoSize(height);
 
-    video.width = actualheight * aspect_ratio.w / aspect_ratio.h;
-    video.width &= (int)~1;
+    actualheight = size.actualheight;
+    video.height = size.height;
+    video.width = size.width;
 
     video.deltaw = (video.unscaledw - NONWIDEWIDTH) / 2;
 
     adjust_aspect = video.aspect_v_factor != FRACUNIT;
+
+    VX_SetMaxDistForHeight(video.height, current_video_height);
 
     V_Init();
     R_InitVisplanesRes();
@@ -1260,9 +1501,10 @@ static void ResetResolution(int height)
 
     InitDiskFlash();
 
-    I_Printf(VB_DEBUG, "ResetResolution: %dx%d", video.width, video.height);
+    I_Printf(VB_DEBUG, "ResetResolution: %dx%d (presented %dx%d)", video.width,
+             video.height, video.width, actualheight);
 
-    drs_skip_frame = true;
+    DRS_ResetHistory();
 }
 
 static void ResetLogicalSize(void)
@@ -1377,8 +1619,6 @@ static void InitVideoParms(void)
         max_height = mode->h;
     }
 
-    default_video_height = MIN(DEFAULT_VIDEO_HEIGHT, MaxHeightNonSquare());
-
     // SDL may report native refresh rate as zero.
     display_refresh_rate = mode->refresh_rate;
 
@@ -1389,6 +1629,10 @@ static void InitVideoParms(void)
     widescreen = default_widescreen;
     grabmouse = default_grabmouse;
     ResetTargetRefresh();
+
+    // Resolve the resolution mode early: the dynamic resolution ladder and the
+    // menu state below depend on the clamped height and the maximum.
+    GetCurrentVideoHeight();
 
     if (M_CheckParm("-grabmouse"))
     {
@@ -1430,7 +1674,7 @@ static void InitVideoParms(void)
     }
 
     MN_OptionsUpdateFPSLimitItem();
-    MN_DisableItem(current_video_height <= DRS_MIN_HEIGHT, "dynamic_resolution");
+    MN_DisableItem(!I_DRSAvailable(), "dynamic_resolution");
 }
 
 static void InitGraphicsMode(void)
@@ -1577,26 +1821,11 @@ static int GetCurrentVideoHeight(void)
 
 static void CreateVideoBuffer(void)
 {
-    if (texture)
-    {
-        SDL_DestroyTexture(texture);
-    }
+    DRS_BuildLadder();
+    DRS_CreateTextures();
 
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8,
-                                SDL_TEXTUREACCESS_STREAMING,
-                                video.height, video.width);
-    if (!texture)
-    {
-        I_Error("Failed to create texture: %s", SDL_GetError());
-    }
-
-    if (!SDL_SetTexturePalette(texture, palette))
-    {
-        I_Error("Failed to set palette: %s", SDL_GetError());
-    }
-
-    SDL_SetTextureScaleMode(texture,
-        smooth_scaling ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_NEAREST);
+    drs.current = DRS_IndexForHeight(video.height);
+    DRS_SyncRungTexture(drs.current);
 
     if (I_VideoBuffer)
     {
@@ -1671,9 +1900,6 @@ void I_ResetScreen(void)
     CreateVideoBuffer();
     ResetLogicalSize();
     MN_ContainerRelayout();
-
-    SDL_SetTextureScaleMode(texture, smooth_scaling ? SDL_SCALEMODE_PIXELART
-                                                    : SDL_SCALEMODE_NEAREST);
 }
 
 void I_ShutdownGraphics(void)
@@ -1687,7 +1913,7 @@ void I_ShutdownGraphics(void)
 
     SetShowCursor(true);
 
-    SDL_DestroyTexture(texture);
+    DRS_DestroyTextures();
 
     if (!D_AllowEndDoom())
     {
@@ -1735,6 +1961,8 @@ void I_BindVideoVariables(void)
     BIND_BOOL(square_pixels, false,
         "Don't stretch vertical resolution (square pixels)");
     BIND_BOOL(dynamic_resolution, true, "Dynamic resolution");
+    BIND_NUM(drs_min_scale, 0, 0, 8,
+        "Lowest dynamic resolution scale (0 = Auto)");
     M_BindBool("correct_aspect_ratio", &default_correct_aspect_ratio, NULL,
         true, wad_no, "Aspect-ratio correction");
     BIND_BOOL(fullscreen, true, "Fullscreen");
