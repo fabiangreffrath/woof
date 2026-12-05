@@ -303,7 +303,6 @@ static void ValueFormat(const mn_item_t *item, char *buffer, int size)
 
     if (ItemIsFloat(item))
     {
-        const double value = OptionValueF(item);
         M_snprintf(number, sizeof(number), "%.*f", ValueFloatPrecision(item),
                    OptionValueF(item));
         ValueLimitDigits(number, ValueDisplaySize(item));
