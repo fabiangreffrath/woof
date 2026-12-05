@@ -2466,11 +2466,22 @@ void MN_ContainerDrawer(void)
     if (menu->flags & MN_MENU_BREAD_CRUMB_TITLE)
     {
         const int ring_pad = 1;
+        int items_height;
+
+        if (page->num_items < 10)
+        {
+            items_height = 14 * page->num_items - 1;
+            items_height = MIN(items_height, menu->viewport.h);
+        }
+        else
+        {
+            items_height = menu->viewport.h;
+        }
 
         V_ShadeRect(video.deltaw + menu->viewport.x - ring_pad,
                     menu->viewport.y - ring_pad,
                     menu->viewport.w + 8 + 2 * ring_pad,
-                    menu->viewport.h + 2 * ring_pad, SHADE_MENU_BG);
+                    items_height + 2 * ring_pad, SHADE_MENU_BG);
     }
 
     // Clip the item area plus the focus ring around it.
