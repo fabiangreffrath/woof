@@ -40,11 +40,13 @@
 #include "w_wad.h"
 #include "z_zone.h"
 
+int mn_fnt_h;
+byte mn_gray;
+byte mn_white;
+
 static mn_menu_t *active_menu;
 static int last_mouse_x;
 static int last_mouse_y;
-
-static int skull_x, skull_y;
 
 #define MN_MAX_DEPTH 8
 
@@ -104,8 +106,7 @@ byte MN_MenuColor(int cr, boolean shaded)
 
 void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out)
 {
-    const byte color =
-        strong ? MN_MenuColor(CR_WHITE, false) : MN_MenuColor(CR_BLACK, true);
+    const byte color = strong ? mn_white : mn_gray;
 
     x += video.deltaw;
 
@@ -1728,7 +1729,7 @@ static void DrawTabs(const mn_menu_t *menu)
         else if (i == menu->highlight_tab && menu_input == mouse_mode)
         {
             V_FillRect(video.deltaw + rect->x, rect->y, rect->w, rect->h,
-                       MN_MenuColor(CR_BLACK, true));
+                       mn_gray);
 
             MN_DrawStringCR(x + 4 * MN_PAD, y + (rect->h - mn_fnt_h) / 2,
                             xlat[CR_GRAY].table, xlat[CR_BRIGHT].table,
@@ -1779,14 +1780,10 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         int x = ctx->x;
         if (item->flags & MN_ITEM_SKULL_SAVELOAD)
         {
-            skull_x = x + 5;
-            skull_y = y + 5;
+            x += 5;
+            y += 5;
         }
-        else
-        {
-            skull_x = x;
-            skull_y = y;
-        }
+        MN_DrawSkull(x, y);
     }
 }
 
@@ -1796,8 +1793,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 static void DrawItemRing(const mn_draw_ctx_t *ctx, int top, int bottom,
                          boolean strong)
 {
-    const byte color =
-        strong ? MN_MenuColor(CR_WHITE, false) : MN_MenuColor(CR_BLACK, true);
+    const byte color = strong ? mn_white : mn_gray;
     const int left = ctx->x + video.deltaw - 1;
     const int right = ctx->x + video.deltaw + ctx->w;
 
@@ -2094,13 +2090,13 @@ static void DrawScrollbar(const mn_menu_t *menu)
                menu->scroll_track.y,
                menu->scroll_track.w - 2,
                menu->scroll_track.h,
-               MN_MenuColor(CR_BLACK, true));
+               mn_gray);
 
     V_FillRect(menu->scroll_thumb.x + video.deltaw,
                menu->scroll_thumb.y,
                menu->scroll_thumb.w - 2,
                menu->scroll_thumb.h,
-               MN_MenuColor(CR_WHITE, false));
+               mn_white);
 }
 
 // A key hint is either a button icon (gamepad help) or a text name (keyboard
@@ -2468,8 +2464,6 @@ void MN_ContainerDrawer(void)
     // Clip the item area plus the focus ring around it.
     const int focus = FocusMargin(menu);
 
-    skull_x = skull_y = 0;
-
     V_SetClipY(menu->viewport.y - focus,
                menu->viewport.y + menu->viewport.h + focus);
     DrawItems(menu);
@@ -2479,11 +2473,6 @@ void MN_ContainerDrawer(void)
     if (menu->pages[menu->page].draw)
     {
         menu->pages[menu->page].draw(menu, &menu->pages[menu->page]);
-    }
-
-    if (skull_x && skull_y)
-    {
-        MN_DrawSkull(skull_x, skull_y);
     }
 
     UpdateScrollbar(menu);

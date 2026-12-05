@@ -58,8 +58,6 @@
 #include "ws_stuff.h"
 #include "z_zone.h"
 
-int mn_fnt_h;
-
 static int ItemMin(const mn_item_t *item)
 {
     if (item->def && item->def->limit.min != UL)
@@ -722,7 +720,7 @@ static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
     if (mouse_pressed)
     {
         V_FillRect(video.deltaw + bg_x, ctx->y, CHOICE_ARROW_BG_W,
-                   item->height, MN_MenuColor(CR_WHITE, false));
+                   item->height, mn_white);
     }
     else
     {
@@ -1216,8 +1214,7 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
         if (pressed)
         {
-            V_FillRect(video.deltaw + x, ctx->y, seg_w, ctx->h,
-                       MN_MenuColor(CR_WHITE, false));
+            V_FillRect(video.deltaw + x, ctx->y, seg_w, ctx->h, mn_white);
         }
         else
         {
@@ -2000,7 +1997,10 @@ void MN_OptionsInit(void)
     MN_MultiplayerInit();
 
     MN_SetHUFontKerning();
-    mn_fnt_h = SHORT(hu_font[0]->height);
+    mn_fnt_h = MN_StringHeight("A");
+    mn_gray = V_GetNearestColor(PAL_GLOBAL, 108, 108, 108);
+    mn_white = V_GetNearestColor(PAL_GLOBAL, 211, 211, 211);
+
     hud_layout = MIN(10, screenblocks - 10);
 }
 
