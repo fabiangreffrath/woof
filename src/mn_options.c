@@ -15,6 +15,7 @@
 //  Configuration-backed items for the new options menu.
 //
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -176,7 +177,7 @@ static byte *ValueBaseColor(const mn_draw_ctx_t *ctx)
 
 static void DrawValueString(const mn_draw_ctx_t *ctx, const char *text)
 {
-    int y = ctx->y + (ctx->h - mn_fnt_h) / 2;
+    int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
     MN_DrawStringCR(ctx->value_x, y, ValueBaseColor(ctx), ValueColor(ctx),
                     text);
 }
@@ -187,8 +188,8 @@ static void DrawValueString(const mn_draw_ctx_t *ctx, const char *text)
 
 static void TitleDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
-    int x = ctx->x + MN_PAD;
-    int y = ctx->y + (ctx->h - mn_fnt_h) / 2;
+    int x = ctx->x + 2 * MN_PAD;
+    int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
     MN_DrawString(x, y, CR_GOLD, item->label);
 }
 
@@ -674,7 +675,8 @@ static void ChoiceDrawText(const mn_item_t *item, const choice_layout_t *l,
     if (!(item->flags & MN_ITEM_TWO_LINES))
     {
         MN_TruncateText(buffer, l->text_w);
-        y += MAX(0, (item->height - mn_fnt_h) / 2);
+        const int single_y = lroundf((item->height - MN_PAD - mn_fnt_h) * 0.5f);
+        y += MAX(0, single_y);
         MN_DrawStringCR(
             l->text_x + (l->text_w - MN_GetPixelWidth(buffer)) / 2, y,
             xlat[CR_GREEN].table, cr, buffer);
@@ -685,7 +687,9 @@ static void ChoiceDrawText(const mn_item_t *item, const choice_layout_t *l,
     const int draw_lines = MIN(num_lines, 2);
     int start = 0;
 
-    y += MAX(0, (item->height - draw_lines * mn_fnt_h) / 2);
+    const int multiple_y =
+        lroundf((item->height - MN_PAD - draw_lines * mn_fnt_h) * 0.5f);
+    y += MAX(0, multiple_y);
 
     for (int i = 0; i < draw_lines && buffer[start]; ++i)
     {
@@ -766,7 +770,7 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int value = OptionValue(item);
     const choice_layout_t l = ChoiceLayout(item);
     const int y = ctx->y;
-    const int arrow_y = y + (item->height - mn_fnt_h) / 2;
+    const int arrow_y = y + lroundf((item->height - mn_fnt_h) * 0.5f);
     const int arrow = ChoiceHoverArrow(item, ctx);
     byte *cr = ValueColor(ctx);
 
@@ -1023,7 +1027,7 @@ static void SliderDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int cr = (box_hover && !ctx->active) ? CR_GRAY : CR_GREEN;
 
     const int text_x = x + (SLIDER_VAL_W - MN_GetPixelWidth(buffer)) / 2;
-    const int text_y = y + (item->height - mn_fnt_h) / 2;
+    const int text_y = y + lroundf((item->height - mn_fnt_h) * 0.5f);
 
     MN_DrawStringCR(text_x, text_y,
                     ctx->active ? xlat[CR_BRIGHT].table : xlat[cr].table,
@@ -1125,7 +1129,7 @@ static void ActionDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     int x = ctx->x + MN_GetPixelWidth(item->label);
     int y = ctx->y;
     
-    y += (item->height - mn_fnt_h) / 2;
+    y += lroundf((item->height - mn_fnt_h) * 0.5f);
 
     byte *cr = ctx->disabled   ? cr_dark
                : ctx->selected ? xlat[CR_BRIGHT].table
@@ -1311,7 +1315,7 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
             else if (name)
             {
                 MN_DrawStringCR(x + (seg_w - MN_GetPixelWidth(name)) / 2,
-                                ctx->y + (ctx->h - mn_fnt_h) / 2,
+                                ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f),
                                 gray ? xlat[CR_GRAY].table
                                      : xlat[CR_GREEN].table,
                                 gray ? NULL : ValueColor(ctx), name);
