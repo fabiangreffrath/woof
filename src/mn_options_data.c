@@ -77,7 +77,7 @@
      .description = (desc)}
 
 #define MN_SLIDER_INTERNAL(label_, cfg_, get_choices_, choices_, num_choices_, \
-                           flags_, action_, suffix_, step_, dec_, desc_)       \
+                           flags_, action_, suffix_, step_, desc_)             \
     {.label = (label_),                                                        \
      .cfg = (cfg_),                                                            \
      .type = ItemType_Slider,                                                  \
@@ -86,36 +86,32 @@
      .num_choices = (num_choices_),                                            \
      .slider_size = MN_SLIDER_SIZE,                                            \
      .slider_step = (step_),                                                   \
-     .decimal_places = (dec_),                                                 \
      .flags = (flags_),                                                        \
      .action = (action_),                                                      \
      .suffix = (suffix_),                                                      \
      .description = (desc_)}
 
 #define MN_SLIDER(lbl, key, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, 0, 1, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, 0, desc)
 
 #define MN_SLIDER_STEP(lbl, key, step, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, step, 1, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, NULL, NULL, step, desc)
 
 #define MN_SLIDER_STEP_ACT(lbl, key, step, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, step, 1, desc)
-
-#define MN_SLIDER_STEP_ACT_DEC(lbl, key, step, dec, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, step, dec, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, step, desc)
 
 #define MN_SLIDER_ACT(lbl, key, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, 0, 1, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, NULL, 0, desc)
 
 #define MN_SLIDER_ACT_SUFFIX(lbl, key, act, sfx, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, sfx, 0, 1, desc)
+    MN_SLIDER_INTERNAL(lbl, key, NULL, NULL, 0, 0, act, sfx, 0, desc)
 
 #define MN_SLIDER_ACT_STR(lbl, key, strs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, 1, \
+    MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, \
                        desc)
 
 #define MN_SLIDER_ACT_DYN(lbl, key, getstrs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, 1, desc)
+    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, desc)
 
 static const char *window_mode_strings[] = {"Windowed", "Borderless"};
 static const char *widescreen_strings[] = {
@@ -512,21 +508,21 @@ static mn_item_t gamepad_items[] = {
     MN_CHOICE_ACT(
         "Stick Layout", "joy_stick_layout",
         layout_strings, MN_OptionsUpdateGamepad, NULL),
-    MN_SLIDER_STEP_ACT(
-        "Turn Speed", "joy_turn_speed", 5, I_ResetGamepad,
+    MN_SLIDER_ACT(
+        "Turn Speed", "joy_turn_speed", I_ResetGamepad,
         "Turn Speed\n\nHorizontal camera rotation speed."),
-    MN_SLIDER_STEP_ACT(
-        "Look Speed", "joy_look_speed", 5, I_ResetGamepad,
+    MN_SLIDER_ACT(
+        "Look Speed", "joy_look_speed", I_ResetGamepad,
         "Look Speed\n\nVertical camera rotation speed."),
     MN_TOGGLE_ACT(
         "  Invert Look", "joy_invert_look", I_ResetGamepad,
         "Invert Look\n\nInverts vertical camera look direction."),
-    MN_SLIDER_STEP_ACT(
-        "Extra Turn Speed", "joy_outer_turn_speed", 5,
+    MN_SLIDER_ACT(
+        "Extra Turn Speed", "joy_outer_turn_speed",
         MN_OptionsUpdateGamepad,
         "Extra Turn Speed\n\nAdditional turn speed when stick is at outer edge."),
-    MN_SLIDER_STEP_ACT_DEC(
-        "  Ramp Time", "joy_outer_ramp_time", 0.05, 2, I_ResetGamepad,
+    MN_SLIDER_STEP_ACT(
+        "  Ramp Time", "joy_outer_ramp_time", 0.05, I_ResetGamepad,
         "Extra Ramp Time\n\nTime to reach extra turn speed at outer edge."),
     MN_SLIDER_STEP_ACT(
         "Response Curve", "joy_camera_curve", 0.1, I_ResetGamepad,

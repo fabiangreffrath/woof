@@ -108,7 +108,6 @@ struct mn_item_s
         int choice_size;
     };
     double slider_step; // 0 = item-type default
-    int decimal_places;
     int offset;
     mn_item_flags_t flags;
     const char *description;
