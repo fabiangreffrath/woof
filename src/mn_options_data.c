@@ -114,9 +114,8 @@
     MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, 1, \
                        desc)
 
-#define MN_SLIDER_ACT_DYN_DEFER(lbl, key, getstrs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, MN_ITEM_DEFER_ACTION, \
-                       act, NULL, 0, 1, desc)
+#define MN_SLIDER_ACT_DYN(lbl, key, getstrs, act, desc) \
+    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, 1, desc)
 
 static const char *window_mode_strings[] = {"Windowed", "Borderless"};
 static const char *widescreen_strings[] = {
@@ -140,7 +139,7 @@ static mn_item_t video_general_items[] = {
         window_mode_strings, MN_OptionsUpdateFullscreen,
         "Window Mode\n\nWindowed: Runs in a resizable window.\n\n"
         "Borderless: Fullscreen borderless window."),
-    MN_SLIDER_ACT_DYN_DEFER(
+    MN_SLIDER_ACT_DYN(
         "Resolution Scale", "resolution_scale",
         MN_GetResolutionScaleStrings, MN_OptionsUpdateResolutionScale,
         "Resolution Scale\n\nScales the internal rendering resolution.\nLower "
@@ -509,7 +508,6 @@ static mn_item_t gamepad_items[] = {
      .choice_size = MN_CHOICE_SIZE + 4,
      .offset = 4 * 8,
      .action = MN_OptionsUpdateGamepadDevice,
-     .flags = MN_ITEM_DEFER_ACTION,
      .description = "Device\n\nSelects the active gamepad device."},
     MN_CHOICE_ACT(
         "Stick Layout", "joy_stick_layout",
