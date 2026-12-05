@@ -70,6 +70,7 @@ void MN_OptionsUpdateGamepadDevice(void);
 void MN_OptionsUpdateGamepad(void);
 void MN_OptionsUpdateRumble(void);
 void MN_OptionsUpdateGyroAiming(void);
+void MN_OptionsUpdateGyroOrientation(void);
 void MN_OptionsUpdateGyroAcceleration(void);
 void MN_OptionsUpdateAllGamepadItems(void);
 

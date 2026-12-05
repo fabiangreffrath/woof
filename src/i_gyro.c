@@ -277,6 +277,11 @@ boolean I_GyroEnabled(void)
     return gyro_enable;
 }
 
+boolean I_GyroLocalSpace(void)
+{
+    return (gyro_space == SPACE_LOCAL);
+}
+
 boolean I_GyroAcceleration(void)
 {
     return (gyro_acceleration - 1.0) > 1.0e-6;

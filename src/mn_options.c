@@ -15,6 +15,7 @@
 //  Configuration-backed items for the new options menu.
 //
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -174,7 +175,7 @@ static byte *ValueBaseColor(const mn_draw_ctx_t *ctx)
 
 static void DrawValueString(const mn_draw_ctx_t *ctx, const char *text)
 {
-    int y = ctx->y + (ctx->h - mn_fnt_h) / 2;
+    int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
     MN_DrawStringCR(ctx->value_x, y, ValueBaseColor(ctx), ValueColor(ctx),
                     text);
 }
@@ -185,8 +186,8 @@ static void DrawValueString(const mn_draw_ctx_t *ctx, const char *text)
 
 static void TitleDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
-    int x = ctx->x + MN_PAD;
-    int y = ctx->y + (ctx->h - mn_fnt_h) / 2;
+    int x = ctx->x + 2 * MN_PAD;
+    int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
     MN_DrawString(x, y, CR_GOLD, item->label);
 }
 
@@ -302,6 +303,7 @@ static void ValueFormat(const mn_item_t *item, char *buffer, int size)
 
     if (ItemIsFloat(item))
     {
+        const double value = OptionValueF(item);
         M_snprintf(number, sizeof(number), "%.*f", ValueFloatPrecision(item),
                    OptionValueF(item));
         ValueLimitDigits(number, ValueDisplaySize(item));
@@ -738,7 +740,8 @@ static void ChoiceDrawText(const mn_item_t *item, const choice_layout_t *l,
     if (!(item->flags & MN_ITEM_TWO_LINES))
     {
         MN_TruncateText(buffer, l->text_w);
-        y += MAX(0, (item->height - mn_fnt_h) / 2);
+        const int single_y = lroundf((item->height - MN_PAD - mn_fnt_h) * 0.5f);
+        y += MAX(0, single_y);
         MN_DrawStringCR(
             l->text_x + (l->text_w - MN_GetPixelWidth(buffer)) / 2, y,
             xlat[CR_GREEN].table, cr, buffer);
@@ -749,7 +752,9 @@ static void ChoiceDrawText(const mn_item_t *item, const choice_layout_t *l,
     const int draw_lines = MIN(num_lines, 2);
     int start = 0;
 
-    y += MAX(0, (item->height - draw_lines * mn_fnt_h) / 2);
+    const int multiple_y =
+        lroundf((item->height - MN_PAD - draw_lines * mn_fnt_h) * 0.5f);
+    y += MAX(0, multiple_y);
 
     for (int i = 0; i < draw_lines && buffer[start]; ++i)
     {
@@ -830,7 +835,7 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int value = OptionValue(item);
     const choice_layout_t l = ChoiceLayout(item);
     const int y = ctx->y;
-    const int arrow_y = y + (item->height - mn_fnt_h) / 2;
+    const int arrow_y = y + lroundf((item->height - mn_fnt_h) * 0.5f);
     const int arrow = ChoiceHoverArrow(item, ctx);
     byte *cr = ValueColor(ctx);
 
@@ -947,7 +952,12 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
     // dragging past either end reaches the extreme value.
     const int rel = CLAMP(mouse_x - video.deltaw - bar_x, 0, bar_w);
 
-    const double value = min + rel * (max - min) / bar_w;
+    double value = min + rel * (max - min) / bar_w;
+
+    if (item->slider_step > 0)
+    {
+        value = lround(value / item->slider_step) * item->slider_step;
+    }
 
     if (is_float)
     {
@@ -955,7 +965,7 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
     }
     else
     {
-        OptionSetValue(item, (int)value);
+        OptionSetValue(item, lround(value));
     }
 }
 
@@ -1131,16 +1141,22 @@ static boolean SliderRespond(mn_item_t *item, menu_action_t action, int ch)
 
     const boolean right = (action & MENU_RIGHT);
     const double step = SliderStep(item, right);
+    const boolean is_float = ItemIsFloat(item);
+    double value = is_float ? OptionValueF(item) : OptionValue(item);
+    value += (right ? step : -step);
 
-    if (ItemIsFloat(item))
+    if (item->slider_step > 0)
     {
-        OptionSetValueF(item, OptionValueF(item) + (right ? step : -step));
+        value = lround(value / item->slider_step) * item->slider_step;
+    }
+
+    if (is_float)
+    {
+        OptionSetValueF(item, value);
     }
     else
     {
-        const int istep = (int)step;
-
-        OptionSetValue(item, OptionValue(item) + (right ? istep : -istep));
+        OptionSetValue(item, lround(value));
     }
 
     return true;
@@ -1180,7 +1196,7 @@ static void ActionDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     int x = ctx->x + MN_GetPixelWidth(item->label);
     int y = ctx->y;
     
-    y += (item->height - mn_fnt_h) / 2;
+    y += lroundf((item->height - mn_fnt_h) * 0.5f);
 
     byte *cr = ctx->disabled   ? cr_dark
                : ctx->selected ? xlat[CR_BRIGHT].table
@@ -1365,7 +1381,7 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
             else if (name)
             {
                 MN_DrawStringCR(x + (seg_w - MN_GetPixelWidth(name)) / 2,
-                                ctx->y + (ctx->h - mn_fnt_h) / 2,
+                                ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f),
                                 gray ? xlat[CR_GRAY].table
                                      : xlat[CR_GREEN].table,
                                 gray ? NULL : ValueColor(ctx), name);
@@ -1812,6 +1828,7 @@ static void UpdateGyroItems(void)
 {
     const boolean gamepad = (I_UseGamepad() && I_GamepadEnabled());
     const boolean gyro = (I_GyroEnabled() && I_GyroSupported());
+    const boolean local_roll = (gamepad && gyro && I_GyroLocalSpace());
     const boolean acceleration = (gamepad && gyro && I_GyroAcceleration());
     const boolean condition = (!gamepad || !gyro);
 
@@ -1823,6 +1840,7 @@ static void UpdateGyroItems(void)
                    "gyro_steadying_threshold", "gyro_smoothing_threshold");
     MN_DisableItem(!acceleration, "gyro_accel_min_threshold",
                    "gyro_accel_max_threshold");
+    MN_DisableItem(!local_roll, "gyro_local_roll");
 }
 
 void MN_OptionsUpdateGyroAiming(void)
@@ -1830,6 +1848,12 @@ void MN_OptionsUpdateGyroAiming(void)
     UpdateGamepadItems();
     UpdateGyroItems();
     I_SetSensorsEnabled(I_GyroEnabled());
+    I_ResetGamepad();
+}
+
+void MN_OptionsUpdateGyroOrientation(void)
+{
+    UpdateGyroItems();
     I_ResetGamepad();
 }
 
