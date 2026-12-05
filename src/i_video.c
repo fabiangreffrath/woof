@@ -83,7 +83,7 @@ static int drs_min_scale; // lowest dynamic resolution scale (0 = auto)
 int current_video_height;
 static int default_current_video_height;
 static int GetCurrentVideoHeight(void);
-boolean square_pixels;
+boolean square_pixels = false;
 
 boolean uncapped;
 static boolean default_uncapped;
@@ -714,36 +714,47 @@ static aspect_ratio_t CurrentAspectRatio(void)
 {
     int w, h;
 
-    switch (widescreen)
+    if (square_pixels && max_width > 0 && max_height > 0)
     {
-        case RATIO_ORIG:
-            w = SCREENWIDTH;
-            h = unscaled_actualheight;
-            break;
-        case RATIO_AUTO:
-            w = max_width;
-            h = max_height;
-            break;
-        case RATIO_16_10:
-            w = 16;
-            h = 10;
-            break;
-        case RATIO_16_9:
-            w = 16;
-            h = 9;
-            break;
-        case RATIO_21_9:
-            w = 21;
-            h = 9;
-            break;
-        case RATIO_32_9:
-            w = 32;
-            h = 9;
-            break;
-        default:
-            w = 16;
-            h = 9;
-            break;
+        // Native rendering follows the display, whatever the widescreen
+        // setting says: the framebuffer is the monitor, so the unscaled layout
+        // has to use the monitor's aspect or the image comes out stretched.
+        w = max_width;
+        h = max_height;
+    }
+    else
+    {
+        switch (widescreen)
+        {
+            case RATIO_ORIG:
+                w = SCREENWIDTH;
+                h = unscaled_actualheight;
+                break;
+            case RATIO_AUTO:
+                w = max_width;
+                h = max_height;
+                break;
+            case RATIO_16_10:
+                w = 16;
+                h = 10;
+                break;
+            case RATIO_16_9:
+                w = 16;
+                h = 9;
+                break;
+            case RATIO_21_9:
+                w = 21;
+                h = 9;
+                break;
+            case RATIO_32_9:
+                w = 32;
+                h = 9;
+                break;
+            default:
+                w = 16;
+                h = 9;
+                break;
+        }
     }
 
     if (w > ASPECT_RATIO_MAX * h)
@@ -754,6 +765,17 @@ static aspect_ratio_t CurrentAspectRatio(void)
     return (aspect_ratio_t){.w = w, .h = h};
 }
 
+// Nearest even integer. Masking off the low bit always rounds down, which
+// squeezes the aspect ratio by up to a pixel; rounding to nearest is unbiased.
+static int RoundEven(double value)
+{
+    return 2 * (int)lround(value / 2.0);
+}
+
+// The one place where a render size is derived from a height. Rungs are whole
+// multiples of the unscaled screen height, and every size is a whole multiple
+// of the 1x size, so the image keeps the same proportions at every step and
+// the centered destination rect never moves when the resolution changes.
 static video_size_t CalcVideoSize(int height)
 {
     const aspect_ratio_t ar = video_aspect_ratio;
@@ -761,13 +783,36 @@ static video_size_t CalcVideoSize(int height)
     video_size_t size;
     size.height = height;
 
-    const double stretch = (double)ACTUALHEIGHT / SCREENHEIGHT;
-    size.actualheight =
-        (int)lround(correct_aspect_ratio ? height * stretch : height);
-    size.actualheight = (size.actualheight + 1) & ~1;
+    // Native square pixels are strictly the display mode: no aspect math and
+    // no rounding, so the framebuffer maps 1:1 onto the monitor.
+    if (square_pixels && max_width > 0 && max_height > 0)
+    {
+        size.height = max_height;
+        size.actualheight = max_height;
+        size.width = max_width;
+        return size;
+    }
 
-    size.width = (int)lround((double)size.actualheight * ar.w / ar.h);
-    size.width &= ~1;
+    const int unit = video.unscaledh;              // 200 normally
+    const int base_height = unscaled_actualheight; // 240 when aspect-corrected
+
+    if (unit > 0 && base_height > 0 && height > 0 && height % unit == 0)
+    {
+        const int scale = height / unit;
+        const int base_width = RoundEven((double)base_height * ar.w / ar.h);
+
+        size.actualheight = scale * base_height;
+        size.width = scale * base_width;
+        return size;
+    }
+
+    // Off-grid height, only reachable from a hand-edited config: fall back to a
+    // single rounding of the exact ratio.
+    const double stretch =
+        (unit > 0 && base_height > 0) ? (double)base_height / unit : 1.0;
+
+    size.actualheight = RoundEven(height * stretch);
+    size.width = RoundEven((double)size.actualheight * ar.w / ar.h);
 
     return size;
 }
@@ -1459,9 +1504,8 @@ static void ResetResolution(int height)
     const aspect_ratio_t aspect_ratio = video_aspect_ratio;
 
     video.unscaledw =
-        (int)lround((double)unscaled_actualheight * aspect_ratio.w
-                    / aspect_ratio.h);
-    video.unscaledw &= ~1;
+        RoundEven((double)unscaled_actualheight * aspect_ratio.w
+                  / aspect_ratio.h);
 
     // Support internal aspect ratios below 16:10
     if (video.unscaledw < SCREENWIDTH)
@@ -1741,47 +1785,52 @@ static void InitGraphicsMode(void)
 
 const res_scale_t *I_GetResolutionScaling(void)
 {
-    static res_scale_t *resolution_list = NULL;
+    static res_scale_t *list = NULL;
 
-    if (!resolution_list)
+    if (list)
     {
-        array_push(resolution_list, ((res_scale_t){SCREENHEIGHT, false}));
-
-        if (SCREENHEIGHT * 2 >= MaxHeightNonSquare())
-        {
-            // The maximum height is abnormally low;
-            // try adding one more resolution to match it
-            if (SCREENHEIGHT < MaxHeightNonSquare())
-            {
-                array_push(resolution_list,
-                    ((res_scale_t){MaxHeightNonSquare(), false}));
-            }
-
-            return resolution_list;
-        }
-
-        // Resolutions with stretched pixels
-        for (int i = 0; ; i++)
-        {
-            int height = SCREENHEIGHT * 2 + SCREENHEIGHT * i;
-
-            if (height >= MaxHeightNonSquare())
-            {
-                break;
-            }
-
-            array_push(resolution_list, ((res_scale_t){height, false}));
-        }
-
-        // Single resolution with square pixels (native)
-        array_push(resolution_list, ((res_scale_t){max_height, true}));
+        return list;
     }
 
-    return resolution_list;
+    array_push(list, ((res_scale_t){SCREENHEIGHT, false}));
+
+    if (SCREENHEIGHT * 2 >= MaxHeightNonSquare())
+    {
+        // The maximum height is abnormally low;
+        // try adding one more resolution to match it
+        if (SCREENHEIGHT < MaxHeightNonSquare())
+        {
+            array_push(list, ((res_scale_t){MaxHeightNonSquare(), false}));
+        }
+
+        return list;
+    }
+
+    // Resolutions with stretched pixels
+    for (int height = SCREENHEIGHT * 2; ; height += SCREENHEIGHT)
+    {
+        if (height >= MaxHeightNonSquare())
+        {
+            break;
+        }
+
+        array_push(list, ((res_scale_t){height, false}));
+    }
+
+    // Single resolution with square pixels (native)
+    array_push(list, ((res_scale_t){max_height, true}));
+
+    return list;
 }
 
 static int GetCurrentVideoHeight(void)
 {
+    if (current_video_height == max_height)
+    {
+        // Native rendering is always the display mode.
+        square_pixels = true;
+    }
+
     if (default_correct_aspect_ratio && square_pixels)
     {
         correct_aspect_ratio = false;
@@ -1956,8 +2005,6 @@ void I_BindVideoVariables(void)
     M_BindNum("current_video_height", &default_current_video_height,
               &current_video_height, DEFAULT_VIDEO_HEIGHT, SCREENHEIGHT,
               UL, wad_no, "Vertical resolution");
-    BIND_BOOL(square_pixels, false,
-        "Don't stretch vertical resolution (square pixels)");
     BIND_BOOL(dynamic_resolution, true, "Dynamic resolution");
     BIND_NUM(drs_min_scale, 0, 0, 8,
         "Lowest dynamic resolution scale (0 = Auto)");
