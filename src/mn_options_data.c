@@ -545,7 +545,7 @@ static mn_item_t gamepad_items[] = {
 
 static const char *gyro_space_strings[] = {"Local", "Player"};
 
-static const char *gyro_local_roll_strings[] = {"Off", "On", "Player"};
+static const char *gyro_local_roll_strings[] = {"Off", "On", "Invert"};
 
 static const char *gyro_action_strings[] = {
     "None",
@@ -576,7 +576,7 @@ static mn_item_t gyro_items[] = {
                   gyro_stick_effect_strings, I_ResetGamepad, NULL),
     MN_CHOICE_ACT(
         "Orientation", "gyro_space",
-        gyro_space_strings, I_ResetGamepad,
+        gyro_space_strings, MN_OptionsUpdateGyroOrientation,
         "Gyro Orientation\n\nLocal: Relative to controller orientation.\n\n"
         "Player: Relative to player view direction."),
     MN_CHOICE_ACT(

@@ -1762,6 +1762,7 @@ static void UpdateGyroItems(void)
 {
     const boolean gamepad = (I_UseGamepad() && I_GamepadEnabled());
     const boolean gyro = (I_GyroEnabled() && I_GyroSupported());
+    const boolean local_roll = (gamepad && gyro && I_GyroLocalSpace());
     const boolean acceleration = (gamepad && gyro && I_GyroAcceleration());
     const boolean condition = (!gamepad || !gyro);
 
@@ -1773,6 +1774,7 @@ static void UpdateGyroItems(void)
                    "gyro_steadying_threshold", "gyro_smoothing_threshold");
     MN_DisableItem(!acceleration, "gyro_accel_min_threshold",
                    "gyro_accel_max_threshold");
+    MN_DisableItem(!local_roll, "gyro_local_roll");
 }
 
 void MN_OptionsUpdateGyroAiming(void)
@@ -1780,6 +1782,12 @@ void MN_OptionsUpdateGyroAiming(void)
     UpdateGamepadItems();
     UpdateGyroItems();
     I_SetSensorsEnabled(I_GyroEnabled());
+    I_ResetGamepad();
+}
+
+void MN_OptionsUpdateGyroOrientation(void)
+{
+    UpdateGyroItems();
     I_ResetGamepad();
 }
 
