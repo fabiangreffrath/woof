@@ -287,6 +287,26 @@ void R_RenderMaskedSegRange(drawseg_t *ds, int x1, int x2)
 #define HEIGHTBITS 12
 #define HEIGHTUNIT (1 << HEIGHTBITS)
 
+static inline rend_fixed_t FixedToHeightUnits(fixed_t x)
+{
+  return x >> (FRACBITS - HEIGHTBITS);
+}
+
+static inline rend_fixed_t IntToHeightUnits(int x)
+{
+  return x << HEIGHTBITS;
+}
+
+static inline int HeightUnitsToInt(rend_fixed_t x)
+{
+  return x >> HEIGHTBITS;
+}
+
+static inline int HeightUnitsToIntCeil(rend_fixed_t x)
+{
+  return HeightUnitsToInt(x + HEIGHTUNIT-1);
+}
+
 static THREADLOCAL boolean didsolidcol; // True if at least one column was marked solid
 
 static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
@@ -300,7 +320,7 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
       const fixed_t fracscale = RendFixedToFixed(rw_scale);
 
       // mark floor / ceiling areas
-      int yh, yl = (int)((topfrac+HEIGHTUNIT-1)>>HEIGHTBITS);
+      int yh, yl = HeightUnitsToIntCeil(topfrac);
 
       // no space above wall?
       int bottom, top = ceilingclip[rw_x]+1;
@@ -327,7 +347,7 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
             }
         }
 
-      yh = (int)(bottomfrac>>HEIGHTBITS);
+      yh = HeightUnitsToInt(bottomfrac);
 
       bottom = floorclip[rw_x]-1;
       if (yh > bottom)
@@ -383,7 +403,7 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
           if (toptexture)
             {
               // top wall
-              int mid = (int)(pixhigh>>HEIGHTBITS);
+              int mid = HeightUnitsToInt(pixhigh);
               pixhigh += pixhighstep;
 
               if (mid >= floorclip[rw_x])
@@ -413,7 +433,7 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
           if (bottomtexture)          // bottom wall
             {
-              int mid = (int)((pixlow+HEIGHTUNIT-1)>>HEIGHTBITS);
+              int mid = HeightUnitsToIntCeil(pixlow);
               pixlow += pixlowstep;
 
               // no space above wall?
@@ -819,12 +839,9 @@ void R_StoreWallRange(const int start, const int stop,
 
   // calculate incremental stepping values for texture edges
 
-  const rend_fixed_t segcentery =
-    IntToRendFixed(centery) >> (RENDFRACBITS - HEIGHTBITS);
-  const rend_fixed_t rworldtop =
-    FixedToRendFixed(worldtop) >> (RENDFRACBITS - HEIGHTBITS);
-  const rend_fixed_t rworldbottom =
-    FixedToRendFixed(worldbottom) >> (RENDFRACBITS - HEIGHTBITS);
+  const rend_fixed_t segcentery = IntToHeightUnits(centery);
+  const rend_fixed_t rworldtop = FixedToHeightUnits(worldtop);
+  const rend_fixed_t rworldbottom = FixedToHeightUnits(worldbottom);
 
   // [Alaux] The top and bottom parameters need the same treatment as scale (see above)
   const rend_fixed_t worldscale = rw_scalestep ? scale1 : rw_scale;
@@ -841,8 +858,7 @@ void R_StoreWallRange(const int start, const int stop,
     {
       if (worldhigh < worldtop)
         {
-          const rend_fixed_t rworldhigh =
-            FixedToRendFixed(worldhigh) >> (RENDFRACBITS - HEIGHTBITS);
+          const rend_fixed_t rworldhigh = FixedToHeightUnits(worldhigh);
 
           pixhighstep = -RendFixedMul(rw_scalestep, rworldhigh);
           pixhigh = segcentery - RendFixedMul(rworldhigh, worldscale);
@@ -850,8 +866,7 @@ void R_StoreWallRange(const int start, const int stop,
         }
       if (worldlow > worldbottom)
         {
-          const rend_fixed_t rworldlow =
-            FixedToRendFixed(worldlow) >> (RENDFRACBITS - HEIGHTBITS);
+          const rend_fixed_t rworldlow = FixedToHeightUnits(worldlow);
 
           pixlowstep = -RendFixedMul(rw_scalestep, rworldlow);
           pixlow = segcentery - RendFixedMul(rworldlow, worldscale);
