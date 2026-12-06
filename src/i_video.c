@@ -1404,8 +1404,8 @@ static void InitVideoParms(void)
     }
     else
     {
-        max_width = mode->w;
-        max_height = mode->h;
+        max_width = mode->w * mode->pixel_density;
+        max_height = mode->h * mode->pixel_density;
     }
 
     // SDL may report native refresh rate as zero.
