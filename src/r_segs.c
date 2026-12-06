@@ -561,16 +561,20 @@ void R_StoreWallRange(const int start, const int stop,
   // and use the step between them to calculate the scales at the edges
   // of the slice of wall that this slab is going to draw
 
+  const int deltastart = start - wallstart;
+
+  const rend_fixed_t scale1 =
+    FixedToRendFixed(R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstart]));
+
   if (stop > start)
     {
-      const rend_fixed_t
-        scale1 = FixedToRendFixed(R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstart])),
-        scale2 = FixedToRendFixed(R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstop]));
+      const rend_fixed_t scale2 =
+        FixedToRendFixed(R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstop]));
 
       ds_p->scalestep = rw_scalestep =
         (scale2 - scale1) / (wallstop - wallstart);
 
-      rw_scale = scale1 + rw_scalestep * (start - wallstart);
+      rw_scale = scale1 + rw_scalestep * deltastart;
 
       ds_p->scale1 = RendFixedToFixed(rw_scale);
       ds_p->scale2 = RendFixedToFixed(scale2 - rw_scalestep * (wallstop - stop));
@@ -822,11 +826,16 @@ void R_StoreWallRange(const int start, const int stop,
   const rend_fixed_t rworldbottom =
     FixedToRendFixed(worldbottom) >> (RENDFRACBITS - HEIGHTBITS);
 
+  // [Alaux] The top and bottom parameters need the same treatment as scale (see above)
+  const rend_fixed_t worldscale = rw_scalestep ? scale1 : rw_scale;
+
   topstep = -RendFixedMul(rw_scalestep, rworldtop);
-  topfrac = segcentery - RendFixedMul(rworldtop, rw_scale);
+  topfrac = segcentery - RendFixedMul(rworldtop, worldscale);
+  topfrac += topstep * deltastart;
 
   bottomstep = -RendFixedMul(rw_scalestep, rworldbottom);
-  bottomfrac = segcentery - RendFixedMul(rworldbottom, rw_scale);
+  bottomfrac = segcentery - RendFixedMul(rworldbottom, worldscale);
+  bottomfrac += bottomstep * deltastart;
 
   if (backsector)
     {
@@ -835,16 +844,18 @@ void R_StoreWallRange(const int start, const int stop,
           const rend_fixed_t rworldhigh =
             FixedToRendFixed(worldhigh) >> (RENDFRACBITS - HEIGHTBITS);
 
-          pixhigh = segcentery - RendFixedMul(rworldhigh, rw_scale);
           pixhighstep = -RendFixedMul(rw_scalestep, rworldhigh);
+          pixhigh = segcentery - RendFixedMul(rworldhigh, worldscale);
+          pixhigh += pixhighstep * deltastart;
         }
       if (worldlow > worldbottom)
         {
           const rend_fixed_t rworldlow =
             FixedToRendFixed(worldlow) >> (RENDFRACBITS - HEIGHTBITS);
 
-          pixlow = segcentery - RendFixedMul(rworldlow, rw_scale);
           pixlowstep = -RendFixedMul(rw_scalestep, rworldlow);
+          pixlow = segcentery - RendFixedMul(rworldlow, worldscale);
+          pixlow += pixlowstep * deltastart;
         }
     }
 
