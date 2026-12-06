@@ -1581,7 +1581,7 @@ void MN_GetResolutionScaleStrings(mn_item_t *item)
 void MN_OptionsUpdateResolutionScale(void)
 {
     I_SetResolution(resolution_scale + 1);
-    MN_DisableItem(!I_DRSAvailable(), "dynamic_resolution");
+    MN_DisableItem(!I_DRSAvailable(), "fpstarget_idx");
     resetneeded = true;
 }
 
@@ -1590,16 +1590,58 @@ void MN_OptionsUpdateFullscreen(void)
     toggle_fullscreen = true;
 }
 
-void MN_OptionsUpdateFPSLimit(void)
+static int fpstarget_idx, fpslimit_idx;
+
+static const char **FramerateStrings(const char *off_label, const char ***cache)
 {
-    setrefreshneeded = true;
+    if (*cache)
+    {
+        return *cache;
+    }
+
+    array_push(*cache, off_label);
+
+    for (int i = 0; i < framerate_list_size; ++i)
+    {
+        char buf[16];
+        M_snprintf(buf, sizeof(buf), "%d", framerate_list[i]);
+        array_push(*cache, M_StringDuplicate(buf));
+    }
+
+    return *cache;
 }
 
-void MN_OptionsUpdateFPSLimitItem(void)
+void MN_GetFramerateTargetStrings(mn_item_t *item)
 {
-    MN_DisableItem(!uncapped, "fpslimit");
-    G_ClearInput();
-    G_UpdateAngleFunctions();
+    static const char **strings;
+
+    item->choices = FramerateStrings("Off", &strings);
+    item->num_choices = array_size(strings);
+}
+
+void MN_GetFramerateLimitStrings(mn_item_t *item)
+{
+    static const char **strings;
+
+    item->choices = FramerateStrings("Unlimited", &strings);
+    item->num_choices = array_size(strings);
+}
+
+void MN_OptionsUpdateFramerate(void)
+{
+    const int limit = fpslimit_idx ? framerate_list[fpslimit_idx - 1] : 0;
+    const int target = fpstarget_idx ? framerate_list[fpstarget_idx - 1] : 0;
+
+    if ((target > 0) != (framerate_target > 0))
+    {
+        // Turning dynamic resolution on or off has to restore the configured
+        // resolution instead of leaving the last rung in place.
+        resetneeded = true;
+    }
+
+    framerate_limit = limit;
+    framerate_target = target;
+    setrefreshneeded = true;
 }
 
 void MN_OptionsUpdateFOV(void)
@@ -2050,7 +2092,7 @@ void MN_OptionsInit(void)
     mn_gray = V_GetNearestColor(PAL_GLOBAL, 108, 108, 108);
     mn_white = V_GetNearestColor(PAL_GLOBAL, 211, 211, 211);
 
-    const int res_idx = I_GetCurrentResolutionMul() - 1;
+    const int res_idx = I_GetConfiguredResolutionMul() - 1;
     resolution_scale = I_IsNativeResolution() ? res_idx + 1 : res_idx;
 
     hud_layout = MIN(10, screenblocks - 10);
@@ -2065,6 +2107,8 @@ void MN_BindOptionsVariables(void)
     BIND_NUM_MENU(resolution_scale, 0, UL);
     BIND_NUM_MENU(freelook_mode, FREELOOK_OFF, FREELOOK_DIRECT_AIM);
     BIND_NUM_MENU(hud_layout, 0, UL);
+    BIND_NUM_MENU(fpslimit_idx, 0, UL);
+    BIND_NUM_MENU(fpstarget_idx, 0, UL);
 
     BIND_BOOL(menu_pause_demos, false,
         "Pause demo loop while menu is open");

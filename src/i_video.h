@@ -31,8 +31,21 @@
 
 const char **I_GetResolutionScaleStrings(void);
 boolean I_IsNativeResolution(void);
+int I_GetConfiguredResolutionMul(void);
 int I_GetCurrentResolutionMul(void);
 void I_SetResolution(const int mul);
+
+typedef struct
+{
+    int height;
+    int width;
+    int actualheight; // presented height, 6/5 of the buffer height if corrected
+} video_size_t;
+
+video_size_t I_CalcVideoSize(int height);
+struct SDL_Texture *I_CreateVideoTexture(int height, int width);
+void I_ApplyRenderHeight(int height);
+void I_SetRenderTexture(struct SDL_Texture *tex);
 
 extern boolean adjust_aspect;
 
@@ -54,12 +67,11 @@ void I_ToggleVsync(void); // [JN] Calls native SDL vsync toggle
 
 void I_DynamicResolution(void);
 void I_ResetDRS(void);
-
-// Whether dynamic resolution has anything to choose from in the current mode:
-// it only applies to the post-process (texture-stretched) aspect correction.
 boolean I_DRSAvailable(void);
 
-extern int default_video_height;
+extern const int framerate_list[];
+extern const int framerate_list_size;
+extern int framerate_limit, framerate_target;
 
 extern boolean uncapped;
 extern int fps;
@@ -73,8 +85,8 @@ extern boolean screenvisible;
 
 boolean I_WritePNGfile(char *filename); // [FG] screenshots in PNG format
 
-void *I_GetSDLWindow(void);
-void *I_GetSDLRenderer(void);
+struct SDL_Window *I_GetSDLWindow(void);
+struct SDL_Renderer *I_GetSDLRenderer(void);
 
 void I_InitWindowIcon(void);
 

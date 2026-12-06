@@ -65,6 +65,15 @@
      .action = (act),                           \
      .description = (desc)}
 
+#define MN_CHOICE_ACT_DYN(lbl, key, getstrs, act, desc) \
+    {.label = (lbl),                                    \
+     .cfg = (key),                                      \
+     .type = ItemType_Choice,                           \
+     .get_choices = (getstrs),                          \
+     .choice_size = MN_CHOICE_SIZE,                     \
+     .action = (act),                                   \
+     .description = (desc)}
+
 #define MN_CHOICE_ACT_DEFER(lbl, key, strs, act, desc) \
     {.label = (lbl),                                   \
      .cfg = (key),                                     \
@@ -136,38 +145,32 @@ static mn_item_t video_general_items[] = {
         window_mode_strings, MN_OptionsUpdateFullscreen,
         "Window Mode\n\nWindowed: Runs in a resizable window.\n\n"
         "Borderless: Fullscreen borderless window."),
-    {.label = "Resolution Scale",
-     .cfg = "resolution_scale",
-     .type = ItemType_Choice,
-     .get_choices = MN_GetResolutionScaleStrings,
-     .choice_size = MN_CHOICE_SIZE,
-     .action = MN_OptionsUpdateResolutionScale,
-     .description = "Resolution Scale\n\n"
-        "Scales the internal rendering resolution.\n"
-        "Lower values improve performance."},
-    MN_TOGGLE_ACT(
-        "  Dynamic Resolution", "dynamic_resolution", MN_OptionsResetVideo,
-        "Dynamic Resolution\n\nAutomatically adjusts resolution "
-        "scale to maintain target FPS."),
+    MN_CHOICE_ACT(
+        "Aspect Ratio", "widescreen",
+        widescreen_strings, MN_OptionsResetVideo,
+        "Aspect Ratio\n\nAuto: Detects from resolution."),
+    MN_CHOICE_ACT_DYN(
+        "Resolution Scale", "resolution_scale",
+        MN_GetResolutionScaleStrings, MN_OptionsUpdateResolutionScale,
+        "Resolution Scale\n\nScales the internal rendering resolution.\n"
+        "Lower values improve performance."),
+    MN_CHOICE_ACT_DYN(
+        "Framerate Target", "fpstarget_idx",
+        MN_GetFramerateTargetStrings, MN_OptionsUpdateFramerate,
+        "Framerate Target\n\n"
+        "Target frame rate for Dynamic Resolution scaling."),
+    MN_CHOICE_ACT_DYN(
+        "Framerate Limit", "fpslimit_idx",
+        MN_GetFramerateLimitStrings, MN_OptionsUpdateFramerate,
+        "Framerate Limit\n\nSets the maximum frame rate limit."),
     MN_CHOICE_ACT(
         "Pixel Scaling", "smooth_scaling",
         pixel_scaling_strings, MN_OptionsResetVideo,
         "Pixel Scaling\n\nSharp: Preserves details, but may look uneven.\n\n"
         "Smooth: Even pixels, but may look softer."),
-    MN_CHOICE_ACT(
-        "Aspect Ratio", "widescreen",
-        widescreen_strings, MN_OptionsResetVideo,
-        "Aspect Ratio\n\nAuto: Detects from resolution."),
     MN_TOGGLE_ACT(
         "VSync", "use_vsync", I_ToggleVsync,
         "VSync\n\nSynchronizes frame rate with monitor refresh rate."),
-    MN_TOGGLE_ACT(
-        "Uncapped FPS", "uncapped", MN_OptionsUpdateFPSLimit,
-        "Uncapped FPS\n\nRemoves the original frame rate limit 35 FPS."),
-    MN_NUMBER_ACT(
-        "Target FPS", "fpslimit", NULL, MN_OptionsUpdateFPSLimit,
-        "Target FPS\n\nSets the maximum frame rate limit.\n\n"
-        "Target frame rate for Dynamic Resolution scaling."),
     MN_TITLE("Preferences"),
     MN_SLIDER_ACT(
         "Field of View", "fov", MN_OptionsUpdateFOV,
