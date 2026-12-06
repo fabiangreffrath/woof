@@ -1613,9 +1613,9 @@ void R_BindRenderVariables(void)
     M_BindNum(
         "render_contexts", &num_render_contexts, NULL, 0, 0,
         MAX_RENDER_CONTEXTS, wad_no,
-        "Parallel render contexts (0 = one per CPU core, 1 = single-threaded)");
+        "Parallel render contexts (0 = One per CPU thread, 1 = Single-threaded)");
     BIND_BOOL(render_loadbalancing, true,
-              "Load-balance render contexts by previous frame times");
+        "Load-balance render contexts by previous frame times");
 }
 
 //----------------------------------------------------------------------------

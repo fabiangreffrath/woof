@@ -2095,6 +2095,18 @@ void MN_OptionsInit(void)
     const int res_idx = I_GetConfiguredResolutionMul() - 1;
     resolution_scale = I_IsNativeResolution() ? res_idx + 1 : res_idx;
 
+    for (int i = 0; i < framerate_list_size; ++i)
+    {
+        if (framerate_target == framerate_list[i])
+        {
+            fpstarget_idx = i + 1;
+        }
+        if (framerate_limit == framerate_list[i])
+        {
+            fpslimit_idx = i + 1;
+        }
+    }
+
     hud_layout = MIN(10, screenblocks - 10);
 }
 
