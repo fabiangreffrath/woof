@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "d_event.h"
+#include "doomdef.h"
 #include "doomkeys.h"
 #include "doomstat.h"
 #include "doomtype.h"
@@ -1573,41 +1574,14 @@ static int resolution_scale;
 
 void MN_GetResolutionScaleStrings(mn_item_t *item)
 {
-    const res_scale_t *list = I_GetResolutionScaling();
-    const int num_res = array_size(list);
-
-    resolution_scale = 0;
-
-    for (int i = 0; i < num_res; ++i)
-    {
-        char buf[16];
-        if (i < num_res - 1)
-        {
-            M_snprintf(buf, sizeof(buf), "%dx", i + 1);
-        }
-        else
-        {
-            M_StringCopy(buf, "Native", sizeof(buf));
-        }
-        array_push(item->choices, M_StringDuplicate(buf));
-
-        if (list[i].height == current_video_height)
-        {
-            resolution_scale = i;
-        }
-    }
-
+    item->choices = I_GetResolutionScaleStrings();
     item->num_choices = array_size(item->choices);
 }
 
 void MN_OptionsUpdateResolutionScale(void)
 {
-    const res_scale_t *const list = I_GetResolutionScaling();
-
-    I_SetResolution(list[resolution_scale]);
-
+    I_SetResolution(resolution_scale + 1);
     MN_DisableItem(!I_DRSAvailable(), "dynamic_resolution");
-
     resetneeded = true;
 }
 
@@ -2075,6 +2049,9 @@ void MN_OptionsInit(void)
     mn_fnt_h = MN_StringHeight("A");
     mn_gray = V_GetNearestColor(PAL_GLOBAL, 108, 108, 108);
     mn_white = V_GetNearestColor(PAL_GLOBAL, 211, 211, 211);
+
+    const int res_idx = I_GetCurrentResolutionMul() - 1;
+    resolution_scale = I_IsNativeResolution() ? res_idx + 1 : res_idx;
 
     hud_layout = MIN(10, screenblocks - 10);
 }

@@ -24,7 +24,6 @@
 #include "m_misc.h"
 #include "st_sbardef.h"
 #include "st_widgets.h"
-#include "v_video.h"
 
 boolean hud_command_history;
 int hud_command_history_size;

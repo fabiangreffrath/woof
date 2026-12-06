@@ -29,14 +29,10 @@
 #define FOV_MAX          120
 #define ASPECT_RATIO_MAX 3.6 // Up to 32:9 aspect ratio.
 
-typedef struct
-{
-    int height;
-    boolean square;
-} res_scale_t;
-
-const res_scale_t *I_GetResolutionScaling(void);
-void I_SetResolution(res_scale_t resolution);
+const char **I_GetResolutionScaleStrings(void);
+boolean I_IsNativeResolution(void);
+int I_GetCurrentResolutionMul(void);
+void I_SetResolution(const int mul);
 
 extern boolean adjust_aspect;
 
@@ -65,9 +61,6 @@ boolean I_DRSAvailable(void);
 
 extern int default_video_height;
 
-extern int current_video_height;
-extern boolean square_pixels;
-extern boolean dynamic_resolution;
 extern boolean uncapped;
 extern int fps;
 extern int custom_fov;    // Custom FOV set by the player.

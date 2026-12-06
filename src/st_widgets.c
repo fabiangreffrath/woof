@@ -58,6 +58,9 @@ widgetstate_t hud_widget_font;
 static boolean hud_map_announce;
 boolean message_colorized;
 
+static boolean hud_fps;
+static boolean hud_render_stats;
+
 //jff 2/16/98 hud supported automap colors added
 int hudcolor_titl;  // color range of automap level title
 int hudcolor_xyco;  // color range of new coords on automap
@@ -563,7 +566,7 @@ static void UpdateFPS(sbe_widget_t *widget, player_t *player)
 {
     ST_ClearLines(widget);
 
-    if (!(player->cheats & CF_SHOWFPS))
+    if (!(player->cheats & CF_SHOWFPS) && !hud_fps)
     {
         return;
     }
@@ -580,18 +583,28 @@ static void UpdateRate(sbe_widget_t *widget, player_t *player)
 {
     ST_ClearLines(widget);
 
-    if (!(player->cheats & CF_RENDERSTATS))
+    if (!(player->cheats & CF_RENDERSTATS) && !hud_render_stats)
     {
         return;
     }
 
     static char line1[80];
-    M_snprintf(line1, sizeof(line1),
-               "%sSprites %4d Segs %4d Visplanes %4d   "
-               "%sFPS %3d %dx%d",
-               xlat[CR_GRAY].str, rendered_vissprites, rendered_segs,
-               rendered_visplanes, xlat[CR_GREEN].str, fps, video.width,
-               video.height);
+    if (I_IsNativeResolution())
+    {
+        M_snprintf(line1, sizeof(line1),
+            GRAY_S "Sprites %4d Segs %4d Visplanes %4d   "
+            GREEN_S "FPS %3d %dx%d %dT",
+            rendered_vissprites, rendered_segs, rendered_visplanes,
+            fps, video.width, video.height, R_ActiveContexts());
+    }
+    else
+    {
+        M_snprintf(line1, sizeof(line1),
+            GRAY_S "Sprites %4d Segs %4d Visplanes %4d   "
+            GREEN_S "FPS %3d %dx %dT",
+            rendered_vissprites, rendered_segs, rendered_visplanes,
+            fps, I_GetCurrentResolutionMul(), R_ActiveContexts());
+    }
     ST_AddLine(widget, line1);
 
     if (voxels_rendering)
@@ -802,6 +815,8 @@ void ST_BindHUDVariables(void)
         "Hide empty commands from command history widget");
     BIND_BOOL(hud_time_use, false,
         "Show split time when pressing the use-button");
+    BIND_BOOL(hud_fps, false, "Show FPS widget");
+    BIND_BOOL(hud_render_stats, false, "Show render stats widget");
     BIND_NUM(hud_widget_font, HUD_WIDGET_AUTOMAP, HUD_WIDGET_OFF, HUD_WIDGET_ALWAYS,
         "Use standard Doom font for widgets (1 = On automap; 2 = On HUD; 3 "
         "= Always)");

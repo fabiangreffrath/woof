@@ -80,10 +80,10 @@ static int drs_min_scale; // lowest dynamic resolution scale (0 = auto)
 
 #define DEFAULT_VIDEO_HEIGHT (SCREENHEIGHT * 3)
 
-int current_video_height;
+static int current_video_height;
 static int default_current_video_height;
 static int GetCurrentVideoHeight(void);
-boolean square_pixels = false;
+static boolean square_pixels;
 
 boolean uncapped;
 static boolean default_uncapped;
@@ -1492,10 +1492,11 @@ static void SetWindowPosition(void)
     SDL_SyncWindow(screen);
 }
 
-void I_SetResolution(const res_scale_t resolution)
+void I_SetResolution(const int mul)
 {
-    current_video_height = resolution.height;
-    square_pixels = resolution.square;
+    int height = clampi(mul * SCREENHEIGHT, SCREENHEIGHT, max_height);
+    current_video_height = height;
+    square_pixels = (height == max_height);
 }
 
 static void ResetResolution(int height)
@@ -1544,9 +1545,6 @@ static void ResetResolution(int height)
     AM_ResetScreenSize();
 
     InitDiskFlash();
-
-    I_Printf(VB_DEBUG, "ResetResolution: %dx%d (presented %dx%d)", video.width,
-             video.height, video.width, actualheight);
 
     DRS_ResetHistory();
 }
@@ -1783,44 +1781,35 @@ static void InitGraphicsMode(void)
     UpdateLimiter();
 }
 
-const res_scale_t *I_GetResolutionScaling(void)
+const char **I_GetResolutionScaleStrings(void)
 {
-    static res_scale_t *list = NULL;
+    static const char **strings;
 
-    if (list)
+    if (strings)
     {
-        return list;
+        return strings;
     }
 
-    array_push(list, ((res_scale_t){SCREENHEIGHT, false}));
-
-    if (SCREENHEIGHT * 2 >= MaxHeightNonSquare())
+    for (int height = SCREENHEIGHT; height < max_height; height += SCREENHEIGHT)
     {
-        // The maximum height is abnormally low;
-        // try adding one more resolution to match it
-        if (SCREENHEIGHT < MaxHeightNonSquare())
-        {
-            array_push(list, ((res_scale_t){MaxHeightNonSquare(), false}));
-        }
-
-        return list;
+        char buf[8];
+        M_snprintf(buf, sizeof(buf), "%ix", height / SCREENHEIGHT);
+        array_push(strings, M_StringDuplicate(buf));
     }
 
-    // Resolutions with stretched pixels
-    for (int height = SCREENHEIGHT * 2; ; height += SCREENHEIGHT)
-    {
-        if (height >= MaxHeightNonSquare())
-        {
-            break;
-        }
+    array_push(strings, "Native");
 
-        array_push(list, ((res_scale_t){height, false}));
-    }
+    return strings;
+}
 
-    // Single resolution with square pixels (native)
-    array_push(list, ((res_scale_t){max_height, true}));
+boolean I_IsNativeResolution(void)
+{
+    return current_video_height == max_height;
+}
 
-    return list;
+int I_GetCurrentResolutionMul(void)
+{
+    return current_video_height / SCREENHEIGHT;
 }
 
 static int GetCurrentVideoHeight(void)

@@ -710,7 +710,9 @@ static mn_item_t hud_items[] = {
     MN_TOGGLE_ACT(
         "Command History", "hud_command_history", HU_ResetCommandHistory,
         "Command History\n\nDisplays recent commands on screen."),
-    // !!! TODO Demo progress, Speedometer, Render Stats, Framerate
+    MN_TOGGLE("Render Stats", "hud_render_stats", NULL),
+    MN_TOGGLE("Framerate", "hud_fps", NULL),
+    // !!! TODO Demo progress, Speedometer
 };
 
 static const char *crosshair_target_strings[] = {"Off", "Highlight", "Health"};
