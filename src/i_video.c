@@ -722,47 +722,36 @@ static aspect_ratio_t CurrentAspectRatio(void)
 {
     int w, h;
 
-    if (square_pixels && max_width > 0 && max_height > 0)
+    switch (widescreen)
     {
-        // Native rendering follows the display, whatever the widescreen
-        // setting says: the framebuffer is the monitor, so the unscaled layout
-        // has to use the monitor's aspect or the image comes out stretched.
-        w = max_width;
-        h = max_height;
-    }
-    else
-    {
-        switch (widescreen)
-        {
-            case RATIO_ORIG:
-                w = SCREENWIDTH;
-                h = unscaled_actualheight;
-                break;
-            case RATIO_AUTO:
-                w = max_width;
-                h = max_height;
-                break;
-            case RATIO_16_10:
-                w = 16;
-                h = 10;
-                break;
-            case RATIO_16_9:
-                w = 16;
-                h = 9;
-                break;
-            case RATIO_21_9:
-                w = 21;
-                h = 9;
-                break;
-            case RATIO_32_9:
-                w = 32;
-                h = 9;
-                break;
-            default:
-                w = 16;
-                h = 9;
-                break;
-        }
+        case RATIO_ORIG:
+            w = SCREENWIDTH;
+            h = unscaled_actualheight;
+            break;
+        case RATIO_AUTO:
+            w = max_width;
+            h = max_height;
+            break;
+        case RATIO_16_10:
+            w = 16;
+            h = 10;
+            break;
+        case RATIO_16_9:
+            w = 16;
+            h = 9;
+            break;
+        case RATIO_21_9:
+            w = 21;
+            h = 9;
+            break;
+        case RATIO_32_9:
+            w = 32;
+            h = 9;
+            break;
+        default:
+            w = 16;
+            h = 9;
+            break;
     }
 
     if (w > ASPECT_RATIO_MAX * h)
@@ -790,13 +779,33 @@ video_size_t I_CalcVideoSize(int height)
     video_size_t size;
     size.height = height;
 
-    // Native square pixels are strictly the display mode: no aspect math and
-    // no rounding, so the framebuffer maps 1:1 onto the monitor.
+    // Native square pixels map 1:1 onto the output, so the framebuffer is the
+    // largest area with the chosen aspect ratio that fits the display. For
+    // "auto" that is exactly the monitor resolution, left untouched.
     if (square_pixels && max_width > 0 && max_height > 0)
     {
-        size.height = max_height;
-        size.actualheight = max_height;
-        size.width = max_width;
+        int w, h;
+
+        if (ar.w * max_height == ar.h * max_width)
+        {
+            w = max_width;
+            h = max_height;
+        }
+        else
+        {
+            h = max_height;
+            w = RoundEven((double)h * ar.w / ar.h);
+
+            if (w > max_width)
+            {
+                w = max_width & ~1;
+                h = RoundEven((double)w * ar.h / ar.w);
+            }
+        }
+
+        size.height = h;
+        size.actualheight = h;
+        size.width = w;
         return size;
     }
 
@@ -1562,7 +1571,9 @@ const char **I_GetResolutionScaleStrings(void)
 
 boolean I_IsNativeResolution(void)
 {
-    return video.height == max_height;
+    // Not "video.height == max_height": with a fixed aspect ratio the native
+    // buffer can be shorter than the display (letterboxed at 1:1).
+    return square_pixels;
 }
 
 int I_GetCurrentResolutionMul(void)

@@ -1582,6 +1582,11 @@ void MN_OptionsUpdateResolutionScale(void)
 {
     I_SetResolution(resolution_scale + 1);
     MN_DisableItem(!I_DRSAvailable(), "fpstarget_idx");
+
+    // Whether dynamic resolution has any rungs at all decides how the framerate
+    // choices interact, so the video menu has to pick up the new lists.
+    MN_BindMenu(&video_menu);
+
     resetneeded = true;
 }
 
@@ -1663,9 +1668,15 @@ static int ValueIndex(const int *values, int count, int value)
 }
 
 // Brings both items in line with the settings: the limit can never sit below
-// the target, and with vsync nothing above the refresh rate is offered.
+// the target while dynamic resolution can act on it, and with vsync nothing
+// above the refresh rate is offered.
 static void UpdateFramerateMenus(void)
 {
+    // Without rungs to choose from the target does nothing, so it must not
+    // restrict the limit either.
+    const boolean drs = I_DRSAvailable();
+    const int floor = drs ? framerate_target : 0;
+
     BuildRates();
 
     framerate_target = SnapRate(framerate_target);
@@ -1686,7 +1697,7 @@ static void UpdateFramerateMenus(void)
 
     for (int i = 0; i < rate_count; ++i)
     {
-        if (rates[i] < framerate_target)
+        if (rates[i] < floor)
         {
             continue;
         }
@@ -1703,7 +1714,8 @@ static void UpdateFramerateMenus(void)
     if (framerate_limit != 0)
     {
         // The target sets the floor: a lower limit makes it unreachable.
-        framerate_limit = MAX(SnapRate(framerate_limit), framerate_target);
+        framerate_limit = drs ? MAX(SnapRate(framerate_limit), floor)
+                              : SnapRate(framerate_limit);
     }
 
     fpstarget_idx = ValueIndex(target_values, target_count, framerate_target);
