@@ -2569,8 +2569,8 @@ void MN_ContainerDrawer(void)
 
     V_SetClipY(menu->viewport.y - focus,
                menu->viewport.y + menu->viewport.h + focus);
-    DrawItems(menu);
     DrawHints(menu);
+    DrawItems(menu);
     V_ResetClipY();
 
     if (menu->pages[menu->page].draw)

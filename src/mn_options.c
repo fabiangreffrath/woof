@@ -875,9 +875,20 @@ static void ChoiceDrawCrosshair(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     }
 
     patch_t *patch = V_CachePatchName(crosshair_lumps[hud_crosshair], PU_CACHE);
-    int x = item->draw_value_x - SHORT(patch->width) / 2 - 16;
-    int y = ctx->y + (item->height - SHORT(patch->height)) / 2;
-    V_DrawPatchTranslated(x, y, patch, xlat[hud_crosshair_color].table);
+    byte *cr = xlat[hud_crosshair_color].table;
+
+    mn_menu_t *menu = MN_ContainerGetCurrentMenu();
+    mrect_t *rect = &menu->hint_rect;
+
+    int w = V_ScaleX(SHORT(patch->width));
+    int h = V_ScaleY(SHORT(patch->height));
+    w = (double)w * hud_crosshair_size;
+    h = (double)h * hud_crosshair_size;
+    int x = V_ScaleX(video.deltaw + rect->x);
+    int y = V_ScaleY(rect->y);
+    x += (V_ScaleX(rect->w) - w) / 2;
+    y += (V_ScaleY(rect->h) - h) / 2;
+    V_DrawPatchScaled(x, y, w, h, NULL, cr, patch);
 }
 
 static boolean ChoiceRespond(mn_item_t *item, menu_action_t action, int ch)

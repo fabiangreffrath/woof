@@ -2534,6 +2534,7 @@ void ST_BindSTSVariables(void)
               "Percent of ammo for yellow-to-green transition");
 
     BIND_NUM(hud_crosshair, 0, 0, HU_CROSSHAIRS - 1, "Crosshair");
+    BIND_FLOAT(hud_crosshair_size, 1.0, 0.5, 10.0, "Crosshair size");
     BIND_BOOL(hud_crosshair_health, false,
               "Change crosshair color based on player health");
     BIND_NUM(hud_crosshair_target, 0, 0, 2,

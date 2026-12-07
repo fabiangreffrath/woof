@@ -72,6 +72,7 @@ typedef struct
 
     fixed_t frac;
     fixed_t step;
+    fixed_t phase;
 
     const byte *source;
 } patch_column_t;
@@ -116,7 +117,7 @@ static void DrawPatchColumn(const patch_column_t *patchcol)
 
     pixel_t *dest = V_ADDRESS(dest_screen, patchcol->x, patchcol->y1);
     const fixed_t fracstep = patchcol->step;
-    fixed_t frac = patchcol->frac + ((patchcol->y1 * fracstep) & FRACMASK);
+    fixed_t frac = patchcol->frac + patchcol->phase;
     const byte *source = patchcol->source;
 
     while (count >= 2)
@@ -154,7 +155,7 @@ static void DrawPatchColumnTR(const patch_column_t *patchcol)
 
     pixel_t *dest = V_ADDRESS(dest_screen, patchcol->x, patchcol->y1);
     const fixed_t fracstep = patchcol->step;
-    fixed_t frac = patchcol->frac + ((patchcol->y1 * fracstep) & FRACMASK);
+    fixed_t frac = patchcol->frac + patchcol->phase;
     const byte *source = patchcol->source;
 
     while (count >= 2)
@@ -192,7 +193,7 @@ static void DrawPatchColumnTRTR(const patch_column_t *patchcol)
 
     pixel_t *dest = V_ADDRESS(dest_screen, patchcol->x, patchcol->y1);
     const fixed_t fracstep = patchcol->step;
-    fixed_t frac = patchcol->frac + ((patchcol->y1 * fracstep) & FRACMASK);
+    fixed_t frac = patchcol->frac + patchcol->phase;
     const byte *source = patchcol->source;
 
     while (count >= 2)
@@ -230,7 +231,7 @@ static void DrawPatchColumnTL(const patch_column_t *patchcol)
 
     pixel_t *dest = V_ADDRESS(dest_screen, patchcol->x, patchcol->y1);
     const fixed_t fracstep = patchcol->step;
-    fixed_t frac = patchcol->frac + ((patchcol->y1 * fracstep) & FRACMASK);
+    fixed_t frac = patchcol->frac + patchcol->phase;
     const byte *source = patchcol->source;
 
     while (count >= 2)
@@ -268,7 +269,7 @@ static void DrawPatchColumnTRTL(const patch_column_t *patchcol)
 
     pixel_t *dest = V_ADDRESS(dest_screen, patchcol->x, patchcol->y1);
     const fixed_t fracstep = patchcol->step;
-    fixed_t frac = patchcol->frac + ((patchcol->y1 * fracstep) & FRACMASK);
+    fixed_t frac = patchcol->frac + patchcol->phase;
     const byte *source = patchcol->source;
 
     while (count >= 2)
@@ -353,6 +354,7 @@ static void DrawMaskedColumn(patch_column_t *patchcol, const int ytop,
         if (patchcol->y1 <= patchcol->y2 && patchcol->y2 < video.height)
         {
             patchcol->source = (byte *)column + 3;
+            patchcol->phase = (patchcol->y1 * patchcol->step) & FRACMASK;
             drawcolfunc(patchcol);
         }
     }
@@ -491,6 +493,107 @@ static inline void DrawPatchInternal(int x, int y, int xoffset, int yoffset,
     dc_tranmap = main_tranmap;
     translation = NULL;
     translation2 = NULL;
+}
+
+// Stretches the patch to fill the rect, sampling it with nearest-neighbour.
+static void DrawPatchScaledInternal(int x, int y, int width, int height,
+                                    const byte *trans, const byte *xlat1,
+                                    const patch_t *patch)
+{
+    const int patch_width = SHORT(patch->width);
+    const int patch_height = SHORT(patch->height);
+
+    if (patch_width <= 0 || patch_height <= 0 || width <= 0 || height <= 0)
+    {
+        return;
+    }
+
+    dc_tranmap = trans;
+    translation = xlat1;
+    translation2 = NULL;
+
+    drawcolfunc = (xlat1 && trans) ? DrawPatchColumnTRTL
+                : (xlat1)          ? DrawPatchColumnTR
+                : (trans)          ? DrawPatchColumnTL
+                                   : DrawPatchColumn;
+
+    const int clip_y1 = y1lookup[clip_top];
+    const int clip_y2 = y1lookup[clip_bottom];
+
+    const int x_start = MAX(x, 0);
+    const int x_end = MIN(x + width, video.width);
+    const int y_start = MAX(MAX(y, 0), clip_y1);
+    const int y_end = MIN(MIN(y + height, video.height), clip_y2);
+
+    if (x_start < x_end && y_start < y_end)
+    {
+        const fixed_t xstep = IntToFixed(patch_width) / width + 1;
+        const fixed_t ystep = IntToFixed(patch_height) / height + 1;
+
+        patch_column_t patchcol = {0};
+        patchcol.step = ystep;
+        patchcol.phase = 0;
+
+        const int tex_first = ((x_start - x) * xstep) >> FRACBITS;
+        const int tex_last = ((x_end - 1 - x) * xstep) >> FRACBITS;
+
+        for (int tex = MAX(tex_first, 0);
+             tex <= MIN(tex_last, patch_width - 1); ++tex)
+        {
+            // Dest columns whose sampled source column is tex.
+            const int dx1 =
+                MAX(x + (tex * FRACUNIT + xstep - 1) / xstep, x_start);
+            const int dx2 =
+                MIN(x + ((tex + 1) * FRACUNIT + xstep - 1) / xstep - 1, x_end - 1);
+
+            if (dx1 > dx2)
+            {
+                continue;
+            }
+
+            const column_t *column =
+                (column_t *)((byte *)patch + LONG(patch->columnofs[tex]));
+
+            for (; column->topdelta != 0xff;
+                 column = (column_t *)((byte *)column + column->length + 4))
+            {
+                const int t = column->topdelta;
+                const int len = column->length;
+
+                // Dest rows whose sampled source row belongs to this post.
+                const int d1 = (t * FRACUNIT + ystep - 1) / ystep;
+                const int d2 = ((t + len) * FRACUNIT + ystep - 1) / ystep - 1;
+
+                patchcol.y1 = MAX(y + d1, y_start);
+                patchcol.y2 = MIN(y + d2, y_end - 1);
+
+                if (patchcol.y1 > patchcol.y2)
+                {
+                    continue;
+                }
+
+                patchcol.frac = (patchcol.y1 - y) * ystep - (t << FRACBITS);
+                patchcol.source = (byte *)column + 3;
+
+                for (int dx = dx1; dx <= dx2; dx++)
+                {
+                    patchcol.x = dx;
+                    drawcolfunc(&patchcol);
+                }
+            }
+        }
+    }
+
+    dc_tranmap = main_tranmap;
+    translation = NULL;
+    translation2 = NULL;
+}
+
+void V_DrawPatchScaled(int x, int y, int width, int height,
+                       const byte *tranmap, const byte *xlat,
+                       const patch_t *patch)
+{
+    DrawPatchScaledInternal(x, y, width, height, tranmap, xlat, patch);
 }
 
 // Original drawer from vanilla doom

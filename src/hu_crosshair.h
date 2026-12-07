@@ -39,6 +39,8 @@ extern boolean hud_crosshair_lockon;
 extern int hud_crosshair_color;
 extern int hud_crosshair_target_color;
 
+extern double hud_crosshair_size;
+
 #define HU_CROSSHAIRS 10
 extern const char *crosshair_lumps[HU_CROSSHAIRS];
 extern const char *crosshair_strings[HU_CROSSHAIRS];
