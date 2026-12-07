@@ -73,6 +73,13 @@ extern const int framerate_list[];
 extern const int framerate_list_size;
 extern int framerate_limit, framerate_target;
 
+// Upper bound for the framerate choice lists the menu builds.
+#define FRAMERATE_LIST_MAX 16
+
+// Highest frame rate the display can show when vsync paces the frame, or 0
+// when there is no such ceiling.
+int I_GetFramerateCeiling(void);
+
 extern boolean uncapped;
 extern int fps;
 extern int custom_fov;    // Custom FOV set by the player.

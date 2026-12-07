@@ -506,6 +506,18 @@ void I_ToggleVsync(void)
     I_ResetDRS();
 }
 
+int I_GetFramerateCeiling(void)
+{
+    if (use_vsync && display_refresh_rate > 0.0f)
+    {
+        // With vsync the refresh rate is the hard ceiling: a target above it is
+        // unreachable and would only keep dynamic resolution shrinking.
+        return (int)lroundf(display_refresh_rate);
+    }
+
+    return 0;
+}
+
 static void ProcessEvent(SDL_Event *ev)
 {
     switch (ev->type)
@@ -1529,7 +1541,7 @@ static void InitGraphicsMode(void)
 
 const char **I_GetResolutionScaleStrings(void)
 {
-    static const char **strings;
+    static const char **strings = NULL;
 
     if (strings)
     {

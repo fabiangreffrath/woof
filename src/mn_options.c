@@ -1592,56 +1592,177 @@ void MN_OptionsUpdateFullscreen(void)
 
 static int fpstarget_idx, fpslimit_idx;
 
-static const char **FramerateStrings(const char *off_label, const char ***cache)
+static int rates[FRAMERATE_LIST_MAX]; // rates the display can show, ascending
+static int rate_count;
+static char rate_texts[FRAMERATE_LIST_MAX][8];
+
+static int target_values[FRAMERATE_LIST_MAX + 1];
+static const char *target_choices[FRAMERATE_LIST_MAX + 1];
+static int target_count;
+
+static int limit_values[FRAMERATE_LIST_MAX + 1];
+static const char *limit_choices[FRAMERATE_LIST_MAX + 1];
+static int limit_count;
+
+static void BuildRates(void)
 {
-    if (*cache)
+    const int ceiling = I_GetFramerateCeiling();
+
+    rate_count = 0;
+
+    for (int i = 0; i < framerate_list_size && rate_count < FRAMERATE_LIST_MAX;
+         ++i)
     {
-        return *cache;
+        if (ceiling <= 0 || framerate_list[i] <= ceiling)
+        {
+            rates[rate_count++] = framerate_list[i];
+        }
     }
 
-    array_push(*cache, off_label);
-
-    for (int i = 0; i < framerate_list_size; ++i)
+    // The refresh rate itself is the most useful choice when vsync paces the
+    // frame, even when it is not one of the listed values.
+    if (ceiling > 0 && rate_count < FRAMERATE_LIST_MAX
+        && (rate_count == 0 || rates[rate_count - 1] != ceiling))
     {
-        char buf[16];
-        M_snprintf(buf, sizeof(buf), "%d", framerate_list[i]);
-        array_push(*cache, M_StringDuplicate(buf));
+        rates[rate_count++] = ceiling;
     }
 
-    return *cache;
+    for (int i = 0; i < rate_count; ++i)
+    {
+        M_snprintf(rate_texts[i], sizeof(rate_texts[i]), "%d", rates[i]);
+    }
+}
+
+// Largest offered rate not above the value, or 0 for "Off".
+static int SnapRate(int value)
+{
+    int snapped = 0;
+
+    for (int i = 0; i < rate_count; ++i)
+    {
+        if (rates[i] <= value)
+        {
+            snapped = rates[i];
+        }
+    }
+
+    return snapped;
+}
+
+static int ValueIndex(const int *values, int count, int value)
+{
+    for (int i = 0; i < count; ++i)
+    {
+        if (values[i] == value)
+        {
+            return i;
+        }
+    }
+
+    return 0;
+}
+
+// Brings both items in line with the settings: the limit can never sit below
+// the target, and with vsync nothing above the refresh rate is offered.
+static void UpdateFramerateMenus(void)
+{
+    BuildRates();
+
+    framerate_target = SnapRate(framerate_target);
+
+    target_count = 0;
+    target_values[target_count] = 0;
+    target_choices[target_count] = "Off";
+    ++target_count;
+
+    for (int i = 0; i < rate_count; ++i)
+    {
+        target_values[target_count] = rates[i];
+        target_choices[target_count] = rate_texts[i];
+        ++target_count;
+    }
+
+    limit_count = 0;
+
+    for (int i = 0; i < rate_count; ++i)
+    {
+        if (rates[i] < framerate_target)
+        {
+            continue;
+        }
+
+        limit_values[limit_count] = rates[i];
+        limit_choices[limit_count] = rate_texts[i];
+        ++limit_count;
+    }
+
+    limit_values[limit_count] = 0;
+    limit_choices[limit_count] = "Unlimited";
+    ++limit_count;
+
+    if (framerate_limit != 0)
+    {
+        // The target sets the floor: a lower limit makes it unreachable.
+        framerate_limit = MAX(SnapRate(framerate_limit), framerate_target);
+    }
+
+    fpstarget_idx = ValueIndex(target_values, target_count, framerate_target);
+    fpslimit_idx = ValueIndex(limit_values, limit_count, framerate_limit);
 }
 
 void MN_GetFramerateTargetStrings(mn_item_t *item)
 {
-    static const char **strings;
+    UpdateFramerateMenus();
 
-    item->choices = FramerateStrings("Off", &strings);
-    item->num_choices = array_size(strings);
+    item->choices = target_choices;
+    item->num_choices = target_count;
 }
 
 void MN_GetFramerateLimitStrings(mn_item_t *item)
 {
-    static const char **strings;
+    UpdateFramerateMenus();
 
-    item->choices = FramerateStrings("Unlimited", &strings);
-    item->num_choices = array_size(strings);
+    item->choices = limit_choices;
+    item->num_choices = limit_count;
 }
 
 void MN_OptionsUpdateFramerate(void)
 {
-    const int limit = fpslimit_idx ? framerate_list[fpslimit_idx - 1] : 0;
-    const int target = fpstarget_idx ? framerate_list[fpstarget_idx - 1] : 0;
+    const boolean was_enabled = (framerate_target > 0);
 
-    if ((target > 0) != (framerate_target > 0))
+    if (fpstarget_idx >= 0 && fpstarget_idx < target_count)
+    {
+        framerate_target = target_values[fpstarget_idx];
+    }
+
+    if (fpslimit_idx >= 0 && fpslimit_idx < limit_count)
+    {
+        framerate_limit = limit_values[fpslimit_idx];
+    }
+
+    UpdateFramerateMenus();
+
+    // The length of the limit list depends on the target, so both items have to
+    // pick up the new lists.
+    MN_BindMenu(&video_menu);
+
+    if (was_enabled != (framerate_target > 0))
     {
         // Turning dynamic resolution on or off has to restore the configured
         // resolution instead of leaving the last rung in place.
         resetneeded = true;
     }
 
-    framerate_limit = limit;
-    framerate_target = target;
     setrefreshneeded = true;
+}
+
+void MN_OptionsUpdateVsync(void)
+{
+    I_ToggleVsync();
+
+    // The framerate choices depend on the refresh rate when vsync paces the
+    // frame, so pick up the new lists.
+    MN_BindMenu(&video_menu);
 }
 
 void MN_OptionsUpdateFOV(void)
@@ -2094,18 +2215,6 @@ void MN_OptionsInit(void)
 
     const int res_idx = I_GetConfiguredResolutionMul() - 1;
     resolution_scale = I_IsNativeResolution() ? res_idx + 1 : res_idx;
-
-    for (int i = 0; i < framerate_list_size; ++i)
-    {
-        if (framerate_target == framerate_list[i])
-        {
-            fpstarget_idx = i + 1;
-        }
-        if (framerate_limit == framerate_list[i])
-        {
-            fpslimit_idx = i + 1;
-        }
-    }
 
     hud_layout = MIN(10, screenblocks - 10);
 }

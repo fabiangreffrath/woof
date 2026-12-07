@@ -50,6 +50,7 @@ void MN_OptionsUpdateFullscreen(void);
 void MN_GetFramerateTargetStrings(mn_item_t *item);
 void MN_GetFramerateLimitStrings(mn_item_t *item);
 void MN_OptionsUpdateFramerate(void);
+void MN_OptionsUpdateVsync(void);
 void MN_OptionsUpdateFOV(void);
 void MN_OptionsResetVideo(void);
 
