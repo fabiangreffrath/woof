@@ -15,11 +15,14 @@
 
 #include "v_patch.h"
 
+#include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "doomtype.h"
 #include "i_printf.h"
+#include "i_system.h"
 #include "m_swap.h"
 #include "r_data.h"
 #include "r_defs.h"
@@ -45,25 +48,34 @@ typedef struct
     vpost_t *posts;
 } vcolumn_t;
 
-#define PUTBYTE(r, v)  \
-    *r = (uint8_t)(v); \
-    ++r
+#define PUTBYTE(r, v)        \
+    do                       \
+    {                        \
+        *(r) = (uint8_t)(v); \
+        ++(r);               \
+    } while (0)
 
-#define PUTSHORT(r, v)                              \
-    *(r + 0) = (byte)(((uint16_t)(v) >> 0) & 0xff); \
-    *(r + 1) = (byte)(((uint16_t)(v) >> 8) & 0xff); \
-    r += 2
+#define PUTSHORT(r, v)                                    \
+    do                                                    \
+    {                                                     \
+        *((r) + 0) = (byte)(((uint16_t)(v) >> 0) & 0xff); \
+        *((r) + 1) = (byte)(((uint16_t)(v) >> 8) & 0xff); \
+        (r) += 2;                                         \
+    } while (0)
 
-#define PUTLONG(r, v)                                \
-    *(r + 0) = (byte)(((uint32_t)(v) >> 0) & 0xff);  \
-    *(r + 1) = (byte)(((uint32_t)(v) >> 8) & 0xff);  \
-    *(r + 2) = (byte)(((uint32_t)(v) >> 16) & 0xff); \
-    *(r + 3) = (byte)(((uint32_t)(v) >> 24) & 0xff); \
-    r += 4
+#define PUTLONG(r, v)                                      \
+    do                                                     \
+    {                                                      \
+        *((r) + 0) = (byte)(((uint32_t)(v) >> 0) & 0xff);  \
+        *((r) + 1) = (byte)(((uint32_t)(v) >> 8) & 0xff);  \
+        *((r) + 2) = (byte)(((uint32_t)(v) >> 16) & 0xff); \
+        *((r) + 3) = (byte)(((uint32_t)(v) >> 24) & 0xff); \
+        (r) += 4;                                          \
+    } while (0)
 
 //
-// Converts a linear graphic to a patch with transparency. Mostly straight
-// from SLADE.
+// Converts a linear graphic to a patch with transparency.
+// Supports DeePsea tall patches (height > 254).
 //
 patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
                               int *output_size, int color_key, pu_tag tag,
@@ -72,41 +84,42 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
     vcolumn_t *columns = NULL;
 
     // Go through columns
-    uint32_t offset = 0;
     for (int c = 0; c < width; c++)
     {
         vcolumn_t col = {0};
         vpost_t post = {0};
-        post.row_off = 0;
         boolean ispost = false;
         boolean first_254 = true; // first 254 pixels use absolute offsets
 
-        offset = c;
+        size_t offset = (size_t)c;
         byte row_off = 0;
         for (int r = 0; r < height; r++)
         {
-            // if we're at offset 254, create a dummy post for tall doom gfx
-            // support
+            // At offset 254, either split an active post or insert a dummy
+            // post to advance Y in DeePsea tall-patch format
             if (row_off == 254)
             {
-                // Finish current post if any
+                first_254 = false;
+
                 if (ispost)
                 {
+                    // Finish current post (max 254 pixels); do NOT emit a
+                    // dummy post since this post already reached Y = 254
                     array_push(col.posts, post);
                     post.pixels = NULL;
                     ispost = false;
                 }
+                else
+                {
+                    // In transparent space: emit empty dummy post to advance
+                    // Y by 254
+                    post.row_off = 254;
+                    post.pixels = NULL;
+                    array_push(col.posts, post);
+                }
 
-                // Begin relative offsets
-                first_254 = false;
-
-                // Create dummy post
-                post.row_off = 254;
-                array_push(col.posts, post);
-
-                // Clear post
-                row_off = 0;
-                ispost = false;
+                // Wraps to 0 on `++row_off` at the bottom of the loop
+                row_off = 255;
             }
 
             // If the current pixel is not transparent, add it to the current
@@ -117,7 +130,6 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
                 // offset
                 if (!ispost)
                 {
-                    // Set offset
                     post.row_off = row_off;
 
                     // Reset offset if we're in relative offsets mode
@@ -126,7 +138,6 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
                         row_off = 0;
                     }
 
-                    // Start post
                     ispost = true;
                 }
 
@@ -135,16 +146,14 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
             }
             else if (ispost)
             {
-                // If the current pixel is transparent and we are currently
-                // building a post, add the current post to the list and clear
-                // it
+                // Current pixel is transparent; flush the active post
                 array_push(col.posts, post);
                 post.pixels = NULL;
                 ispost = false;
             }
 
             // Go to next row
-            offset += width;
+            offset += (size_t)width;
             ++row_off;
         }
 
@@ -156,9 +165,6 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
 
         // Add the column data
         array_push(columns, col);
-
-        // Go to next column
-        ++offset;
     }
 
     size_t size = 0;
@@ -173,10 +179,10 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
         {
             size_t post_len = 0;
 
-            post_len += 2; // two bytes for post header
-            post_len += 1; // dummy byte
+            post_len += 2; // two bytes for post header (row_off + length)
+            post_len += 1; // top dummy byte
             post_len += array_size(columns[c].posts[p].pixels); // pixels
-            post_len += 1; // dummy byte
+            post_len += 1; // bottom dummy byte
 
             size += post_len;
         }
@@ -190,7 +196,7 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
     // write header fields
     PUTSHORT(rover, width);
     PUTSHORT(rover, height);
-    // This is written to afterwards
+    // Offsets are typically populated by the caller afterwards
     PUTSHORT(rover, 0);
     PUTSHORT(rover, 0);
 
@@ -214,7 +220,7 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
             int numpixels = array_size(columns[c].posts[p].pixels);
             PUTBYTE(rover, numpixels);
 
-            // Write pad byte
+            // Write top pad byte
             byte lastval = numpixels ? columns[c].posts[p].pixels[0] : 0;
             PUTBYTE(rover, lastval);
 
@@ -225,7 +231,7 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
                 PUTBYTE(rover, lastval);
             }
 
-            // Write pad byte
+            // Write bottom pad byte
             PUTBYTE(rover, lastval);
 
             array_free(columns[c].posts[p].pixels);
@@ -241,7 +247,7 @@ patch_t *V_LinearToTransPatch(const byte *data, int width, int height,
 
     if (output_size)
     {
-        *output_size = size;
+        *output_size = (int)size;
     }
 
     // Done!
@@ -337,13 +343,30 @@ static boolean InitPNG(png_t *png, void *buffer, int buffer_length)
 {
     spng_ctx *ctx = spng_ctx_new(0);
 
+    if (!ctx)
+    {
+        I_Printf(VB_ERROR, "InitPNG: spng_ctx_new failed\n");
+        return false;
+    }
+
+    int ret = spng_set_image_limits(ctx, 16384, 16384);
+
+    if (ret)
+    {
+        I_Printf(VB_ERROR, "InitPNG: spng_set_image_limits %s\n",
+                 spng_strerror(ret));
+        spng_ctx_free(ctx);
+        return false;
+    }
+
     // Ignore and don't calculate chunk CRC's
-    int ret = spng_set_crc_action(ctx, SPNG_CRC_USE, SPNG_CRC_USE);
+    ret = spng_set_crc_action(ctx, SPNG_CRC_USE, SPNG_CRC_USE);
 
     if (ret)
     {
         I_Printf(VB_ERROR, "InitPNG: spng_set_crc_action %s\n",
                  spng_strerror(ret));
+        spng_ctx_free(ctx);
         return false;
     }
 
@@ -353,6 +376,7 @@ static boolean InitPNG(png_t *png, void *buffer, int buffer_length)
     {
         I_Printf(VB_ERROR, "InitPNG: spng_set_chunk_limits %s\n",
                  spng_strerror(ret));
+        spng_ctx_free(ctx);
         return false;
     }
 
@@ -362,6 +386,7 @@ static boolean InitPNG(png_t *png, void *buffer, int buffer_length)
     {
         I_Printf(VB_ERROR, "InitPNG: spng_set_png_buffer %s\n",
                  spng_strerror(ret));
+        spng_ctx_free(ctx);
         return false;
     }
 
@@ -394,22 +419,48 @@ static boolean DecodePNG(png_t *png)
         return false;
     }
 
+    if (ihdr.width == 0 || ihdr.height == 0 || ihdr.width > 16384
+        || ihdr.height > 16384)
+    {
+        I_Printf(VB_ERROR, "DecodePNG: invalid dimensions %ux%u\n",
+                 ihdr.width, ihdr.height);
+        return false;
+    }
+
     png->width = ihdr.width;
     png->height = ihdr.height;
+
+    const size_t pixels = (size_t)png->width * png->height;
 
     int fmt;
     switch (ihdr.color_type)
     {
         case SPNG_COLOR_TYPE_INDEXED:
+            if (ihdr.bit_depth < 8)
+            {
+                // spng returns paletted images with fewer than 8 bits per
+                // pixel bit-packed and row-padded instead of one byte per
+                // pixel, so V_LinearToTransPatch() cannot read them.
+                I_Printf(VB_DEBUG,
+                         "DecodePNG: unsupported indexed bit depth %d\n",
+                         ihdr.bit_depth);
+                fmt = SPNG_FMT_RGBA8;
+                break;
+            }
             fmt = SPNG_FMT_PNG;
             break;
         case SPNG_COLOR_TYPE_GRAYSCALE:
         case SPNG_COLOR_TYPE_TRUECOLOR:
             fmt = SPNG_FMT_RGB8;
             break;
-        default:
+        case SPNG_COLOR_TYPE_GRAYSCALE_ALPHA:
+        case SPNG_COLOR_TYPE_TRUECOLOR_ALPHA:
             fmt = SPNG_FMT_RGBA8;
             break;
+        default:
+            I_Printf(VB_ERROR, "DecodePNG: unsupported color type %d\n",
+                     ihdr.color_type);
+            return false;
     }
 
     size_t image_size = 0;
@@ -422,7 +473,42 @@ static boolean DecodePNG(png_t *png)
         return false;
     }
 
+    // All branches below assume one byte per pixel, so the size of the
+    // decoded buffer must match the image dimensions exactly.
+    size_t bytes_per_pixel;
+
+    if (fmt == SPNG_FMT_RGB8)
+    {
+        bytes_per_pixel = 3;
+    }
+    else if (fmt == SPNG_FMT_RGBA8)
+    {
+        bytes_per_pixel = 4;
+    }
+    else
+    {
+        bytes_per_pixel = 1;
+    }
+
+    if (image_size != pixels * bytes_per_pixel)
+    {
+        I_Printf(VB_ERROR,
+                 "DecodePNG: unexpected image size %zu, expected %zu for "
+                 "color type %d, bit depth %d, %dx%d\n",
+                 image_size, pixels * bytes_per_pixel, ihdr.color_type,
+                 ihdr.bit_depth, png->width, png->height);
+        return false;
+    }
+
     byte *image = malloc(image_size);
+
+    if (!image)
+    {
+        I_Printf(VB_ERROR, "DecodePNG: failed to allocate %zu bytes\n",
+                 image_size);
+        return false;
+    }
+
     ret = spng_decode_image(png->ctx, image, image_size, fmt, 0);
 
     if (ret)
@@ -435,14 +521,13 @@ static boolean DecodePNG(png_t *png)
 
     if (fmt == SPNG_FMT_RGB8)
     {
-        const int indexed_size = image_size / 3;
-        byte *const indexed_image = malloc(indexed_size);
+        byte *const indexed_image = malloc(pixels);
 
         InitRGB2Pal();
 
         const byte *roller = image;
 
-        for (int i = 0;  i < indexed_size;  i++)
+        for (size_t i = 0;  i < pixels;  i++)
         {
             const int
                 r = *roller++,
@@ -455,34 +540,33 @@ static boolean DecodePNG(png_t *png)
         free(image);
 
         png->image = indexed_image;
-        png->image_size = indexed_size;
+        png->image_size = pixels;
     }
     else if (fmt == SPNG_FMT_RGBA8)
     {
-        const int indexed_size = image_size / 4;
-        byte *const indexed_image = malloc(indexed_size);
+        byte *const indexed_image = malloc(pixels);
 
         InitRGB2Pal();
 
         const byte *roller = image;
 
-        static unsigned *alpha_pixels = NULL;
-        static int alpha_pixels_capacity = 0;
+        static uint32_t *alpha_pixels = NULL;
+        static size_t alpha_pixels_capacity = 0;
 
-        if (alpha_pixels_capacity < indexed_size)
+        if (alpha_pixels_capacity < pixels)
         {
-            alpha_pixels_capacity = indexed_size;
-
-            // Don't use `realloc()`, we don't need to keep the previous contents
-            if (alpha_pixels) { free(alpha_pixels); }
-
-            alpha_pixels = malloc(sizeof(*alpha_pixels) * alpha_pixels_capacity);
+            if (alpha_pixels)
+            {
+                free(alpha_pixels);
+            }
+            alpha_pixels = malloc(sizeof(*alpha_pixels) * pixels);
+            alpha_pixels_capacity = pixels;
         }
 
-        unsigned num_alpha_pixels = 0;
+        size_t num_alpha_pixels = 0;
         byte used_colors[256] = {0};
 
-        for (int i = 0;  i < indexed_size;  i++)
+        for (size_t i = 0;  i < pixels;  i++)
         {
             const int
                 r = *roller++,
@@ -519,7 +603,7 @@ static boolean DecodePNG(png_t *png)
 
             png->color_key = color_key;
 
-            for (int i = 0;  i < num_alpha_pixels;  i++)
+            for (size_t i = 0;  i < num_alpha_pixels;  i++)
             {
                 indexed_image[alpha_pixels[i]] = color_key;
             }
@@ -528,7 +612,7 @@ static boolean DecodePNG(png_t *png)
         free(image);
 
         png->image = indexed_image;
-        png->image_size = indexed_size;
+        png->image_size = pixels;
     }
     else
     {
@@ -539,14 +623,36 @@ static boolean DecodePNG(png_t *png)
         {
             I_Printf(VB_ERROR, "DecodePNG: spng_get_plte %s\n",
                      spng_strerror(ret));
+            free(image);
             return false;
         }
 
-        byte *translate = malloc(plte.n_entries);
+        byte *translate = malloc(PLAYPAL_SIZE);
+
+        if (!translate)
+        {
+            I_Printf(VB_ERROR, "DecodePNG: failed to allocate %d bytes\n",
+                     PLAYPAL_SIZE);
+            free(image);
+            return false;
+        }
+
+        for (int i = 0; i < PLAYPAL_SIZE; ++i)
+        {
+            translate[i] = i;
+        }
+
         boolean need_translation = false;
 
+        int n_entries = (int)plte.n_entries;
+
+        if (n_entries > PLAYPAL_SIZE)
+        {
+            n_entries = PLAYPAL_SIZE;
+        }
+
         const byte *palette = playpal_global->data;
-        for (int i = 0; i < plte.n_entries; ++i)
+        for (int i = 0; i < n_entries; ++i)
         {
             struct spng_plte_entry *e = &plte.entries[i];
 
@@ -556,7 +662,6 @@ static boolean DecodePNG(png_t *png)
 
             if (e->red == r && e->green == g && e->blue == b)
             {
-                translate[i] = i;
                 continue;
             }
 
@@ -677,15 +782,27 @@ patch_t *V_CachePatchNum(int lump, pu_tag tag)
 
     if (n_chunks > 0)
     {
-        struct spng_unknown_chunk *chunks = malloc(n_chunks * sizeof(*chunks));
-        spng_get_unknown_chunks(png.ctx, chunks, &n_chunks);
-        for (int i = 0; i < n_chunks; ++i)
+        struct spng_unknown_chunk *chunks = calloc(n_chunks, sizeof(*chunks));
+
+        ret = spng_get_unknown_chunks(png.ctx, chunks, &n_chunks);
+
+        if (ret)
         {
-            if (!memcmp(chunks[i].type, "grAb", 4) && chunks[i].length == 8)
+            I_Printf(VB_ERROR, "V_CachePatchNum: spng_get_unknown_chunks %s\n",
+                     spng_strerror(ret));
+            free(chunks);
+            goto error;
+        }
+
+        for (uint32_t i = 0; i < n_chunks; ++i)
+        {
+            if (!memcmp(chunks[i].type, "grAb", 4) && chunks[i].length == 8
+                && chunks[i].data)
             {
-                int *p = chunks[i].data;
-                leftoffset = SWAP_BE32(p[0]);
-                topoffset = SWAP_BE32(p[1]);
+                uint32_t offsets[2];
+                memcpy(offsets, chunks[i].data, sizeof(offsets));
+                leftoffset = SWAP_BE32(offsets[0]);
+                topoffset = SWAP_BE32(offsets[1]);
                 break;
             }
         }
@@ -750,7 +867,7 @@ void *V_CacheFlatNum(int lump, pu_tag tag)
 
     if (png.translate)
     {
-        for (int i = 0; i < png.image_size; ++i)
+        for (size_t i = 0; i < png.image_size; ++i)
         {
             png.image[i] = png.translate[png.image[i]];
         }
