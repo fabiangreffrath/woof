@@ -31,9 +31,9 @@
 
 const char **I_GetResolutionScaleStrings(void);
 boolean I_IsNativeResolution(void);
-int I_GetConfiguredResolutionMul(void);
+int I_GetResolutionScaleIndex(void);
 int I_GetCurrentResolutionMul(void);
-void I_SetResolution(const int mul);
+void I_SetResolution(const int index);
 
 typedef struct
 {

@@ -411,6 +411,27 @@ static int MaxHeightNonSquare(void)
     return max_height * SCREENHEIGHT / ACTUALHEIGHT;
 }
 
+typedef struct
+{
+    int unit;      // height of one rung
+    int max_scale; // number of rungs; "Native" is the entry at max_scale
+} resolution_ladder_t;
+
+static resolution_ladder_t ResolutionLadder(void)
+{
+    const int ceiling = default_correct_aspect_ratio ? MaxHeightNonSquare()
+                                                     : max_height;
+    int max_scale = ceiling / SCREENHEIGHT;
+
+    if (max_scale * SCREENHEIGHT >= max_height)
+    {
+        --max_scale;
+    }
+
+    return (resolution_ladder_t){.unit = SCREENHEIGHT,
+                                 .max_scale = MAX(1, max_scale)};
+}
+
 // Adjust window_width / window_height variables to be an an aspect
 // ratio consistent with the aspect_ratio_correct variable.
 
@@ -1245,9 +1266,15 @@ static void SetWindowPosition(void)
     SDL_SyncWindow(screen);
 }
 
-void I_SetResolution(const int mul)
+void I_SetResolution(const int index)
 {
-    SelectVideoMode(mul * SCREENHEIGHT);
+    const resolution_ladder_t ladder = ResolutionLadder();
+
+    const int height = (index >= ladder.max_scale)
+                           ? max_height
+                           : (index + 1) * ladder.unit;
+
+    SelectVideoMode(height);
 }
 
 static void ResetResolution(int height)
@@ -1557,10 +1584,12 @@ const char **I_GetResolutionScaleStrings(void)
         return strings;
     }
 
-    for (int height = SCREENHEIGHT; height < max_height; height += SCREENHEIGHT)
+    const resolution_ladder_t ladder = ResolutionLadder();
+
+    for (int scale = 1; scale <= ladder.max_scale; ++scale)
     {
         char buf[8];
-        M_snprintf(buf, sizeof(buf), "%ix", height / SCREENHEIGHT);
+        M_snprintf(buf, sizeof(buf), "%ix", scale);
         array_push(strings, M_StringDuplicate(buf));
     }
 
@@ -1581,9 +1610,18 @@ int I_GetCurrentResolutionMul(void)
     return MAX(1, video.height / SCREENHEIGHT);
 }
 
-int I_GetConfiguredResolutionMul(void)
+int I_GetResolutionScaleIndex(void)
 {
-    return MAX(1, current_video_height / SCREENHEIGHT);
+    const resolution_ladder_t ladder = ResolutionLadder();
+
+    if (I_IsNativeResolution())
+    {
+        return ladder.max_scale;
+    }
+
+    const int scale = MAX(1, current_video_height / ladder.unit);
+
+    return MIN(scale, ladder.max_scale) - 1;
 }
 
 // The single owner of the video mode: it decides whether the request is the

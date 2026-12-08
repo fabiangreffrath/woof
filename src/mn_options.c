@@ -1580,7 +1580,7 @@ void MN_GetResolutionScaleStrings(mn_item_t *item)
 
 void MN_OptionsUpdateResolutionScale(void)
 {
-    I_SetResolution(resolution_scale + 1);
+    I_SetResolution(resolution_scale);
     MN_DisableItem(!I_DRSAvailable(), "fpstarget_idx");
 
     // Whether dynamic resolution has any rungs at all decides how the framerate
@@ -2225,8 +2225,7 @@ void MN_OptionsInit(void)
     mn_gray = V_GetNearestColor(PAL_GLOBAL, 108, 108, 108);
     mn_white = V_GetNearestColor(PAL_GLOBAL, 211, 211, 211);
 
-    const int res_idx = I_GetConfiguredResolutionMul() - 1;
-    resolution_scale = I_IsNativeResolution() ? res_idx + 1 : res_idx;
+    resolution_scale = I_GetResolutionScaleIndex();
 
     hud_layout = MIN(10, screenblocks - 10);
 }
