@@ -98,9 +98,9 @@ set(BASE_SOURCES
     graphics/stbr125.png
     graphics/stbr126.png
     graphics/stbr127.png
-    graphics/stkeys6.png
-    graphics/stkeys7.png
-    graphics/stkeys8.png
+    graphics/stkeys6.lmp
+    graphics/stkeys7.lmp
+    graphics/stkeys8.lmp
 
     graphics/m_butt1.png
     graphics/m_butt2.png
