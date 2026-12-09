@@ -2086,6 +2086,11 @@ boolean M_Responder(event_t *ev)
     if (M_InputActivated(input_menu_escape))
     {
         action |= MENU_ESCAPE;
+
+        if (ev->type == ev_keydown && MN_EscapeKeyBack())
+        {
+            action |= MENU_ESCAPE_KEY_BACK;
+        }
     }
 
     if (ev->type == ev_joyb_down
@@ -2299,7 +2304,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action & MENU_ESCAPE) // phares 3/7/98
+    if ((action & (MENU_ESCAPE | MENU_ESCAPE_KEY_BACK)) == MENU_ESCAPE) // phares 3/7/98
     {
         currentMenu->lastOn = itemOn;
         M_ClearMenus();
@@ -2310,7 +2315,7 @@ boolean M_Responder(event_t *ev)
         return true;
     }
 
-    if (action & MENU_BACKSPACE) // phares 3/7/98
+    if (action & (MENU_BACKSPACE | MENU_ESCAPE_KEY_BACK)) // phares 3/7/98
     {
         menuitem_t *current_item = &currentMenu->menuitems[itemOn];
         currentMenu->lastOn = itemOn;
