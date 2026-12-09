@@ -502,13 +502,6 @@ static boolean DecodePNG(png_t *png)
 
     byte *image = malloc(image_size);
 
-    if (!image)
-    {
-        I_Printf(VB_ERROR, "DecodePNG: failed to allocate %zu bytes\n",
-                 image_size);
-        return false;
-    }
-
     ret = spng_decode_image(png->ctx, image, image_size, fmt, 0);
 
     if (ret)
@@ -628,14 +621,6 @@ static boolean DecodePNG(png_t *png)
         }
 
         byte *translate = malloc(PLAYPAL_SIZE);
-
-        if (!translate)
-        {
-            I_Printf(VB_ERROR, "DecodePNG: failed to allocate %d bytes\n",
-                     PLAYPAL_SIZE);
-            free(image);
-            return false;
-        }
 
         for (int i = 0; i < PLAYPAL_SIZE; ++i)
         {
