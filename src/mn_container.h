@@ -342,6 +342,9 @@ boolean MN_ContainerBindInput(mn_item_t *item);
 int MN_WrapText(char *buffer, int width);
 void MN_TruncateText(char *buffer, int width);
 
+void MN_UpdateBackKeyString(void);
+boolean MN_EscapeKeyBack(void);
+
 void MN_BindMenuVariables(void);
 
 #endif

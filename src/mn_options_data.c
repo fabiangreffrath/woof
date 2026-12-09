@@ -777,6 +777,7 @@ static mn_item_t automap_items[] = {
 };
 
 static const char *newgame_stings[] = {"Classic", "Extended"};
+static const char *menu_escape_key_back_strings[] = {"Close", "Back"};
 static const char *menu_hints_stings[] = {"Off", "Auto"};
 static const char *menu_help_strings[] = {
     "Off", "Auto", "Keyboard", "Gamepad"
@@ -785,6 +786,11 @@ static const char *endoom_strings[] = {"Off", "PWAD Only", "Always"};
 
 static mn_item_t custom_menu_items[] = {
     MN_CHOICE("New Game Menu", "menu_extended_newgame", newgame_stings, NULL),
+    MN_CHOICE_ACT("Esc Key Behavior", "menu_escape_key_back",
+        menu_escape_key_back_strings, MN_UpdateBackKeyString,
+        "Esc Key Behavior\n\n"
+        "Close: Escape key closes menu and returns to game.\n\n"
+        "Back: Escape key goes back a menu level."),
     MN_CHOICE_ACT(
         "Menu Hints", "menu_hints",
         menu_hints_stings, MN_ContainerRelayout, NULL),

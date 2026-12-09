@@ -122,6 +122,7 @@ typedef enum
     MENU_CLEAR = (1u << 9),
     MENU_DEFAULT = (1u << 10),
     MENU_APPLY = (1u << 11),
+    MENU_ESCAPE_KEY_BACK = (1u << 12),
 } menu_action_t;
 
 #define M_X_CENTER (-1)

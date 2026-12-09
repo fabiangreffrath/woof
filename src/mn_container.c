@@ -68,6 +68,8 @@ int warning_about_changes, print_warning_about_changes;
 #define warn_about_changes(x) \
     (warning_about_changes = (x), print_warning_about_changes = 2)
 
+static const char *back_key_string = "Esc";
+static boolean menu_escape_key_back;
 static menu_help_t menu_help;
 static boolean menu_hints;
 
@@ -1327,12 +1329,12 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         CommitActiveEdit(menu);
     }
 
-    if (action & MENU_ESCAPE)
+    if ((action & (MENU_ESCAPE | MENU_ESCAPE_KEY_BACK)) == MENU_ESCAPE)
     {
         return MN_CONTAINER_ESCAPE;
     }
 
-    if (action & MENU_BACKSPACE)
+    if (action & (MENU_BACKSPACE | MENU_ESCAPE_KEY_BACK))
     {
         return ContainerBack();
     }
@@ -2210,9 +2212,16 @@ static mn_help_key_t HelpKey(boolean pad, const char *name, int joyb)
     return (mn_help_key_t){.text = name};
 }
 
+void MN_UpdateBackKeyString(void)
+{
+    // Both keys still work, but prefer showing escape over backspace since
+    // escape is more commonly used to go back a menu level.
+    back_key_string = menu_escape_key_back ? "Esc" : "Bksp";
+}
+
 static mn_help_key_t BackKey(boolean pad)
 {
-    return HelpKey(pad, "BKSP", gamepad_cancel);
+    return HelpKey(pad, back_key_string, gamepad_cancel);
 }
 
 static mn_help_key_t DefaultsKey(boolean pad)
@@ -2588,9 +2597,16 @@ void MN_ContainerDrawer(void)
     }
 }
 
+boolean MN_EscapeKeyBack(void)
+{
+    return menu_escape_key_back;
+}
+
 void MN_BindMenuVariables(void)
 {
     BIND_NUM(menu_help, MENU_HELP_AUTO, MENU_HELP_OFF, MENU_HELP_PAD,
         "Menu help (0 = Off; 1 = Auto; 2 = Always Keyboard; 3 = Always Gamepad)");
     BIND_BOOL(menu_hints, true, "Menu hints (0 = Off; 1 = Auto)");
+    BIND_BOOL(menu_escape_key_back, true,
+        "Escape key goes back a menu level instead of returning to the game");
 }
