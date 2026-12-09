@@ -102,8 +102,6 @@ set(BASE_SOURCES
     graphics/stkeys7.lmp
     graphics/stkeys8.lmp
 
-    graphics/m_butt1.png
-    graphics/m_butt2.png
     graphics/m_vbox.png
 
     sounds/dsdgact.wav
