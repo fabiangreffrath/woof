@@ -194,7 +194,7 @@ set(BASE_SOURCES
     sprites/pls2c0.png
     sprites/pls2d0.png
     sprites/pls2e0.png
-    sprites/tnt1a0.png
+    sprites/tnt1a0.lmp
 
     ui/input_icons/default/back.png
     ui/input_icons/default/dpad_down.png

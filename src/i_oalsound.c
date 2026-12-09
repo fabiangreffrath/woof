@@ -658,7 +658,7 @@ boolean I_OAL_CacheSound(sfxinfo_t *sfx)
             if (!I_SND_LoadFile(lumpdata, &format, &wavdata, &size, &freq,
                                 sfx->looping))
             {
-                I_Printf(VB_WARNING, " I_OAL_CacheSound: %s",
+                I_Printf(VB_ERROR, " I_OAL_CacheSound: %.8s",
                          lumpinfo[lumpnum].name);
                 break;
             }
@@ -668,7 +668,8 @@ boolean I_OAL_CacheSound(sfxinfo_t *sfx)
 #else
         else
         {
-            I_Printf(VB_ERROR, " I_OAL_CacheSound: %s", lumpinfo[lumpnum].name);
+            I_Printf(VB_ERROR, " I_OAL_CacheSound: %.8s",
+                     lumpinfo[lumpnum].name);
             break;
         }
 #endif
