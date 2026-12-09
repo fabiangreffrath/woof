@@ -273,20 +273,13 @@ set(BASE_SOURCES
 
     autoload/betalevl.wad/umapinfo.lmp
 
-    autoload/chex.wad/brghtmps.lmp
     autoload/chex.wad/umapinfo.lmp
 
-    autoload/chex2.wad/brghtmps.lmp
     autoload/chex2.wad/dehacked.lmp
-
-    autoload/chex-all/brghtmps.lmp
-
-    autoload/doom-all/brghtmps.lmp
 
     autoload/e1m4b.wad/dehacked.lmp
     autoload/e1m8b.wad/dehacked.lmp
 
-    autoload/hacx.wad/brghtmps.lmp
     autoload/hacx.wad/dehacked.lmp
 
     autoload/id1.wad/dehacked.lmp
@@ -296,13 +289,14 @@ set(BASE_SOURCES
     autoload/id1.wad/smheat1.png
 
     autoload/rekkr-all/dehacked.lmp
+)
 
-    autoload/tnt.wad/brghtmps.lmp)
-
-add_custom_command(OUTPUT "${BASE_PK3_PATH}"
+add_custom_command(
+    OUTPUT "${BASE_PK3_PATH}"
     COMMAND ${CMAKE_COMMAND} -E tar cf "${BASE_PK3_PATH}" --format=zip ${BASE_SOURCES}
     DEPENDS ${BASE_SOURCES}
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
 
 add_custom_target(woof-base DEPENDS "${BASE_PK3_PATH}")
 
