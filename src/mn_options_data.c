@@ -157,8 +157,13 @@ static mn_item_t video_general_items[] = {
         MN_GetResolutionScaleStrings, MN_OptionsUpdateResolutionScale,
         "Resolution Scale\n\nScales the internal rendering resolution.\n"
         "Lower values improve performance."),
+    MN_CHOICE_ACT(
+        "  Pixel Scaling", "smooth_scaling",
+        pixel_scaling_strings, MN_OptionsResetVideo,
+        "Pixel Scaling\n\nSharp: Preserves details, but may look uneven.\n\n"
+        "Smooth: Even pixels, but may look softer."),
     MN_CHOICE_ACT_DYN(
-        "Framerate Target", "fpstarget_idx",
+        "  Framerate Target", "fpstarget_idx",
         MN_GetFramerateTargetStrings, MN_OptionsUpdateFramerate,
         "Framerate Target\n\n"
         "Target frame rate for Dynamic Resolution scaling.\n\n"
@@ -170,11 +175,6 @@ static mn_item_t video_general_items[] = {
         "Sets the maximum frame rate limit.\n\n"
         "Never lower than the Framerate Target.\n\n"
         "With vsync, the display refresh rate is the upper bound."),
-    MN_CHOICE_ACT(
-        "Pixel Scaling", "smooth_scaling",
-        pixel_scaling_strings, MN_OptionsResetVideo,
-        "Pixel Scaling\n\nSharp: Preserves details, but may look uneven.\n\n"
-        "Smooth: Even pixels, but may look softer."),
     MN_TOGGLE_ACT(
         "VSync", "use_vsync", MN_OptionsUpdateVsync,
         "VSync\n\nSynchronizes frame rate with monitor refresh rate."),
