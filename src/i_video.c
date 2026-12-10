@@ -595,8 +595,13 @@ static void ToggleFullScreen(void)
     SDL_SyncWindow(screen);
 
     MN_DisableItem(fullscreen, "window_size_idx");
-    MN_DisableItem(fullscreen && I_IsNativeResolution(), "smooth_scaling");
+    MN_DisableItem(I_IsNativeResolution(), "smooth_scaling");
     MN_BindMenu(&video_menu);
+
+    if (I_IsNativeResolution())
+    {
+        resetneeded = true;
+    }
 }
 
 static void UpdateLimiter(void)
@@ -904,14 +909,26 @@ video_size_t I_CalcVideoSize(int height)
     // Native square pixels map 1:1 onto the output, so the rung height is the
     // display height and the aspect ratio only changes the width, exactly as it
     // does for 1x, 2x, 3x below.
-    if (video_mode == VIDEO_MODE_NATIVE && max_width > 0 && max_height > 0)
+    if (video_mode == VIDEO_MODE_NATIVE)
     {
-        size.height = max_height;
-        size.actualheight = max_height;
-        size.width = (ar.w * max_height == ar.h * max_width)
-                         ? max_width // Auto: exactly the display
-                         : RoundEven((double)max_height * ar.w / ar.h);
-        return size;
+        if (fullscreen && max_width > 0 && max_height > 0)
+        {
+            size.height = max_height;
+            size.actualheight = max_height;
+            size.width = (ar.w * max_height == ar.h * max_width)
+                             ? max_width // Auto: exactly the display
+                             : RoundEven((double)max_height * ar.w / ar.h);
+            return size;
+        }
+        else if (!fullscreen && window_width > 0 && window_height > 0)
+        {
+            size.height = window_height;
+            size.actualheight = window_height;
+            size.width = (ar.w * window_height == ar.h * window_width)
+                             ? window_width
+                             : RoundEven((double)window_height * ar.w / ar.h);
+            return size;
+        }
     }
 
     const int unit = video.unscaledh;              // 200 normally
@@ -1022,8 +1039,14 @@ SDL_Texture *I_CreateVideoTexture(int height, int width)
         I_Error("Failed to set palette: %s", SDL_GetError());
     }
 
-    SDL_SetTextureScaleMode(tex, smooth_scaling ? SDL_SCALEMODE_PIXELART
-                                                : SDL_SCALEMODE_NEAREST);
+    if (smooth_scaling && !I_IsNativeResolution())
+    {
+        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_PIXELART);
+    }
+    else
+    {
+        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+    }
 
     return tex;
 }
@@ -1611,7 +1634,7 @@ static void InitVideoParms(void)
 
     MN_DisableItem(!I_DRSAvailable(), "fpstarget_idx");
     MN_DisableItem(fullscreen, "window_size_idx");
-    MN_DisableItem(fullscreen && I_IsNativeResolution(), "smooth_scaling");
+    MN_DisableItem(I_IsNativeResolution(), "smooth_scaling");
 }
 
 static void InitGraphicsMode(void)
