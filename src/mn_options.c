@@ -1589,6 +1589,7 @@ void MN_OptionsUpdateResolutionScale(void)
 {
     I_SetResolution(resolution_scale);
     MN_DisableItem(!I_DRSAvailable(), "fpstarget_idx");
+    MN_DisableItem(I_IsFullscreen() && I_IsNativeResolution(), "smooth_scaling");
 
     // Whether dynamic resolution has any rungs at all decides how the framerate
     // choices interact, so the video menu has to pick up the new lists.

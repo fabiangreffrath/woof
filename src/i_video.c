@@ -594,6 +594,7 @@ static void ToggleFullScreen(void)
     SDL_SyncWindow(screen);
 
     MN_DisableItem(fullscreen, "window_size_idx");
+    MN_DisableItem(fullscreen && I_IsNativeResolution(), "smooth_scaling");
     MN_BindMenu(&video_menu);
 }
 
@@ -1607,6 +1608,7 @@ static void InitVideoParms(void)
 
     MN_DisableItem(!I_DRSAvailable(), "fpstarget_idx");
     MN_DisableItem(fullscreen, "window_size_idx");
+    MN_DisableItem(fullscreen && I_IsNativeResolution(), "smooth_scaling");
 }
 
 static void InitGraphicsMode(void)
@@ -1833,6 +1835,11 @@ boolean I_ApplyWindowSize(int index)
 boolean I_IsNativeResolution(void)
 {
     return video_mode == VIDEO_MODE_NATIVE;
+}
+
+boolean I_IsFullscreen(void)
+{
+    return fullscreen;
 }
 
 int I_GetCurrentResolutionMul(void)
