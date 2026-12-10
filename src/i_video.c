@@ -119,8 +119,8 @@ static boolean disk_icon; // killough 10/98
 
 typedef enum
 {
-    RATIO_ORIG,
     RATIO_AUTO,
+    RATIO_4_3,
     RATIO_16_10,
     RATIO_16_9,
     RATIO_21_9,
@@ -128,7 +128,7 @@ typedef enum
     NUM_RATIOS
 } aspect_ratio_mode_t;
 
-static aspect_ratio_mode_t widescreen, default_widescreen;
+static aspect_ratio_mode_t aspect_ratio, default_aspect_ratio;
 
 typedef struct
 {
@@ -846,15 +846,15 @@ static aspect_ratio_t CurrentAspectRatio(void)
 {
     int w, h;
 
-    switch (widescreen)
+    switch (aspect_ratio)
     {
-        case RATIO_ORIG:
-            w = SCREENWIDTH;
-            h = unscaled_actualheight;
-            break;
         case RATIO_AUTO:
             w = max_width;
             h = max_height;
+            break;
+        case RATIO_4_3:
+            w = SCREENWIDTH;
+            h = unscaled_actualheight;
             break;
         case RATIO_16_10:
             w = 16;
@@ -1559,7 +1559,7 @@ static void InitVideoParms(void)
     window_width = default_window_width;
     window_height = default_window_height;
 
-    widescreen = default_widescreen;
+    aspect_ratio = default_aspect_ratio;
     grabmouse = default_grabmouse;
     ResetTargetRefresh();
 
@@ -1977,7 +1977,7 @@ void I_ResetScreen(void)
 {
     resetneeded = false;
 
-    widescreen = default_widescreen;
+    aspect_ratio = default_aspect_ratio;
 
     ResetResolution(GetCurrentVideoHeight());
     I_UpdateHudAnchoring();
@@ -2057,9 +2057,9 @@ void I_BindVideoVariables(void)
             "Framerate limit in frames per second (< 35 = Uncapped)");
     BIND_NUM(framerate_target, 0, 0, 500,
             "Framerate target for dynamic resolution (< 35 = Disable)");
-    M_BindNum("widescreen", &default_widescreen, &widescreen, RATIO_AUTO, 0,
-              NUM_RATIOS - 1, wad_no,
-              "Widescreen (0 = Off; 1 = Auto; 2 = 16:10; 3 = 16:9; 4 = 21:9; 5 = 32:9)");
+    M_BindNum("aspect_ratio", &default_aspect_ratio, &aspect_ratio,
+              RATIO_AUTO, 0, NUM_RATIOS - 1, wad_no,
+              "Aspect ratio (0 = Auto; 1 = 4:3; 2 = 16:10; 3 = 16:9; 4 = 21:9; 5 = 32:9)");
     M_BindNum("fov", &custom_fov, NULL, FOV_DEFAULT, FOV_MIN, FOV_MAX,
               wad_no, "Field of view in degrees");
     BIND_NUM(gamma2, 9, 0, 17, "Custom gamma level (0 = -4; 9 = 0; 17 = 4)");

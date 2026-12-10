@@ -123,8 +123,8 @@
     MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, desc)
 
 static const char *window_mode_strings[] = {"Windowed", "Borderless"};
-static const char *widescreen_strings[] = {
-    "Original", "Auto", "16:10", "16:9", "21:9", "32:9"
+static const char *aspect_ratio_strings[] = {
+    "Auto", "4:3", "16:10", "16:9", "21:9", "32:9"
 };
 static const char *pixel_scaling_strings[] = {"Sharp", "Smooth"};
 
@@ -149,8 +149,8 @@ static mn_item_t video_general_items[] = {
         "  Window Size", "window_size_idx",
         MN_GetWindowSizeStrings, MN_OptionsUpdateWindowSize, NULL),
     MN_CHOICE_ACT(
-        "Aspect Ratio", "widescreen",
-        widescreen_strings, MN_OptionsResetVideo,
+        "Aspect Ratio", "aspect_ratio",
+        aspect_ratio_strings, MN_OptionsResetVideo,
         "Aspect Ratio\n\nAuto: Detects from resolution."),
     MN_CHOICE_ACT_DYN(
         "Resolution Scale", "resolution_scale",
