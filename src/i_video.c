@@ -108,8 +108,8 @@ typedef enum
 static video_mode_t video_mode;
 
 static boolean use_vsync; // killough 2/8/98: controls whether vsync is called
-boolean correct_aspect_ratio;
-static boolean default_correct_aspect_ratio;
+boolean correct_pixel_ratio;
+static boolean default_correct_pixel_ratio;
 static boolean fullscreen;
 static boolean vga_porch_flash; // emulate VGA "porch" behaviour
 static boolean smooth_scaling;
@@ -441,8 +441,8 @@ typedef struct
 
 static resolution_ladder_t ResolutionLadder(void)
 {
-    const int ceiling = default_correct_aspect_ratio ? MaxHeightNonSquare()
-                                                     : max_height;
+    const int ceiling = default_correct_pixel_ratio ? MaxHeightNonSquare()
+                                                    : max_height;
     int max_scale = ceiling / SCREENHEIGHT;
 
     if (max_scale * SCREENHEIGHT >= max_height)
@@ -567,7 +567,7 @@ static void UpdateWindowLimits(void)
 
     SDL_SetWindowMinimumSize(
         screen, video.unscaledw * n,
-        (correct_aspect_ratio ? ACTUALHEIGHT : video.unscaledh) * n);
+        (correct_pixel_ratio ? ACTUALHEIGHT : video.unscaledh) * n);
 }
 
 static void ToggleFullScreen(void)
@@ -1537,7 +1537,7 @@ static void InitVideoParms(void)
 
     if (max_video_width && max_video_height)
     {
-        if (correct_aspect_ratio && max_video_height < ACTUALHEIGHT)
+        if (correct_pixel_ratio && max_video_height < ACTUALHEIGHT)
         {
             I_Error("The vertical resolution is too low; increase it or turn "
                     "off the aspect-ratio correction.");
@@ -1869,20 +1869,20 @@ static int SelectVideoMode(int requested)
     video_mode =
         (requested >= max_height) ? VIDEO_MODE_NATIVE : VIDEO_MODE_SCALED;
 
-    if (default_correct_aspect_ratio && video_mode == VIDEO_MODE_NATIVE)
+    if (default_correct_pixel_ratio && video_mode == VIDEO_MODE_NATIVE)
     {
-        correct_aspect_ratio = false;
+        correct_pixel_ratio = false;
         video.aspect_v_factor = FRACUNIT * ACTUALHEIGHT / SCREENHEIGHT;
         video.unscaledh = ACTUALHEIGHT;
     }
     else
     {
-        correct_aspect_ratio = default_correct_aspect_ratio;
+        correct_pixel_ratio = default_correct_pixel_ratio;
         video.aspect_v_factor = FRACUNIT;
         video.unscaledh = SCREENHEIGHT;
     }
 
-    if (correct_aspect_ratio)
+    if (correct_pixel_ratio)
     {
         max_height_adjusted = MaxHeightNonSquare();
         unscaled_actualheight = ACTUALHEIGHT;
@@ -2048,8 +2048,8 @@ void I_BindVideoVariables(void)
     M_BindNum("current_video_height", &default_current_video_height,
               &current_video_height, DEFAULT_VIDEO_HEIGHT, SCREENHEIGHT,
               UL, wad_no, "Vertical resolution");
-    M_BindBool("correct_aspect_ratio", &default_correct_aspect_ratio, NULL,
-        true, wad_no, "Aspect-ratio correction");
+    M_BindBool("correct_pixel_ratio", &default_correct_pixel_ratio, NULL,
+        true, wad_no, "Use 5:6 pixel aspect ratio correction");
     BIND_BOOL(fullscreen, true, "Fullscreen");
     BIND_BOOL(use_vsync, true,
         "Vertical sync to prevent display tearing");

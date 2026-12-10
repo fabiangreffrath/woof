@@ -402,7 +402,7 @@ void I_CalcGyroAxes(boolean strafe)
         {
             gyro_axes[GYRO_LOOK] = RAD2TIC(gyro_axes[GYRO_LOOK]);
 
-            if (correct_aspect_ratio)
+            if (correct_pixel_ratio)
             {
                 gyro_axes[GYRO_LOOK] /= 1.2f;
             }
