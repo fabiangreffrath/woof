@@ -31,6 +31,8 @@
 
 const char **I_GetResolutionScaleStrings(void);
 const char **I_GetWindowSizeStrings(void);
+int I_GetWindowSizeIndex(void);
+boolean I_ApplyWindowSize(int index);
 boolean I_IsNativeResolution(void);
 int I_GetResolutionScaleIndex(void);
 int I_GetCurrentResolutionMul(void);

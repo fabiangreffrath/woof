@@ -1553,6 +1553,10 @@ void MN_BindMenu(mn_menu_t *menu)
 
 void MN_OptionsOpen(void)
 {
+    // The window size list is derived from the current window, which can be
+    // resized while the menu is closed.
+    MN_BindMenu(&video_menu);
+
     MN_ContainerOpen(&options_menu);
 }
 
@@ -1595,17 +1599,24 @@ void MN_OptionsUpdateFullscreen(void)
     toggle_fullscreen = true;
 }
 
+static int window_size_idx;
+
 void MN_GetWindowSizeStrings(mn_item_t *item)
 {
     item->choices = I_GetWindowSizeStrings();
     item->num_choices = array_size(item->choices);
-}
 
-static int window_size_idx;
+    // The list is derived from the current window, so the value follows a
+    // resize done outside the menu.
+    window_size_idx = I_GetWindowSizeIndex();
+}
 
 void MN_OptionsUpdateWindowSize(void)
 {
+    I_ApplyWindowSize(window_size_idx);
 
+    // The applied size can be clamped to the display.
+    window_size_idx = I_GetWindowSizeIndex();
 }
 
 static int fpstarget_idx, fpslimit_idx;
