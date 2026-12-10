@@ -47,6 +47,8 @@ void MN_OptionsOpen(void);
 void MN_GetResolutionScaleStrings(mn_item_t *item);
 void MN_OptionsUpdateResolutionScale(void);
 void MN_OptionsUpdateFullscreen(void);
+void MN_GetWindowSizeStrings(mn_item_t *item);
+void MN_OptionsUpdateWindowSize(void);
 void MN_GetFramerateTargetStrings(mn_item_t *item);
 void MN_GetFramerateLimitStrings(mn_item_t *item);
 void MN_OptionsUpdateFramerate(void);

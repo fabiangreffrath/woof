@@ -54,6 +54,7 @@
 #include "m_profiler.h"
 #include "mn_container.h"
 #include "mn_menu.h"
+#include "mn_options.h"
 #include "r_draw.h"
 #include "r_main.h"
 #include "r_plane.h"
@@ -121,6 +122,37 @@ typedef enum
 } aspect_ratio_mode_t;
 
 static aspect_ratio_mode_t widescreen, default_widescreen;
+
+typedef struct 
+{
+    int w;
+    int h;
+} window_size_t;
+
+typedef struct {
+    const window_size_t *sizes;
+    size_t               count;
+} window_size_list_t;
+
+static const window_size_t orig_sizes[] = {
+    {640, 480}, {800, 600}, {960, 720}, {1280, 960}, {1600, 1200}
+};
+static const window_size_t ratio16_10_sizes[] = {
+    {768, 480}, {960, 600}, {1280, 800}, {1920, 1200}, {2560, 1600}
+};
+static const window_size_t ratio16_9_sizes[] = {
+    {854, 480}, {1067, 600}, {1280, 720}, {1920, 1080}, {2560, 1440}
+};
+static const window_size_t ratio21_9_sizes[] = {
+    {1120, 480}, {1400, 600}, {1680, 720}, {2560, 1080}, {3440, 1440}
+};
+
+static const window_size_list_t window_sizes[NUM_RATIOS] = {
+    [RATIO_ORIG] =  { orig_sizes,       arrlen(orig_sizes) },
+    [RATIO_16_10] = { ratio16_10_sizes, arrlen(ratio16_10_sizes) },
+    [RATIO_16_9] =  { ratio16_9_sizes,  arrlen(ratio16_9_sizes) },
+    [RATIO_21_9] =  { ratio21_9_sizes,  arrlen(ratio21_9_sizes) }
+};
 
 // [FG] rendering window, renderer, intermediate ARGB frame buffer and texture
 
@@ -493,6 +525,9 @@ static void ToggleFullScreen(void)
     }
 
     SDL_SyncWindow(screen);
+
+    MN_DisableItem(fullscreen, "window_size_idx");
+    MN_BindMenu(&video_menu);
 }
 
 static void UpdateLimiter(void)
@@ -1594,6 +1629,52 @@ const char **I_GetResolutionScaleStrings(void)
     }
 
     array_push(strings, "Native");
+
+    return strings;
+}
+
+const char **I_GetWindowSizeStrings(void)
+{
+    static const char **strings;
+
+    if (strings)
+    {
+        for (int i = 0; i < array_size(strings); ++i)
+        {
+            free((void *)strings[i]);
+        }
+        array_clear(strings);
+    }
+
+    if (fullscreen)
+    {
+        char buf[32];
+        M_snprintf(buf, sizeof(buf), "%dx%d", max_width, max_height);
+        array_push(strings, M_StringDuplicate(buf));
+    }
+    else
+    {
+        aspect_ratio_mode_t ar;
+
+        switch (widescreen)
+        {
+            case RATIO_AUTO:
+            case RATIO_32_9:
+                ar = RATIO_16_9;
+                break;
+            default:
+                ar = widescreen;
+                break;
+        }
+
+        for (int i = 0; i < window_sizes[ar].count; ++i)
+        {
+            const window_size_t *size = &window_sizes[ar].sizes[i];
+            char buf[32];
+            M_snprintf(buf, sizeof(buf), "%dx%d", size->w, size->h);
+            array_push(strings, M_StringDuplicate(buf));
+        }
+    }
 
     return strings;
 }

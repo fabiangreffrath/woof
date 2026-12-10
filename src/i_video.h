@@ -30,6 +30,7 @@
 #define ASPECT_RATIO_MAX 3.6 // Up to 32:9 aspect ratio.
 
 const char **I_GetResolutionScaleStrings(void);
+const char **I_GetWindowSizeStrings(void);
 boolean I_IsNativeResolution(void);
 int I_GetResolutionScaleIndex(void);
 int I_GetCurrentResolutionMul(void);

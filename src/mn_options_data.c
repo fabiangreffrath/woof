@@ -145,6 +145,9 @@ static mn_item_t video_general_items[] = {
         window_mode_strings, MN_OptionsUpdateFullscreen,
         "Window Mode\n\nWindowed: Runs in a resizable window.\n\n"
         "Borderless: Fullscreen borderless window."),
+    MN_CHOICE_ACT_DYN(
+        "  Window Size", "window_size_idx",
+        MN_GetWindowSizeStrings, MN_OptionsUpdateWindowSize, NULL),
     MN_CHOICE_ACT(
         "Aspect Ratio", "widescreen",
         widescreen_strings, MN_OptionsResetVideo,

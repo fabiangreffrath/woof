@@ -1595,6 +1595,19 @@ void MN_OptionsUpdateFullscreen(void)
     toggle_fullscreen = true;
 }
 
+void MN_GetWindowSizeStrings(mn_item_t *item)
+{
+    item->choices = I_GetWindowSizeStrings();
+    item->num_choices = array_size(item->choices);
+}
+
+static int window_size_idx;
+
+void MN_OptionsUpdateWindowSize(void)
+{
+
+}
+
 static int fpstarget_idx, fpslimit_idx;
 
 static int rates[FRAMERATE_LIST_MAX]; // rates the display can show, ascending
@@ -2242,6 +2255,7 @@ void MN_BindOptionsVariables(void)
     BIND_NUM_MENU(hud_layout, 0, UL);
     BIND_NUM_MENU(fpslimit_idx, 0, UL);
     BIND_NUM_MENU(fpstarget_idx, 0, UL);
+    BIND_NUM_MENU(window_size_idx, 0, UL);
 
     BIND_BOOL(menu_pause_demos, false,
         "Pause demo loop while menu is open");
