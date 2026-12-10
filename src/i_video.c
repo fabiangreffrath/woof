@@ -137,7 +137,7 @@ typedef struct
 } window_size_t;
 
 // Nominal window heights.
-static const int window_size_heights[] = {480, 600, 720, 1080, 1440};
+static const int window_size_heights[] = {480, 600, 720, 900, 1080, 1200, 1440};
 
 #define MAX_WINDOW_SIZES arrlen(window_size_heights)
 
