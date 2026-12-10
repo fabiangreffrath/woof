@@ -1764,15 +1764,22 @@ const char **I_GetWindowSizeStrings(void)
     static const char **strings;
     static char texts[MAX_WINDOW_SIZES][16];
 
-    BuildWindowSizes();
-
     array_clear(strings);
 
-    for (int i = 0; i < window_size_count; ++i)
+    if (fullscreen)
     {
-        M_snprintf(texts[i], sizeof(texts[i]), "%dx%d", window_size_list[i].w,
-                   window_size_list[i].h);
-        array_push(strings, texts[i]);
+        M_snprintf(texts[0], sizeof(texts[0]), "%dx%d", max_width, max_height);
+        array_push(strings, texts[0]);
+    }
+    else
+    {
+        BuildWindowSizes();
+        for (int i = 0; i < window_size_count; ++i)
+        {
+            M_snprintf(texts[i], sizeof(texts[i]), "%dx%d",
+                       window_size_list[i].w, window_size_list[i].h);
+            array_push(strings, texts[i]);
+        }
     }
 
     return strings;
@@ -1782,6 +1789,11 @@ const char **I_GetWindowSizeStrings(void)
 // resized by hand still shows something meaningful.
 int I_GetWindowSizeIndex(void)
 {
+    if (fullscreen)
+    {
+        return 0;
+    }
+
     int best = 0;
     int best_delta = INT_MAX;
 

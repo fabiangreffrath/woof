@@ -648,7 +648,7 @@ static choice_layout_t ChoiceLayout(const mn_item_t *item)
                            + (CHOICE_MIN_VISIBLE - 1) * CHOICE_SEG_GAP);
     }
 
-    l.visible = CLAMP(l.num_choices, CHOICE_MIN_VISIBLE, CHOICE_MAX_VISIBLE);
+    l.visible = CLAMP(l.num_choices, 1, CHOICE_MAX_VISIBLE);
     l.gap = CHOICE_SEG_GAP;
 
     // Fill the whole text area with segments, keeping each at least
@@ -847,17 +847,20 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int bar_y = y + item->height - 2;
     int seg_x = l.bar_x;
 
-    for (int i = 0; i < l.visible; ++i)
+    if (l.visible > 1)
     {
-        const boolean current = (l.min + i == value);
-        const byte color = current ? (ctx->disabled ? cr_dark[white] : white)
-                                   : cr_dark[white];
-        const byte seg_color = xlat[CR_GREEN].table[color];
+        for (int i = 0; i < l.visible; ++i)
+        {
+            const boolean current = (l.min + i == value);
+            const byte color = current ? (ctx->disabled ? cr_dark[white] : white)
+                                       : cr_dark[white];
+            const byte seg_color = xlat[CR_GREEN].table[color];
 
-        const int seg_w = l.seg_w + (i < l.seg_extra ? 1 : 0);
+            const int seg_w = l.seg_w + (i < l.seg_extra ? 1 : 0);
 
-        V_FillRect(seg_x + video.deltaw, bar_y, seg_w, 1, seg_color);
-        seg_x += seg_w + l.gap;
+            V_FillRect(seg_x + video.deltaw, bar_y, seg_w, 1, seg_color);
+            seg_x += seg_w + l.gap;
+        }
     }
 
     ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + 2 * CHOICE_PADDING,
