@@ -1302,9 +1302,9 @@ static boolean AM_clipMline
 
 #define DOOUTCODE(oc, mx, my) \
   (oc) = 0; \
-  if ((my) < 0) (oc) |= TOP; \
+  if ((my) < am->f_y) (oc) |= TOP; \
   else if ((my) >= am->f_y + am->f_h) (oc) |= BOTTOM; \
-  if ((mx) < 0) (oc) |= LEFT; \
+  if ((mx) < am->f_x) (oc) |= LEFT; \
   else if ((mx) >= am->f_x + am->f_w) (oc) |= RIGHT;
 
 

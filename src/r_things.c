@@ -990,20 +990,23 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
 // it too, because sec->touching_thinglist is built from the mobj's physical
 // radius (p_map.c: P_CreateSecNodeList), far smaller than the sprite itself.
 //
-// RNR files each mobj under every sector its sprite bounding box overlaps
-// (radius = max(radius, sprite maxradius)) and walks that index in
-// R_AddSprites(). We cache the overlapping sectors per mobj and rebuild a
-// per-frame sector -> mobj index on the main thread before the contexts are
-// dispatched. The cache is keyed by (x, y, sprite) - a pure function of the
-// mobj's position, its sprite and the level's geometry.
+// The index must therefore file a mobj under every sector whose area its
+// sprite bounding box overlaps (radius = sprite maxradius). The sectors are
+// collected with a BSP bounding-box query, not by walking linedefs.
+//
+// We cache the overlapping sectors per mobj and rebuild a per-frame
+// sector -> mobj index on the main thread before the contexts are dispatched.
+// The cache is keyed by (x, y, sprite) - a pure function of the mobj's
+// position, its sprite and the level's geometry.
 //
 
 typedef struct
 {
     int count;
+    int alloc;
+    int *secs;
     fixed_t box_x, box_y;
     int box_sprite;
-    int secs[MAX_SECTOR_OVERLAPS];
 } mobj_overlap_t;
 
 static mobj_overlap_t *overlap_cache = NULL;
@@ -1021,6 +1024,11 @@ static int sectmobj_count, sectmobj_alloc;
 
 void R_ResetOverlapCache(void)
 {
+    for (int i = 0; i < overlap_cache_size; i++)
+    {
+        free(overlap_cache[i].secs);
+    }
+
     free(overlap_cache);
     overlap_cache = NULL;
     overlap_cache_size = 0;
@@ -1052,6 +1060,29 @@ static mobj_overlap_t *OverlapOf(mobj_t *mobj)
 static mobj_overlap_t *overlap_entry;
 static fixed_t overlap_bbox[4];
 
+// Stack for the iterative BSP bounding-box query in R_CollectOverlaps().
+static int *overlap_stack = NULL;
+static int overlap_stack_alloc, overlap_stack_count;
+
+static void R_PushOverlapNode(int bspnum)
+{
+    if (overlap_stack_count >= overlap_stack_alloc)
+    {
+        overlap_stack_alloc =
+            overlap_stack_alloc ? overlap_stack_alloc * 2 : 64;
+        overlap_stack = I_Realloc(overlap_stack,
+                                  overlap_stack_alloc * sizeof(*overlap_stack));
+    }
+
+    overlap_stack[overlap_stack_count++] = bspnum;
+}
+
+static boolean BoxesOverlap(const fixed_t *a, const fixed_t *b)
+{
+    return !(a[BOXRIGHT] <= b[BOXLEFT] || a[BOXLEFT] >= b[BOXRIGHT]
+             || a[BOXTOP] <= b[BOXBOTTOM] || a[BOXBOTTOM] >= b[BOXTOP]);
+}
+
 static void R_AddOverlap(sector_t *sec)
 {
     mobj_overlap_t *entry = overlap_entry;
@@ -1065,59 +1096,68 @@ static void R_AddOverlap(sector_t *sec)
         }
     }
 
-    if (entry->count < MAX_SECTOR_OVERLAPS)
+    if (entry->count >= entry->alloc)
     {
-        entry->secs[entry->count++] = index;
+        entry->alloc = entry->alloc ? entry->alloc * 2 : 16;
+        entry->secs =
+            I_Realloc(entry->secs, entry->alloc * sizeof(*entry->secs));
     }
+
+    entry->secs[entry->count++] = index;
 }
 
-static boolean PIT_Overlap(line_t *ld)
-{
-    if (overlap_bbox[BOXRIGHT] <= ld->bbox[BOXLEFT]
-        || overlap_bbox[BOXLEFT] >= ld->bbox[BOXRIGHT]
-        || overlap_bbox[BOXTOP] <= ld->bbox[BOXBOTTOM]
-        || overlap_bbox[BOXBOTTOM] >= ld->bbox[BOXTOP])
-    {
-        return true;
-    }
-
-    if (ld->frontsector)
-    {
-        R_AddOverlap(ld->frontsector);
-    }
-    if (ld->backsector && ld->backsector != ld->frontsector)
-    {
-        R_AddOverlap(ld->backsector);
-    }
-
-    return true;
-}
-
+//
+// File every sector whose area intersects the sprite bounding box. The BSP
+// query cannot miss a sector the way a linedef walk could: the node bounding
+// boxes are conservative, and every subsector the box reaches contributes its
+// sector. Duplicates and over-inclusive hits only cost a projection attempt,
+// which the per-context mobj stamp and the drawseg clipping take care of.
+//
 static void R_CollectOverlaps(mobj_t *mobj, mobj_overlap_t *entry)
 {
     const fixed_t radius = sprites[mobj->sprite].maxradius;
 
     entry->count = 0;
     overlap_entry = entry;
+
+    // The subsector holding the origin is always part of the set, even on
+    // trivial maps that have no BSP nodes.
     R_AddOverlap(mobj->subsector->sector);
+
+    if (numnodes == 0)
+    {
+        return;
+    }
 
     overlap_bbox[BOXTOP] = mobj->y + radius;
     overlap_bbox[BOXBOTTOM] = mobj->y - radius;
     overlap_bbox[BOXRIGHT] = mobj->x + radius;
     overlap_bbox[BOXLEFT] = mobj->x - radius;
 
-    validcount++; // P_BlockLinesIterator dedups lines by validcount
+    overlap_stack_count = 0;
+    R_PushOverlapNode(numnodes - 1);
 
-    const int xl = (overlap_bbox[BOXLEFT] - bmaporgx) >> MAPBLOCKSHIFT;
-    const int xh = (overlap_bbox[BOXRIGHT] - bmaporgx) >> MAPBLOCKSHIFT;
-    const int yl = (overlap_bbox[BOXBOTTOM] - bmaporgy) >> MAPBLOCKSHIFT;
-    const int yh = (overlap_bbox[BOXTOP] - bmaporgy) >> MAPBLOCKSHIFT;
-
-    for (int bx = xl; bx <= xh; bx++)
+    while (overlap_stack_count > 0)
     {
-        for (int by = yl; by <= yh; by++)
+        const int bspnum = overlap_stack[--overlap_stack_count];
+
+        if (bspnum & NF_SUBSECTOR)
         {
-            P_BlockLinesIterator(bx, by, PIT_Overlap);
+            // Mirrors R_RenderBSPNode(): -1 means the map's only subsector.
+            const int ssnum = (bspnum == -1) ? 0 : (bspnum & ~NF_SUBSECTOR);
+
+            R_AddOverlap(subsectors[ssnum].sector);
+            continue;
+        }
+
+        const node_t *node = &nodes[bspnum];
+
+        for (int side = 0; side < 2; side++)
+        {
+            if (BoxesOverlap(overlap_bbox, node->bbox[side]))
+            {
+                R_PushOverlapNode(node->children[side]);
+            }
         }
     }
 }

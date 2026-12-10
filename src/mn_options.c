@@ -2219,6 +2219,7 @@ void MN_OptionsInit(void)
     MN_OptionsUpdateWeaponSlotLabels();
     UpdateWeaponSlotItems();
     MN_MultiplayerInit();
+    MN_UpdateBackKeyString();
 
     MN_SetHUFontKerning();
     mn_fnt_h = MN_StringHeight("A");

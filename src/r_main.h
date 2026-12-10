@@ -104,11 +104,6 @@ extern THREADLOCAL void (*colfunc)(void);
 // [MT] Maximum number of parallel render contexts (column slabs).
 #define MAX_RENDER_CONTEXTS 128
 
-// [MT] Maximum number of sectors one mobj's sprite bounding box is recorded
-// as overlapping, for the wide-sprite sector association used by the
-// multithreaded renderer (see R_SortMobj). Same limit as RNR.
-#define MAX_SECTOR_OVERLAPS 32
-
 typedef struct
 {
     int index;        // context index, 0 is the main render thread

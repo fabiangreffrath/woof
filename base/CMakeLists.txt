@@ -98,12 +98,10 @@ set(BASE_SOURCES
     graphics/stbr125.png
     graphics/stbr126.png
     graphics/stbr127.png
-    graphics/stkeys6.png
-    graphics/stkeys7.png
-    graphics/stkeys8.png
+    graphics/stkeys6.lmp
+    graphics/stkeys7.lmp
+    graphics/stkeys8.lmp
 
-    graphics/m_butt1.png
-    graphics/m_butt2.png
     graphics/m_vbox.png
 
     sounds/dsdgact.wav
@@ -196,7 +194,7 @@ set(BASE_SOURCES
     sprites/pls2c0.png
     sprites/pls2d0.png
     sprites/pls2e0.png
-    sprites/tnt1a0.png
+    sprites/tnt1a0.lmp
 
     ui/input_icons/default/back.png
     ui/input_icons/default/dpad_down.png
@@ -275,20 +273,13 @@ set(BASE_SOURCES
 
     autoload/betalevl.wad/umapinfo.lmp
 
-    autoload/chex.wad/brghtmps.lmp
     autoload/chex.wad/umapinfo.lmp
 
-    autoload/chex2.wad/brghtmps.lmp
     autoload/chex2.wad/dehacked.lmp
-
-    autoload/chex-all/brghtmps.lmp
-
-    autoload/doom-all/brghtmps.lmp
 
     autoload/e1m4b.wad/dehacked.lmp
     autoload/e1m8b.wad/dehacked.lmp
 
-    autoload/hacx.wad/brghtmps.lmp
     autoload/hacx.wad/dehacked.lmp
 
     autoload/id1.wad/dehacked.lmp
@@ -298,13 +289,14 @@ set(BASE_SOURCES
     autoload/id1.wad/smheat1.png
 
     autoload/rekkr-all/dehacked.lmp
+)
 
-    autoload/tnt.wad/brghtmps.lmp)
-
-add_custom_command(OUTPUT "${BASE_PK3_PATH}"
+add_custom_command(
+    OUTPUT "${BASE_PK3_PATH}"
     COMMAND ${CMAKE_COMMAND} -E tar cf "${BASE_PK3_PATH}" --format=zip ${BASE_SOURCES}
     DEPENDS ${BASE_SOURCES}
-    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
 
 add_custom_target(woof-base DEPENDS "${BASE_PK3_PATH}")
 
