@@ -74,10 +74,6 @@ void R_ClearDrawSegs(void)
 // should use it, since smaller arrays fit better in cache.
 //
 
-typedef struct {
-  short first, last;      // killough
-} cliprange_t;
-
 // 1/11/98: Lee Killough
 //
 // This fixes many strange venetian blinds crashes, which occurred when a scan

@@ -164,6 +164,16 @@ inline static fixed_t RendFixedToFixed(rend_fixed_t x)
     return (fixed_t)(x >> RENDFRACTOFRACBITS);
 }
 
+inline static rend_fixed_t Fixed64ToRendFixed(int64_t x)
+{
+    return shiftleft64((rend_fixed_t)x, RENDFRACTOFRACBITS);
+}
+
+inline static int64_t RendFixedToFixed64(rend_fixed_t x)
+{
+    return (int64_t)(x >> RENDFRACTOFRACBITS);
+}
+
 inline static rend_fixed_t DoubleToRendFixed(double x)
 {
     return (rend_fixed_t)(x * RENDFRACUNIT);
