@@ -168,6 +168,7 @@ static int max_video_width, max_video_height;
 static int max_width, max_height;
 static int max_height_adjusted;
 static float display_refresh_rate;
+static float pixel_density = 1.0f;
 
 static boolean use_limiter;
 static float targetrefresh;
@@ -1535,6 +1536,8 @@ static void InitVideoParms(void)
         I_Error("Error getting display mode: %s", SDL_GetError());
     }
 
+    pixel_density = MAX(1.0f, mode->pixel_density);
+
     if (max_video_width && max_video_height)
     {
         if (correct_pixel_ratio && max_video_height < ACTUALHEIGHT)
@@ -1548,16 +1551,16 @@ static void InitVideoParms(void)
     }
     else
     {
-        max_width = mode->w * mode->pixel_density;
-        max_height = mode->h * mode->pixel_density;
+        max_width = lroundf(mode->w * pixel_density);
+        max_height = lroundf(mode->h * pixel_density);
     }
 
     // SDL may report native refresh rate as zero.
     display_refresh_rate = mode->refresh_rate;
 
     current_video_height = default_current_video_height;
-    window_width = default_window_width;
-    window_height = default_window_height;
+    window_width = lroundf(default_window_width * pixel_density);
+    window_height = lroundf(default_window_height * pixel_density);
 
     aspect_ratio = default_aspect_ratio;
     grabmouse = default_grabmouse;
@@ -1995,8 +1998,8 @@ void I_ShutdownGraphics(void)
 {
     if (scalefactor == 0)
     {
-        default_window_width = window_width;
-        default_window_height = window_height;
+        default_window_width = lroundf(window_width / pixel_density);
+        default_window_height = lroundf(window_height / pixel_density);
         default_current_video_height = current_video_height;
     }
 
