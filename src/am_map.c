@@ -336,10 +336,10 @@ static void AM_drawFline_Vanilla(am_viewstate_t *am, fline_t* fl, int color);
 static void AM_drawFline_Smooth(am_viewstate_t *am, fline_t* fl, int color);
 void (*AM_drawFline)(am_viewstate_t*, fline_t*, int) = AM_drawFline_Vanilla;
 
-// [crispy/Woof!] automap rotate mode and square aspect ratio need these early on
+// [crispy/Woof!] automap rotate mode and square pixel ratio need these early on
 static boolean automaprotate = false;
-static boolean automapsquareaspect = false;
-#define ADJUST_ASPECT_RATIO (correct_aspect_ratio && automapsquareaspect)
+static boolean map_correct_pixel_ratio = false;
+#define FORCE_SQUARE_PIXELS (correct_pixel_ratio && !map_correct_pixel_ratio)
 static void AM_rotate(int64_t *x, int64_t *y, angle_t a);
 static void AM_transformPoint(am_viewstate_t *am, mpoint_t *pt);
 static void AM_changeWindowLoc(am_viewstate_t *am);
@@ -1796,7 +1796,7 @@ static void AM_drawGrid(am_viewstate_t *am, int color)
     // [crispy] moved here
     ml.a.y = am->m_y;
     ml.b.y = am->m_y+am->m_h;
-    if (automaprotate || ADJUST_ASPECT_RATIO)
+    if (automaprotate || FORCE_SQUARE_PIXELS)
     {
       ml.a.y -= am->m_w / 2;
       ml.b.y += am->m_w / 2;
@@ -1808,7 +1808,7 @@ static void AM_drawGrid(am_viewstate_t *am, int color)
 
   // Figure out start of horizontal gridlines
   start = am->m_y;
-  if (automaprotate || ADJUST_ASPECT_RATIO)
+  if (automaprotate || FORCE_SQUARE_PIXELS)
   {
     start -= am->m_w / 2;
   }
@@ -1817,7 +1817,7 @@ static void AM_drawGrid(am_viewstate_t *am, int color)
     start += // (MAPBLOCKUNITS<<FRACBITS)
       - ((start-(bmaporgy>>FRACTOMAPBITS))%gridsize);
   end = am->m_y + am->m_h;
-  if (automaprotate || ADJUST_ASPECT_RATIO)
+  if (automaprotate || FORCE_SQUARE_PIXELS)
   {
     end += am->m_w / 2;
   }
@@ -2219,7 +2219,7 @@ static void AM_rotate
 
 // [crispy] rotate point around map center
 // adapted from prboom-plus/src/am_map.c:898-920
-// [Woof!] Also, scale y coordinate of point for square aspect ratio
+// [Woof!] Also, scale y coordinate of point for square pixel ratio
 static void AM_transformPoint(am_viewstate_t *am, mpoint_t *pt)
 {
   if (automaprotate)
@@ -2243,7 +2243,7 @@ static void AM_transformPoint(am_viewstate_t *am, mpoint_t *pt)
 
     pt->x = tmpx;
   }
-  if (ADJUST_ASPECT_RATIO)
+  if (FORCE_SQUARE_PIXELS)
   {
     int64_t diff = pt->y - am->mapcenter.y;
     diff = 5 * diff / 6;
@@ -2293,7 +2293,7 @@ static void AM_drawLineCharacter
     if (angle)
       AM_rotate(&l.a.x, &l.a.y, angle);
 
-    if (ADJUST_ASPECT_RATIO)
+    if (FORCE_SQUARE_PIXELS)
       l.a.y = 5 * l.a.y / 6;
 
     l.a.x += x;
@@ -2311,7 +2311,7 @@ static void AM_drawLineCharacter
     if (angle)
       AM_rotate(&l.b.x, &l.b.y, angle);
 
-    if (ADJUST_ASPECT_RATIO)
+    if (FORCE_SQUARE_PIXELS)
       l.b.y = 5 * l.b.y / 6;
 
     l.b.x += x;
@@ -2652,7 +2652,7 @@ static void DrawView(am_viewstate_t *am)
     }
 
     // [crispy/Woof!] required for AM_transformPoint()
-    if (automaprotate || ADJUST_ASPECT_RATIO)
+    if (automaprotate || FORCE_SQUARE_PIXELS)
     {
         am->mapcenter.x = am->m_x + am->m_w / 2;
         am->mapcenter.y = am->m_y + am->m_h / 2;
@@ -2852,9 +2852,10 @@ void AM_BindAutomapVariables(void)
   BIND_BOOL(map_smooth_lines, true, "Smooth automap lines");
   BIND_NUM(map_line_thickness, 0, 0, 6,
     "Automap line thickness (0 = Auto, 1-6 = Thickness)");
+  BIND_BOOL(map_correct_pixel_ratio, false,
+    "Use 5:6 pixel aspect ratio correction for the automap");
   BIND_NUM(mapcolor_preset, AM_PRESET_BOOM, AM_PRESET_VANILLA, AM_PRESET_ZDOOM,
     "Automap color preset (0 = Vanilla Doom; 1 = Crispy Doom; 2 = Boom; 3 = ZDoom)");
-  BIND_BOOL(automapsquareaspect, true, "Use square aspect ratio in automap");
 
 #define BIND_CR(name, v, help) \
   M_BindNum(#name, &name, NULL, (v), 0, 255, wad_yes, help)

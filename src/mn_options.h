@@ -47,8 +47,12 @@ void MN_OptionsOpen(void);
 void MN_GetResolutionScaleStrings(mn_item_t *item);
 void MN_OptionsUpdateResolutionScale(void);
 void MN_OptionsUpdateFullscreen(void);
-void MN_OptionsUpdateFPSLimit(void);
-void MN_OptionsUpdateFPSLimitItem(void);
+void MN_GetWindowSizeStrings(mn_item_t *item);
+void MN_OptionsUpdateWindowSize(void);
+void MN_GetFramerateTargetStrings(mn_item_t *item);
+void MN_GetFramerateLimitStrings(mn_item_t *item);
+void MN_OptionsUpdateFramerate(void);
+void MN_OptionsUpdateVsync(void);
 void MN_OptionsUpdateFOV(void);
 void MN_OptionsResetVideo(void);
 

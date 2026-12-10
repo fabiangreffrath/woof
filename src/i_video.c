@@ -38,6 +38,7 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "g_game.h"
+#include "i_drs.h"
 #include "i_exit.h"
 #include "i_input.h"
 #include "i_printf.h"
@@ -51,6 +52,7 @@
 #include "m_io.h"
 #include "m_misc.h"
 #include "m_profiler.h"
+#include "mn_container.h"
 #include "mn_menu.h"
 #include "mn_options.h"
 #include "r_draw.h"
@@ -75,18 +77,14 @@
 //      range of [0.0, 1.0).  Used for interpolation.
 fixed_t fractionaltic;
 
-boolean dynamic_resolution;
-
-#define DEFAULT_VIDEO_HEIGHT (SCREENHEIGHT * 3)
-int default_video_height;
-
-int current_video_height;
-static int default_current_video_height;
-static int GetCurrentVideoHeight(void);
-boolean square_pixels;
-
 boolean uncapped;
-static boolean default_uncapped;
+
+const int framerate_list[] = {
+    TICRATE, 60, 70, 105, 120, 140, 144, 240, 360, 500
+};
+const int framerate_list_size = arrlen(framerate_list);
+
+int framerate_limit, framerate_target;
 
 int custom_fov;
 
@@ -95,10 +93,23 @@ boolean resetneeded;
 boolean setrefreshneeded;
 boolean toggle_fullscreen;
 
+#define DEFAULT_VIDEO_HEIGHT (SCREENHEIGHT * 3)
+
+static int current_video_height, default_current_video_height;
+static int SelectVideoMode(int requested);
+static int GetCurrentVideoHeight(void);
+
+typedef enum
+{
+    VIDEO_MODE_SCALED, // 1x, 2x, 3x ... rungs of the unscaled height
+    VIDEO_MODE_NATIVE  // square pixels, the buffer height is the display height
+} video_mode_t;
+
+static video_mode_t video_mode;
+
 static boolean use_vsync; // killough 2/8/98: controls whether vsync is called
-static boolean default_correct_aspect_ratio;
-boolean correct_aspect_ratio;
-static int fpslimit; // when uncapped, limit framerate to this value
+boolean correct_pixel_ratio;
+static boolean default_correct_pixel_ratio;
 static boolean fullscreen;
 static boolean vga_porch_flash; // emulate VGA "porch" behaviour
 static boolean smooth_scaling;
@@ -108,8 +119,8 @@ static boolean disk_icon; // killough 10/98
 
 typedef enum
 {
-    RATIO_ORIG,
     RATIO_AUTO,
+    RATIO_4_3,
     RATIO_16_10,
     RATIO_16_9,
     RATIO_21_9,
@@ -117,7 +128,21 @@ typedef enum
     NUM_RATIOS
 } aspect_ratio_mode_t;
 
-static aspect_ratio_mode_t widescreen, default_widescreen;
+static aspect_ratio_mode_t aspect_ratio, default_aspect_ratio;
+
+typedef struct
+{
+    int w;
+    int h;
+} window_size_t;
+
+// Nominal window heights.
+static const int window_size_heights[] = {480, 600, 720, 900, 1080, 1200, 1440};
+
+#define MAX_WINDOW_SIZES arrlen(window_size_heights)
+
+static window_size_t window_size_list[MAX_WINDOW_SIZES];
+static int window_size_count;
 
 // [FG] rendering window, renderer, intermediate ARGB frame buffer and texture
 
@@ -143,11 +168,7 @@ static int max_video_width, max_video_height;
 static int max_width, max_height;
 static int max_height_adjusted;
 static float display_refresh_rate;
-
-static inline int MaxHeightNonSquare(void)
-{
-    return max_height * SCREENHEIGHT / ACTUALHEIGHT;
-}
+static float pixel_density = 1.0f;
 
 static boolean use_limiter;
 static float targetrefresh;
@@ -161,14 +182,12 @@ static boolean grabmouse = true, default_grabmouse;
 // when the screen isnt visible, don't render the screen
 boolean screenvisible = true;
 
-static boolean drs_skip_frame;
-
-void *I_GetSDLWindow(void)
+SDL_Window *I_GetSDLWindow(void)
 {
     return screen;
 }
 
-void *I_GetSDLRenderer(void)
+SDL_Renderer *I_GetSDLRenderer(void)
 {
     return renderer;
 }
@@ -280,7 +299,7 @@ static void UpdateGrab(void)
         SetShowCursor(true);
 
         SDL_GetWindowSize(screen, &w, &h);
-        SDL_WarpMouseInWindow(screen, 3 * w / 4, 4 * h / 5);
+        SDL_WarpMouseInWindow(screen,  (float)w * 3 / 4, (float)h * 4 / 5);
     }
 
     currently_grabbed = grab;
@@ -410,25 +429,113 @@ static boolean ToggleFullScreenKeyShortcut(SDL_Scancode scancode)
            && (SDL_GetModState() & flags) != 0;
 }
 
-// Adjust window_width / window_height variables to be an an aspect
-// ratio consistent with the aspect_ratio_correct variable.
-
-static void AdjustWindowSize(void)
+static int MaxHeightNonSquare(void)
 {
-    if (!correct_aspect_ratio)
+    return max_height * SCREENHEIGHT / ACTUALHEIGHT;
+}
+
+typedef struct
+{
+    int unit;      // height of one rung
+    int max_scale; // number of rungs; "Native" is the entry at max_scale
+} resolution_ladder_t;
+
+static resolution_ladder_t ResolutionLadder(void)
+{
+    const int ceiling = default_correct_pixel_ratio ? MaxHeightNonSquare()
+                                                    : max_height;
+    int max_scale = ceiling / SCREENHEIGHT;
+
+    if (max_scale * SCREENHEIGHT >= max_height)
+    {
+        --max_scale;
+    }
+
+    return (resolution_ladder_t){.unit = SCREENHEIGHT,
+                                 .max_scale = MAX(1, max_scale)};
+}
+
+// Largest client area a windowed window may use: the usable display area minus
+// the window frame, so the whole window including its title bar stays on the
+// screen. Window coordinates, like SDL_SetWindowSize and window_width.
+static void GetMaxWindowSize(int *w, int *h)
+{
+    *w = *h = 0;
+
+    if (!screen)
     {
         return;
     }
 
+    SDL_Rect usable;
+
+    if (!SDL_GetDisplayUsableBounds(video_display_id, &usable))
+    {
+        return;
+    }
+
+    int top = 0, left = 0, bottom = 0, right = 0;
+
+    SDL_GetWindowBordersSize(screen, &top, &left, &bottom, &right);
+
+    *w = MAX(0, usable.w - left - right);
+    *h = MAX(0, usable.h - top - bottom);
+}
+
+static void ClampWindowSize(int *w, int *h)
+{
+    int max_w, max_h;
+
+    GetMaxWindowSize(&max_w, &max_h);
+
+    // Fit the size into the allowed area without changing its aspect: the
+    // window and the image have to keep matching, so one dimension can never be
+    // clamped on its own.
+    if (max_w > 0 && *w > max_w)
+    {
+        *h = MAX(1, *h * max_w / *w);
+        *w = max_w;
+    }
+
+    if (max_h > 0 && *h > max_h)
+    {
+        *w = MAX(1, *w * max_h / *h);
+        *h = max_h;
+    }
+}
+
+// The one place that moves the window.
+static void SetWindowGeometry(int w, int h)
+{
+    ClampWindowSize(&w, &h);
+
+    window_width = w;
+    window_height = h;
+
+    if (fullscreen || !screen)
+    {
+        // Remembered for the next windowed mode.
+        return;
+    }
+
+    SDL_SetWindowSize(screen, w, h);
+    SDL_SyncWindow(screen);
+}
+
+// Makes the window follow the image: the height is kept and the width is
+// derived from the new aspect ratio, in native mode as well, so a change of the
+// aspect ratio cannot leave the letterbox on screen.
+static void AdjustWindowSize(void)
+{
     static int old_w, old_h;
 
     // [FG] window size when returning from fullscreen mode
     if (scalefactor > 0)
     {
         window_width = scalefactor * video.unscaledw;
-        window_height = scalefactor * ACTUALHEIGHT;
+        window_height = scalefactor * unscaled_actualheight;
     }
-    else if (old_w > 0 && old_h > 0)
+    else if (old_w > 0 && old_h > 0 && actualheight > 0)
     {
         int rendered_height;
 
@@ -443,10 +550,25 @@ static void AdjustWindowSize(void)
         }
 
         window_width = rendered_height * video.width / actualheight;
+        window_height = rendered_height;
     }
+
+    ClampWindowSize(&window_width, &window_height);
 
     old_w = video.width;
     old_h = actualheight;
+}
+
+// The smallest window that still shows one whole unscaled screen. The window
+// size list skips anything below it, since SDL would silently grow such a
+// window.
+static void UpdateWindowLimits(void)
+{
+    const int n = (scalefactor == 1 ? 1 : 2);
+
+    SDL_SetWindowMinimumSize(
+        screen, video.unscaledw * n,
+        (correct_pixel_ratio ? ACTUALHEIGHT : video.unscaledh) * n);
 }
 
 static void ToggleFullScreen(void)
@@ -467,23 +589,32 @@ static void ToggleFullScreen(void)
         SDL_SetWindowResizable(screen, true);
         SDL_SetWindowBordered(screen, true);
         AdjustWindowSize();
-        SDL_SetWindowSize(screen, window_width, window_height);
+        SetWindowGeometry(window_width, window_height);
     }
 
     SDL_SyncWindow(screen);
+
+    MN_DisableItem(fullscreen, "window_size_idx");
+    MN_DisableItem(I_IsNativeResolution(), "smooth_scaling");
+    MN_BindMenu(&video_menu);
+
+    if (I_IsNativeResolution())
+    {
+        resetneeded = true;
+    }
 }
 
 static void UpdateLimiter(void)
 {
     if (uncapped)
     {
-        if (fpslimit >= display_refresh_rate && display_refresh_rate > 0.0f
-            && use_vsync)
+        if (framerate_limit >= display_refresh_rate
+            && display_refresh_rate > 0.0f && use_vsync)
         {
             // SDL will limit framerate using vsync.
             use_limiter = false;
         }
-        else if (fpslimit >= TICRATE && targetrefresh > 0.0f)
+        else if (framerate_limit >= TICRATE && targetrefresh > 0.0f)
         {
             use_limiter = true;
         }
@@ -502,6 +633,19 @@ void I_ToggleVsync(void)
 {
     SDL_SetRenderVSync(renderer, use_vsync);
     UpdateLimiter();
+    I_ResetDRS();
+}
+
+int I_GetFramerateCeiling(void)
+{
+    if (use_vsync && display_refresh_rate > 0.0f)
+    {
+        // With vsync the refresh rate is the hard ceiling: a target above it is
+        // unreachable and would only keep dynamic resolution shrinking.
+        return (int)lroundf(display_refresh_rate);
+    }
+
+    return 0;
 }
 
 static void ProcessEvent(SDL_Event *ev)
@@ -695,6 +839,122 @@ void I_StartFrame(void)
     ;
 }
 
+typedef struct
+{
+    int w, h;
+} aspect_ratio_t;
+
+// Aspect ratio in effect, resolved once per ResetResolution() so that every
+// size derived from it (including the dynamic resolution rungs) agrees.
+static aspect_ratio_t video_aspect_ratio;
+
+static aspect_ratio_t CurrentAspectRatio(void)
+{
+    int w, h;
+
+    switch (aspect_ratio)
+    {
+        case RATIO_AUTO:
+            w = max_width;
+            h = max_height;
+            break;
+        case RATIO_4_3:
+            w = SCREENWIDTH;
+            h = unscaled_actualheight;
+            break;
+        case RATIO_16_10:
+            w = 16;
+            h = 10;
+            break;
+        case RATIO_16_9:
+            w = 16;
+            h = 9;
+            break;
+        case RATIO_21_9:
+            w = 21;
+            h = 9;
+            break;
+        case RATIO_32_9:
+            w = 32;
+            h = 9;
+            break;
+        default:
+            w = 16;
+            h = 9;
+            break;
+    }
+
+    if (w > ASPECT_RATIO_MAX * h)
+    {
+        return (aspect_ratio_t){.w = 36, .h = 10};
+    }
+
+    return (aspect_ratio_t){.w = w, .h = h};
+}
+
+// Nearest even integer.
+static int RoundEven(double value)
+{
+    return 2 * (int)lround(value / 2.0);
+}
+
+// The one place where a render size is derived from a height.
+video_size_t I_CalcVideoSize(int height)
+{
+    const aspect_ratio_t ar = video_aspect_ratio;
+
+    video_size_t size;
+    size.height = height;
+
+    // Native square pixels map 1:1 onto the output, so the rung height is the
+    // display height and the aspect ratio only changes the width, exactly as it
+    // does for 1x, 2x, 3x below.
+    if (video_mode == VIDEO_MODE_NATIVE)
+    {
+        if (fullscreen && max_width > 0 && max_height > 0)
+        {
+            size.height = max_height;
+            size.actualheight = max_height;
+            size.width = (ar.w * max_height == ar.h * max_width)
+                             ? max_width // Auto: exactly the display
+                             : RoundEven((double)max_height * ar.w / ar.h);
+            return size;
+        }
+        else if (!fullscreen && window_width > 0 && window_height > 0)
+        {
+            size.height = window_height;
+            size.actualheight = window_height;
+            size.width = (ar.w * window_height == ar.h * window_width)
+                             ? window_width
+                             : RoundEven((double)window_height * ar.w / ar.h);
+            return size;
+        }
+    }
+
+    const int unit = video.unscaledh;              // 200 normally
+    const int base_height = unscaled_actualheight; // 240 when aspect-corrected
+
+    if (unit > 0 && base_height > 0 && height > 0 && height % unit == 0)
+    {
+        const int scale = height / unit;
+        const int base_width = RoundEven((double)base_height * ar.w / ar.h);
+
+        size.actualheight = scale * base_height;
+        size.width = scale * base_width;
+        return size;
+    }
+
+    // Off-grid height, only reachable from a hand-edited config: fall back to a
+    // single rounding of the exact ratio.
+    const double stretch =
+        (unit > 0 && base_height > 0) ? (double)base_height / unit : 1.0;
+
+    size.actualheight = RoundEven(height * stretch);
+    size.width = RoundEven((double)size.actualheight * ar.w / ar.h);
+
+    return size;
+}
+
 static void UpdateRender(void)
 {
     // When using SDL_LockTexture, the pixels made available for editing may not
@@ -703,10 +963,27 @@ static void UpdateRender(void)
     void *pixels;
     int dst_pitch;
 
-    SDL_LockTexture(texture, &src_rect, &pixels, &dst_pitch);
+    // The lock and the copy must use the rect of the buffer they copy: a stale
+    // rect would read past the video buffer.
+    if (src_rect.w != video.height || src_rect.h != video.width)
+    {
+        I_Printf(VB_ERROR,
+                 "UpdateRender: source rect %dx%d does not match the %dx%d "
+                 "buffer", src_rect.w, src_rect.h, video.height, video.width);
+        return;
+    }
 
+    if (!SDL_LockTexture(texture, &src_rect, &pixels, &dst_pitch))
+    {
+        I_Printf(VB_ERROR, "UpdateRender: SDL_LockTexture failed: %s",
+                 SDL_GetError());
+        return;
+    }
+
+    // The texture is transposed, so a row of it is one row of the buffer and
+    // the source rect is the same size the lock and the copy use.
     int h = src_rect.h;
-    const int src_pitch = video.height;
+    const int src_pitch = src_rect.w;
     pixel_t *dst = pixels;
     pixel_t *src = I_VideoBuffer;
 
@@ -720,139 +997,71 @@ static void UpdateRender(void)
     SDL_UnlockTexture(texture);
 
     SDL_RenderClear(renderer);
-    SDL_RenderTextureRotated(renderer, texture, &src_frect, &dst_frect, 90.0, NULL, SDL_FLIP_VERTICAL);
+    SDL_RenderTextureRotated(renderer, texture, &src_frect, &dst_frect,
+                             90.0, NULL, SDL_FLIP_VERTICAL);
 }
 
-static uint64_t frametime_start, frametime_withoutpresent;
+static uint64_t frametime_start;
+
+// Dynamic resolution samples, one per frame: the render work between presents,
+// and the whole frame against the target with the present included.
+static uint64_t drs_work_us, drs_interval_us;
+static uint64_t drs_present_us, drs_sleep_us;
 
 static void ResetResolution(int height);
 static void ResetLogicalSize(void);
 
-#define DRS_FRAME_HISTORY 60
-
-typedef struct
-{
-    double history[DRS_FRAME_HISTORY];
-    int history_index;
-    int history_frames;
-    int cooldown_counter;
-    int cooldown_frames;
-} drs_t;
-
-static drs_t drs;
-
 void I_ResetDRS(void)
 {
-    memset(drs.history, 0, sizeof(drs.history));
-    drs.history_index = 0;
-    drs.history_frames = MIN(DRS_FRAME_HISTORY, (int)(targetrefresh / 2.0f));
-    drs.cooldown_counter = 0;
-    drs.cooldown_frames = drs.history_frames;
-    drs_skip_frame = true;
+    drs_work_us = drs_interval_us = 0;
+    drs_present_us = drs_sleep_us = 0;
+    DRS_Reset();
+}
+
+boolean I_DRSAvailable(void)
+{
+    return DRS_IsAvailable(current_video_height, video.unscaledh,
+                           max_height_adjusted, I_IsNativeResolution());
+}
+
+SDL_Texture *I_CreateVideoTexture(int height, int width)
+{
+    SDL_Texture *tex = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8,
+                                        SDL_TEXTUREACCESS_STREAMING, height,
+                                        width);
+    if (!tex)
+    {
+        I_Error("Failed to create texture: %s", SDL_GetError());
+    }
+
+    if (!SDL_SetTexturePalette(tex, palette))
+    {
+        I_Error("Failed to set palette: %s", SDL_GetError());
+    }
+
+    if (smooth_scaling && !I_IsNativeResolution())
+    {
+        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_PIXELART);
+    }
+    else
+    {
+        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+    }
+
+    return tex;
 }
 
 void I_DynamicResolution(void)
 {
-    if (!dynamic_resolution || current_video_height <= DRS_MIN_HEIGHT
-        || frametime_withoutpresent == 0 || menuactive)
+    if (!screenvisible || menuactive)
     {
+        // Do not measure while the menu is open or the window is hidden.
+        I_ResetDRS();
         return;
     }
 
-    if (drs_skip_frame)
-    {
-        frametime_start = frametime_withoutpresent = 0;
-        drs_skip_frame = false;
-        return;
-    }
-
-    if (drs.cooldown_counter > 0)
-    {
-        --drs.cooldown_counter;
-        return;
-    }
-
-    // 1.25 milliseconds for SDL render present
-    double target = (1.0 / targetrefresh) - 0.00125;
-    double actual = frametime_withoutpresent / 1000000.0;
-
-    drs.history[drs.history_index] = actual;
-    drs.history_index = (drs.history_index + 1) % drs.history_frames;
-    double total = 0;
-    for (int i = 0; i < drs.history_frames; ++i)
-    {
-        total += drs.history[i];
-    }
-    const double avg_frame_time = total / drs.history_frames;
-    const double performance_ratio = avg_frame_time / target;
-
-    static boolean needs_upscale;
-
-    #define DRS_STEP         (video.unscaledh / 2)
-    #define DRS_DOWNSCALE_T1 1.08
-    #define DRS_DOWNSCALE_T2 1.2   // 20% over target -> 2x step
-    #define DRS_DOWNSCALE_T3 1.5   // 50% over target -> 3x step
-    #define DRS_UPSCALE_T1   0.6
-    #define DRS_UPSCALE_T2   0.4
-
-    int oldheight = video.height;
-    int newheight = 0;
-    int step_multipler = 1;
-
-    if (performance_ratio > DRS_DOWNSCALE_T1)
-    {
-        if (performance_ratio > DRS_DOWNSCALE_T3)
-        {
-            step_multipler = 3;
-        }
-        else if (performance_ratio > DRS_DOWNSCALE_T2)
-        {
-            step_multipler = 2;
-        }
-
-        newheight = MAX(DRS_MIN_HEIGHT, oldheight - DRS_STEP * step_multipler);
-    }
-    else if (performance_ratio < DRS_UPSCALE_T1 && needs_upscale)
-    {
-        if (performance_ratio < DRS_UPSCALE_T2)
-        {
-            step_multipler = 2;
-        }
-
-        newheight =
-            MIN(current_video_height, oldheight + DRS_STEP * step_multipler);
-    }
-    else
-    {
-        return;
-    }
-
-    if (newheight < current_video_height)
-    {
-        int mul = (newheight + (DRS_STEP - 1)) / DRS_STEP;
-        newheight = mul * DRS_STEP;
-    }
-
-    if (newheight == oldheight)
-    {
-        return;
-    }
-
-    needs_upscale = newheight < current_video_height;
-
-    drs.cooldown_counter = drs.cooldown_frames;
-
-    if (newheight < oldheight)
-    {
-        VX_DecreaseMaxDist(step_multipler);
-    }
-    else
-    {
-        VX_IncreaseMaxDist(step_multipler);
-    }
-
-    ResetResolution(newheight);
-    ResetLogicalSize();
+    DRS_Update(framerate_target, drs_work_us, drs_interval_us);
+    drs_work_us = drs_interval_us = 0;
 }
 
 static void DrawDiskIcon(), RestoreDiskBackground();
@@ -897,12 +1106,25 @@ void I_FinishUpdate(void)
 
     DrawDiskIcon();
 
-    UpdateRender();
+    // Dynamic resolution samples: the render work between presents, and the
+    // whole frame between presents with the limiter's own wait taken out.
+    const uint64_t frametime_end = I_GetTimeUS();
 
     if (frametime_start)
     {
-        frametime_withoutpresent = I_GetTimeUS() - frametime_start;
+        drs_work_us = frametime_end - frametime_start;
     }
+
+    if (drs_present_us)
+    {
+        const uint64_t elapsed = frametime_end - drs_present_us;
+        drs_interval_us = elapsed > drs_sleep_us ? elapsed - drs_sleep_us : 0;
+    }
+
+    drs_present_us = frametime_end;
+    drs_sleep_us = 0;
+
+    UpdateRender();
 
     SDL_RenderPresent(renderer);
 
@@ -929,6 +1151,7 @@ void I_FinishUpdate(void)
 
             if (remaining_time > 1000ull)
             {
+                drs_sleep_us += 500ull;
                 I_SleepUS(500ull);
             }
         }
@@ -1163,66 +1386,25 @@ static void SetWindowPosition(void)
     SDL_SyncWindow(screen);
 }
 
-void I_SetResolution(const resolution_scaling_t resolution)
+void I_SetResolution(const int index)
 {
-    current_video_height = resolution.height;
-    square_pixels = resolution.square;
-}
+    const resolution_ladder_t ladder = ResolutionLadder();
 
-typedef struct
-{
-    int w, h;
-} aspect_ratio_t;
+    const int height = (index >= ladder.max_scale)
+                           ? max_height
+                           : (index + 1) * ladder.unit;
 
-static aspect_ratio_t CurrentAspectRatio(void)
-{
-    int w, h;
-
-    switch (widescreen)
-    {
-        case RATIO_ORIG:
-            w = SCREENWIDTH;
-            h = unscaled_actualheight;
-            break;
-        case RATIO_AUTO:
-            w = max_width;
-            h = max_height;
-            break;
-        case RATIO_16_10:
-            w = 16;
-            h = 10;
-            break;
-        case RATIO_16_9:
-            w = 16;
-            h = 9;
-            break;
-        case RATIO_21_9:
-            w = 21;
-            h = 9;
-            break;
-        case RATIO_32_9:
-            w = 32;
-            h = 9;
-            break;
-        default:
-            w = 16;
-            h = 9;
-            break;
-    }
-
-    if (w > ASPECT_RATIO_MAX * h)
-    {
-        return (aspect_ratio_t){.w = 36, .h = 10};
-    }
-
-    return (aspect_ratio_t){.w = w, .h = h};
+    SelectVideoMode(height);
 }
 
 static void ResetResolution(int height)
 {
-    const aspect_ratio_t aspect_ratio = CurrentAspectRatio();
+    video_aspect_ratio = CurrentAspectRatio();
+    const aspect_ratio_t aspect_ratio = video_aspect_ratio;
 
-    video.unscaledw = unscaled_actualheight * aspect_ratio.w / aspect_ratio.h;
+    video.unscaledw =
+        RoundEven((double)unscaled_actualheight * aspect_ratio.w
+                  / aspect_ratio.h);
 
     // Support internal aspect ratios below 16:10
     if (video.unscaledw < SCREENWIDTH)
@@ -1230,7 +1412,7 @@ static void ResetResolution(int height)
         int adjusted_screenheight =
             ceilf((float) (video.unscaledh * SCREENWIDTH) / video.unscaledw);
 
-        adjusted_screenheight = (adjusted_screenheight + 1) & (int)~1;
+        adjusted_screenheight = (adjusted_screenheight + 1) & ~1;
 
         video.aspect_v_factor = video.aspect_v_factor * adjusted_screenheight / video.unscaledh;
         unscaled_actualheight = unscaled_actualheight * adjusted_screenheight / video.unscaledh;
@@ -1241,15 +1423,17 @@ static void ResetResolution(int height)
         video.unscaledw = SCREENWIDTH;
     }
 
-    actualheight = correct_aspect_ratio ? (6 * height / 5) : height;
-    video.height = height;
+    const video_size_t size = I_CalcVideoSize(height);
 
-    video.width = actualheight * aspect_ratio.w / aspect_ratio.h;
-    video.width &= (int)~1;
+    actualheight = size.actualheight;
+    video.height = size.height;
+    video.width = size.width;
 
     video.deltaw = (video.unscaledw - NONWIDEWIDTH) / 2;
 
     adjust_aspect = video.aspect_v_factor != FRACUNIT;
+
+    VX_SetMaxDistForHeight(video.height, current_video_height);
 
     V_Init();
     R_InitVisplanesRes();
@@ -1260,9 +1444,7 @@ static void ResetResolution(int height)
 
     InitDiskFlash();
 
-    I_Printf(VB_DEBUG, "ResetResolution: %dx%d", video.width, video.height);
-
-    drs_skip_frame = true;
+    I_ResetDRS();
 }
 
 static void ResetLogicalSize(void)
@@ -1284,9 +1466,23 @@ static void ResetLogicalSize(void)
     }
 }
 
+// Dynamic resolution interface: apply a height and hand it the render target
+// that matches, or just switch the target (keeping the current size).
+void I_ApplyRenderHeight(int height)
+{
+    ResetResolution(height);
+    I_UpdateHudAnchoring();
+    ResetLogicalSize();
+}
+
+void I_SetRenderTexture(SDL_Texture *tex)
+{
+    texture = tex;
+}
+
 static void UpdateUncapped(void)
 {
-    uncapped = default_uncapped;
+    uncapped = (framerate_limit != TICRATE);
 
     if (M_CheckParm("-uncapped"))
     {
@@ -1302,16 +1498,18 @@ static void ResetTargetRefresh(void)
 {
     UpdateUncapped();
 
-    if (fpslimit < TICRATE)
+    if (framerate_limit < TICRATE)
     {
-        fpslimit = 0;
+        framerate_limit = 0;
     }
 
+    // The frame rate target belongs to dynamic resolution, not to pacing: it is
+    // a floor to hold, not a limit to apply.
     if (uncapped)
     {
-        if (fpslimit >= TICRATE)
+        if (framerate_limit >= TICRATE)
         {
-            targetrefresh = fpslimit;
+            targetrefresh = framerate_limit;
         }
         else if (display_refresh_rate)
         {
@@ -1328,7 +1526,8 @@ static void ResetTargetRefresh(void)
     }
 
     UpdateLimiter();
-    MN_OptionsUpdateFPSLimitItem();
+    G_ClearInput();
+    G_UpdateAngleFunctions();
     I_ResetDRS();
 }
 
@@ -1351,7 +1550,7 @@ static void ResetInvalidDisplayIndex(void)
 
 static void InitVideoParms(void)
 {
-    int p, tmp_scalefactor;
+    int p = 0, tmp_scalefactor = 0;
 
     ResetInvalidDisplayIndex();
     const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(video_display_id);
@@ -1360,9 +1559,11 @@ static void InitVideoParms(void)
         I_Error("Error getting display mode: %s", SDL_GetError());
     }
 
+    pixel_density = MAX(1.0f, mode->pixel_density);
+
     if (max_video_width && max_video_height)
     {
-        if (correct_aspect_ratio && max_video_height < ACTUALHEIGHT)
+        if (correct_pixel_ratio && max_video_height < ACTUALHEIGHT)
         {
             I_Error("The vertical resolution is too low; increase it or turn "
                     "off the aspect-ratio correction.");
@@ -1373,22 +1574,24 @@ static void InitVideoParms(void)
     }
     else
     {
-        max_width = mode->w;
-        max_height = mode->h;
+        max_width = lroundf(mode->w * pixel_density);
+        max_height = lroundf(mode->h * pixel_density);
     }
-
-    default_video_height = MIN(DEFAULT_VIDEO_HEIGHT, MaxHeightNonSquare());
 
     // SDL may report native refresh rate as zero.
     display_refresh_rate = mode->refresh_rate;
 
     current_video_height = default_current_video_height;
-    window_width = default_window_width;
-    window_height = default_window_height;
+    window_width = lroundf(default_window_width * pixel_density);
+    window_height = lroundf(default_window_height * pixel_density);
 
-    widescreen = default_widescreen;
+    aspect_ratio = default_aspect_ratio;
     grabmouse = default_grabmouse;
     ResetTargetRefresh();
+
+    // Resolve the resolution mode early: the dynamic resolution ladder and the
+    // menu state below depend on the clamped height and the maximum.
+    GetCurrentVideoHeight();
 
     if (M_CheckParm("-grabmouse"))
     {
@@ -1429,8 +1632,9 @@ static void InitVideoParms(void)
         fullscreen = true;
     }
 
-    MN_OptionsUpdateFPSLimitItem();
-    MN_DisableItem(current_video_height <= DRS_MIN_HEIGHT, "dynamic_resolution");
+    MN_DisableItem(!I_DRSAvailable(), "fpstarget_idx");
+    MN_DisableItem(fullscreen, "window_size_idx");
+    MN_DisableItem(I_IsNativeResolution(), "smooth_scaling");
 }
 
 static void InitGraphicsMode(void)
@@ -1495,65 +1699,216 @@ static void InitGraphicsMode(void)
     UpdateLimiter();
 }
 
-const resolution_scaling_t *I_GetResolutionScaling(void)
+const char **I_GetResolutionScaleStrings(void)
 {
-    static resolution_scaling_t *resolution_list = NULL;
+    static const char **strings = NULL;
+    static int cached_max_scale = -1;
 
-    if (!resolution_list)
+    const resolution_ladder_t ladder = ResolutionLadder();
+
+    // The ladder moves with the display and the aspect correction, so the
+    // cached labels are only valid for the ladder they were built from.
+    if (strings && cached_max_scale == ladder.max_scale)
     {
-        array_push(resolution_list, ((resolution_scaling_t) { SCREENHEIGHT, false }));
-
-        if (SCREENHEIGHT * 2 >= MaxHeightNonSquare())
-        {
-            // The maximum height is abnormally low;
-            // try adding one more resolution to match it
-            if (SCREENHEIGHT < MaxHeightNonSquare())
-            {
-                array_push(resolution_list, ((resolution_scaling_t) { MaxHeightNonSquare(), false }));
-            }
-
-            return resolution_list;
-        }
-
-        // Resolutions with stretched pixels
-        for (int i = 0; ; i++)
-        {
-            const int step = SCREENHEIGHT / 4;
-
-            int height = SCREENHEIGHT * 2 + step * i;
-            height = MIN(height, MaxHeightNonSquare());
-
-            array_push(resolution_list, ((resolution_scaling_t) { height, false }));
-
-            if (height >= MaxHeightNonSquare())
-            {
-                break;
-            }
-        }
-
-        // Single resolution with square pixels (native)
-        array_push(resolution_list, ((resolution_scaling_t) { max_height, true }));
+        return strings;
     }
 
-    return resolution_list;
+    for (int i = 0; i < array_size(strings); ++i)
+    {
+        free((void *)strings[i]);
+    }
+
+    array_clear(strings);
+
+    for (int scale = 1; scale <= ladder.max_scale; ++scale)
+    {
+        char buf[8];
+        M_snprintf(buf, sizeof(buf), "%ix", scale);
+        array_push(strings, M_StringDuplicate(buf));
+    }
+
+    array_push(strings, "Native");
+
+    cached_max_scale = ladder.max_scale;
+
+    return strings;
 }
 
-static int GetCurrentVideoHeight(void)
+// Window sizes that fit the usable display area at the current image aspect.
+// The width comes from video.width : actualheight, not from the nominal aspect
+// ratio: a 16:9 rung is 426x240, not 426.67x240, and a window sized for the
+// nominal ratio would leave a column of letterbox on each side.
+static void BuildWindowSizes(void)
 {
-    if (default_correct_aspect_ratio && square_pixels)
+    window_size_count = 0;
+
+    if (!screen || video.width <= 0 || actualheight <= 0)
     {
-        correct_aspect_ratio = false;
+        return;
+    }
+
+    int min_w = 0, min_h = 0;
+    int max_w, max_h;
+
+    SDL_GetWindowMinimumSize(screen, &min_w, &min_h);
+    GetMaxWindowSize(&max_w, &max_h);
+
+    for (int i = 0; i < MAX_WINDOW_SIZES; ++i)
+    {
+        const int h = window_size_heights[i];
+        int w = RoundEven((double)h * video.width / actualheight);
+
+        if (h < min_h)
+        {
+            continue;
+        }
+
+        // SDL grows a window narrower than the minimum, and the minimum is the
+        // 1x screen: the difference here is the one-pixel rounding of the width.
+        w = MAX(w, min_w);
+
+        if ((max_w > 0 && w > max_w) || (max_h > 0 && h > max_h))
+        {
+            continue;
+        }
+
+        window_size_list[window_size_count++] = (window_size_t){w, h};
+    }
+
+    // A display too small for the ladder still needs one entry: the window as
+    // it is now, clamped like everything else.
+    if (window_size_count == 0)
+    {
+        int w = window_width, h = window_height;
+
+        ClampWindowSize(&w, &h);
+
+        window_size_list[window_size_count++] = (window_size_t){w, h};
+    }
+}
+
+const char **I_GetWindowSizeStrings(void)
+{
+    static const char **strings;
+    static char texts[MAX_WINDOW_SIZES][16];
+
+    array_clear(strings);
+
+    if (fullscreen)
+    {
+        M_snprintf(texts[0], sizeof(texts[0]), "%dx%d", max_width, max_height);
+        array_push(strings, texts[0]);
+    }
+    else
+    {
+        BuildWindowSizes();
+        for (int i = 0; i < window_size_count; ++i)
+        {
+            M_snprintf(texts[i], sizeof(texts[i]), "%dx%d",
+                       window_size_list[i].w, window_size_list[i].h);
+            array_push(strings, texts[i]);
+        }
+    }
+
+    return strings;
+}
+
+// The menu value: the offered size closest to the current window, so a window
+// resized by hand still shows something meaningful.
+int I_GetWindowSizeIndex(void)
+{
+    if (fullscreen)
+    {
+        return 0;
+    }
+
+    int best = 0;
+    int best_delta = INT_MAX;
+
+    BuildWindowSizes();
+
+    for (int i = 0; i < window_size_count; ++i)
+    {
+        const int delta = abs(window_size_list[i].w - window_width)
+                          + abs(window_size_list[i].h - window_height);
+
+        if (delta < best_delta)
+        {
+            best_delta = delta;
+            best = i;
+        }
+    }
+
+    return best;
+}
+
+// Applies a size from the list. The render size stays as it is: only the
+// window changes, so the buffer, the logical size and the ladder are untouched.
+boolean I_ApplyWindowSize(int index)
+{
+    BuildWindowSizes();
+
+    if (index < 0 || index >= window_size_count)
+    {
+        return false;
+    }
+
+    SetWindowGeometry(window_size_list[index].w, window_size_list[index].h);
+
+    return true;
+}
+
+boolean I_IsNativeResolution(void)
+{
+    return video_mode == VIDEO_MODE_NATIVE;
+}
+
+boolean I_IsFullscreen(void)
+{
+    return fullscreen;
+}
+
+int I_GetCurrentResolutionMul(void)
+{
+    return MAX(1, video.height / SCREENHEIGHT);
+}
+
+int I_GetResolutionScaleIndex(void)
+{
+    const resolution_ladder_t ladder = ResolutionLadder();
+
+    if (I_IsNativeResolution())
+    {
+        return ladder.max_scale;
+    }
+
+    const int scale = MAX(1, current_video_height / ladder.unit);
+
+    return MIN(scale, ladder.max_scale) - 1;
+}
+
+// The single owner of the video mode: it decides whether the request is the
+// native mode, resolves everything derived from it, and clips the height to
+// what the mode allows. Both the menu and the reset path go through here.
+static int SelectVideoMode(int requested)
+{
+    video_mode =
+        (requested >= max_height) ? VIDEO_MODE_NATIVE : VIDEO_MODE_SCALED;
+
+    if (default_correct_pixel_ratio && video_mode == VIDEO_MODE_NATIVE)
+    {
+        correct_pixel_ratio = false;
         video.aspect_v_factor = FRACUNIT * ACTUALHEIGHT / SCREENHEIGHT;
         video.unscaledh = ACTUALHEIGHT;
     }
     else
     {
-        correct_aspect_ratio = default_correct_aspect_ratio;
+        correct_pixel_ratio = default_correct_pixel_ratio;
         video.aspect_v_factor = FRACUNIT;
         video.unscaledh = SCREENHEIGHT;
     }
 
-    if (correct_aspect_ratio)
+    if (correct_pixel_ratio)
     {
         max_height_adjusted = MaxHeightNonSquare();
         unscaled_actualheight = ACTUALHEIGHT;
@@ -1566,37 +1921,24 @@ static int GetCurrentVideoHeight(void)
 
     if (scalefactor > 0)
     {
-        current_video_height = scalefactor * video.unscaledh;
+        requested = scalefactor * video.unscaledh;
     }
 
     current_video_height =
-        CLAMP(current_video_height, video.unscaledh, max_height_adjusted);
+        CLAMP(requested, video.unscaledh, max_height_adjusted);
 
     return current_video_height;
 }
 
+static int GetCurrentVideoHeight(void)
+{
+    return SelectVideoMode(current_video_height);
+}
+
 static void CreateVideoBuffer(void)
 {
-    if (texture)
-    {
-        SDL_DestroyTexture(texture);
-    }
-
-    texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_INDEX8,
-                                SDL_TEXTUREACCESS_STREAMING,
-                                video.height, video.width);
-    if (!texture)
-    {
-        I_Error("Failed to create texture: %s", SDL_GetError());
-    }
-
-    if (!SDL_SetTexturePalette(texture, palette))
-    {
-        I_Error("Failed to set palette: %s", SDL_GetError());
-    }
-
-    SDL_SetTextureScaleMode(texture,
-        smooth_scaling ? SDL_SCALEMODE_PIXELART : SDL_SCALEMODE_NEAREST);
+    texture = DRS_Rebuild(current_video_height, video.unscaledh,
+                          max_height_adjusted, I_IsNativeResolution());
 
     if (I_VideoBuffer)
     {
@@ -1609,15 +1951,12 @@ static void CreateVideoBuffer(void)
     R_InitAnyRes();
     ST_InitRes();
 
-    int n = (scalefactor == 1 ? 1 : 2);
-    SDL_SetWindowMinimumSize(screen, video.unscaledw * n,
-        correct_aspect_ratio ? ACTUALHEIGHT * n : video.unscaledh * n);
+    UpdateWindowLimits();
 
     if (!fullscreen)
     {
         AdjustWindowSize();
-        SDL_SetWindowSize(screen, window_width, window_height);
-        SDL_SyncWindow(screen);
+        SetWindowGeometry(window_width, window_height);
     }
 }
 
@@ -1664,30 +2003,33 @@ void I_ResetScreen(void)
 {
     resetneeded = false;
 
-    widescreen = default_widescreen;
+    aspect_ratio = default_aspect_ratio;
 
     ResetResolution(GetCurrentVideoHeight());
     I_UpdateHudAnchoring();
     CreateVideoBuffer();
     ResetLogicalSize();
-    MN_ContainerRelayout();
 
-    SDL_SetTextureScaleMode(texture, smooth_scaling ? SDL_SCALEMODE_PIXELART
-                                                    : SDL_SCALEMODE_NEAREST);
+    // The window size list follows the image aspect, and the list length has
+    // already changed.
+    MN_BindMenu(&video_menu);
+
+    MN_ContainerRelayout();
 }
 
 void I_ShutdownGraphics(void)
 {
     if (scalefactor == 0)
     {
-        default_window_width = window_width;
-        default_window_height = window_height;
+        default_window_width = lroundf(window_width / pixel_density);
+        default_window_height = lroundf(window_height / pixel_density);
         default_current_video_height = current_video_height;
     }
 
     SetShowCursor(true);
 
-    SDL_DestroyTexture(texture);
+    DRS_Shutdown();
+    texture = NULL;
 
     if (!D_AllowEndDoom())
     {
@@ -1732,21 +2074,18 @@ void I_BindVideoVariables(void)
     M_BindNum("current_video_height", &default_current_video_height,
               &current_video_height, DEFAULT_VIDEO_HEIGHT, SCREENHEIGHT,
               UL, wad_no, "Vertical resolution");
-    BIND_BOOL(square_pixels, false,
-        "Don't stretch vertical resolution (square pixels)");
-    BIND_BOOL(dynamic_resolution, true, "Dynamic resolution");
-    M_BindBool("correct_aspect_ratio", &default_correct_aspect_ratio, NULL,
-        true, wad_no, "Aspect-ratio correction");
+    M_BindBool("correct_pixel_ratio", &default_correct_pixel_ratio, NULL,
+        true, wad_no, "Use 5:6 pixel aspect ratio correction");
     BIND_BOOL(fullscreen, true, "Fullscreen");
     BIND_BOOL(use_vsync, true,
         "Vertical sync to prevent display tearing");
-    M_BindBool("uncapped", &default_uncapped, &uncapped, true, wad_no,
-        "Uncapped rendering frame rate");
-    BIND_NUM(fpslimit, 0, 0, 500,
-        "Framerate limit in frames per second (< 35 = Disable)");
-    M_BindNum("widescreen", &default_widescreen, &widescreen, RATIO_AUTO, 0,
-              NUM_RATIOS - 1, wad_no,
-              "Widescreen (0 = Off; 1 = Auto; 2 = 16:10; 3 = 16:9; 4 = 21:9; 5 = 32:9)");
+    BIND_NUM(framerate_limit, 0, 0, 500,
+            "Framerate limit in frames per second (< 35 = Uncapped)");
+    BIND_NUM(framerate_target, 0, 0, 500,
+            "Framerate target for dynamic resolution (< 35 = Disable)");
+    M_BindNum("aspect_ratio", &default_aspect_ratio, &aspect_ratio,
+              RATIO_AUTO, 0, NUM_RATIOS - 1, wad_no,
+              "Aspect ratio (0 = Auto; 1 = 4:3; 2 = 16:10; 3 = 16:9; 4 = 21:9; 5 = 32:9)");
     M_BindNum("fov", &custom_fov, NULL, FOV_DEFAULT, FOV_MIN, FOV_MAX,
               wad_no, "Field of view in degrees");
     BIND_NUM(gamma2, 9, 0, 17, "Custom gamma level (0 = -4; 9 = 0; 17 = 4)");

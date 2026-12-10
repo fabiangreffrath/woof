@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "doomtype.h"
+#include "i_printf.h"
 #include "i_video.h"
 #include "i_system.h"
 
@@ -167,7 +168,12 @@ static void UpdateScreen(void)
     void *pixels;
     int pitch;
 
-    SDL_LockTexture(texture, NULL, &pixels, &pitch);
+    if (!SDL_LockTexture(texture, NULL, &pixels, &pitch))
+    {
+        I_Printf(VB_ERROR, "UpdateScreen: SDL_LockTexture failed: %s",
+                 SDL_GetError());
+        return;
+    }
 
     for (int y = 0; y < TXT_SCREEN_H; ++y)
     {

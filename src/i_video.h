@@ -29,14 +29,27 @@
 #define FOV_MAX          120
 #define ASPECT_RATIO_MAX 3.6 // Up to 32:9 aspect ratio.
 
+const char **I_GetResolutionScaleStrings(void);
+const char **I_GetWindowSizeStrings(void);
+int I_GetWindowSizeIndex(void);
+boolean I_ApplyWindowSize(int index);
+boolean I_IsNativeResolution(void);
+boolean I_IsFullscreen(void);
+int I_GetResolutionScaleIndex(void);
+int I_GetCurrentResolutionMul(void);
+void I_SetResolution(const int index);
+
 typedef struct
 {
     int height;
-    boolean square;
-} resolution_scaling_t;
+    int width;
+    int actualheight; // presented height, 6/5 of the buffer height if corrected
+} video_size_t;
 
-const resolution_scaling_t *I_GetResolutionScaling(void);
-void I_SetResolution(resolution_scaling_t resolution);
+video_size_t I_CalcVideoSize(int height);
+struct SDL_Texture *I_CreateVideoTexture(int height, int width);
+void I_ApplyRenderHeight(int height);
+void I_SetRenderTexture(struct SDL_Texture *tex);
 
 extern boolean adjust_aspect;
 
@@ -58,13 +71,19 @@ void I_ToggleVsync(void); // [JN] Calls native SDL vsync toggle
 
 void I_DynamicResolution(void);
 void I_ResetDRS(void);
+boolean I_DRSAvailable(void);
 
-extern int default_video_height;
+extern const int framerate_list[];
+extern const int framerate_list_size;
+extern int framerate_limit, framerate_target;
 
-extern int current_video_height;
-extern boolean square_pixels;
-#define DRS_MIN_HEIGHT (video.unscaledh * 2)
-extern boolean dynamic_resolution;
+// Upper bound for the framerate choice lists the menu builds.
+#define FRAMERATE_LIST_MAX 16
+
+// Highest frame rate the display can show when vsync paces the frame, or 0
+// when there is no such ceiling.
+int I_GetFramerateCeiling(void);
+
 extern boolean uncapped;
 extern int fps;
 extern int custom_fov;    // Custom FOV set by the player.
@@ -72,13 +91,13 @@ extern boolean resetneeded;
 extern boolean setrefreshneeded;
 extern boolean toggle_fullscreen;
 extern boolean toggle_exclusive_fullscreen;
-extern boolean correct_aspect_ratio;
+extern boolean correct_pixel_ratio;
 extern boolean screenvisible;
 
 boolean I_WritePNGfile(char *filename); // [FG] screenshots in PNG format
 
-void *I_GetSDLWindow(void);
-void *I_GetSDLRenderer(void);
+struct SDL_Window *I_GetSDLWindow(void);
+struct SDL_Renderer *I_GetSDLRenderer(void);
 
 void I_InitWindowIcon(void);
 

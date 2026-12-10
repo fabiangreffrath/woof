@@ -69,6 +69,7 @@ set(WOOF_SOURCES
     hu_obituary.c          hu_obituary.h
     i_3dsound.c
     i_clapmusic.c
+    i_drs.c                i_drs.h
     i_endoom.c             i_endoom.h
     i_exit.c               i_exit.h
     i_flickstick.c         i_flickstick.h

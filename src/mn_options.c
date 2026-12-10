@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "d_event.h"
+#include "doomdef.h"
 #include "doomkeys.h"
 #include "doomstat.h"
 #include "doomtype.h"
@@ -45,7 +46,6 @@
 #include "mn_options.h"
 #include "p_mobj.h"
 #include "r_main.h"
-#include "r_voxel.h"
 #include "s_sound.h"
 #include "sounds.h"
 #include "st_stuff.h"
@@ -648,7 +648,7 @@ static choice_layout_t ChoiceLayout(const mn_item_t *item)
                            + (CHOICE_MIN_VISIBLE - 1) * CHOICE_SEG_GAP);
     }
 
-    l.visible = CLAMP(l.num_choices, CHOICE_MIN_VISIBLE, CHOICE_MAX_VISIBLE);
+    l.visible = CLAMP(l.num_choices, 1, CHOICE_MAX_VISIBLE);
     l.gap = CHOICE_SEG_GAP;
 
     // Fill the whole text area with segments, keeping each at least
@@ -847,17 +847,20 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int bar_y = y + item->height - 2;
     int seg_x = l.bar_x;
 
-    for (int i = 0; i < l.visible; ++i)
+    if (l.visible > 1)
     {
-        const boolean current = (l.min + i == value);
-        const byte color = current ? (ctx->disabled ? cr_dark[white] : white)
-                                   : cr_dark[white];
-        const byte seg_color = xlat[CR_GREEN].table[color];
+        for (int i = 0; i < l.visible; ++i)
+        {
+            const boolean current = (l.min + i == value);
+            const byte color = current ? (ctx->disabled ? cr_dark[white] : white)
+                                       : cr_dark[white];
+            const byte seg_color = xlat[CR_GREEN].table[color];
 
-        const int seg_w = l.seg_w + (i < l.seg_extra ? 1 : 0);
+            const int seg_w = l.seg_w + (i < l.seg_extra ? 1 : 0);
 
-        V_FillRect(seg_x + video.deltaw, bar_y, seg_w, 1, seg_color);
-        seg_x += seg_w + l.gap;
+            V_FillRect(seg_x + video.deltaw, bar_y, seg_w, 1, seg_color);
+            seg_x += seg_w + l.gap;
+        }
     }
 
     ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + 2 * CHOICE_PADDING,
@@ -1553,6 +1556,10 @@ void MN_BindMenu(mn_menu_t *menu)
 
 void MN_OptionsOpen(void)
 {
+    // The window size list is derived from the current window, which can be
+    // resized while the menu is closed.
+    MN_BindMenu(&video_menu);
+
     MN_ContainerOpen(&options_menu);
 }
 
@@ -1574,56 +1581,19 @@ static int resolution_scale;
 
 void MN_GetResolutionScaleStrings(mn_item_t *item)
 {
-    const resolution_scaling_t *const resolution_list = I_GetResolutionScaling();
-    const int num_res = array_size(resolution_list);
-
-    resolution_scale = 0;
-
-    for (int i = 0;  i < num_res;  i++)
-    {
-        const boolean square_res = resolution_list[i].square;
-        const int base_height = square_res ? ACTUALHEIGHT : SCREENHEIGHT;
-
-        const int height = resolution_list[i].height;
-
-        char buf[16];
-
-        if (i < num_res - 1 || height <= SCREENHEIGHT)
-        {
-            const int pct = 100 * height / base_height;
-            M_snprintf(buf, sizeof(buf), "%d%%", pct);
-        }
-        else
-        {
-            M_snprintf(buf, sizeof(buf), "Native");
-        }
-
-        array_push(item->choices, M_StringDuplicate(buf));
-
-        if (square_res == square_pixels)
-        {
-            if (height == current_video_height)
-            {
-                resolution_scale = i;
-            }
-        }
-    }
-
+    item->choices = I_GetResolutionScaleStrings();
     item->num_choices = array_size(item->choices);
 }
 
 void MN_OptionsUpdateResolutionScale(void)
 {
-    const resolution_scaling_t *const resolution_list = I_GetResolutionScaling();
+    I_SetResolution(resolution_scale);
+    MN_DisableItem(!I_DRSAvailable(), "fpstarget_idx");
+    MN_DisableItem(I_IsNativeResolution(), "smooth_scaling");
 
-    I_SetResolution(resolution_list[resolution_scale]);
-
-    if (!dynamic_resolution)
-    {
-        VX_ResetMaxDist();
-    }
-
-    MN_DisableItem(current_video_height <= DRS_MIN_HEIGHT, "dynamic_resolution");
+    // Whether dynamic resolution has any rungs at all decides how the framerate
+    // choices interact, so the video menu has to pick up the new lists.
+    MN_BindMenu(&video_menu);
 
     resetneeded = true;
 }
@@ -1633,16 +1603,206 @@ void MN_OptionsUpdateFullscreen(void)
     toggle_fullscreen = true;
 }
 
-void MN_OptionsUpdateFPSLimit(void)
+static int window_size_idx;
+
+void MN_GetWindowSizeStrings(mn_item_t *item)
 {
+    item->choices = I_GetWindowSizeStrings();
+    item->num_choices = array_size(item->choices);
+
+    // The list is derived from the current window, so the value follows a
+    // resize done outside the menu.
+    window_size_idx = I_GetWindowSizeIndex();
+}
+
+void MN_OptionsUpdateWindowSize(void)
+{
+    I_ApplyWindowSize(window_size_idx);
+
+    // The applied size can be clamped to the display.
+    window_size_idx = I_GetWindowSizeIndex();
+}
+
+static int fpstarget_idx, fpslimit_idx;
+
+static int rates[FRAMERATE_LIST_MAX]; // rates the display can show, ascending
+static int rate_count;
+static char rate_texts[FRAMERATE_LIST_MAX][8];
+
+static int target_values[FRAMERATE_LIST_MAX + 1];
+static const char *target_choices[FRAMERATE_LIST_MAX + 1];
+static int target_count;
+
+static int limit_values[FRAMERATE_LIST_MAX + 1];
+static const char *limit_choices[FRAMERATE_LIST_MAX + 1];
+static int limit_count;
+
+static void BuildRates(void)
+{
+    const int ceiling = I_GetFramerateCeiling();
+
+    rate_count = 0;
+
+    for (int i = 0; i < framerate_list_size && rate_count < FRAMERATE_LIST_MAX;
+         ++i)
+    {
+        if (ceiling <= 0 || framerate_list[i] <= ceiling)
+        {
+            rates[rate_count++] = framerate_list[i];
+        }
+    }
+
+    // The refresh rate itself is the most useful choice when vsync paces the
+    // frame, even when it is not one of the listed values.
+    if (ceiling > 0 && rate_count < FRAMERATE_LIST_MAX
+        && (rate_count == 0 || rates[rate_count - 1] != ceiling))
+    {
+        rates[rate_count++] = ceiling;
+    }
+
+    for (int i = 0; i < rate_count; ++i)
+    {
+        M_snprintf(rate_texts[i], sizeof(rate_texts[i]), "%d", rates[i]);
+    }
+}
+
+// Largest offered rate not above the value, or 0 for "Off".
+static int SnapRate(int value)
+{
+    int snapped = 0;
+
+    for (int i = 0; i < rate_count; ++i)
+    {
+        if (rates[i] <= value)
+        {
+            snapped = rates[i];
+        }
+    }
+
+    return snapped;
+}
+
+static int ValueIndex(const int *values, int count, int value)
+{
+    for (int i = 0; i < count; ++i)
+    {
+        if (values[i] == value)
+        {
+            return i;
+        }
+    }
+
+    return 0;
+}
+
+// Brings both items in line with the settings: the limit can never sit below
+// the target while dynamic resolution can act on it, and with vsync nothing
+// above the refresh rate is offered.
+static void UpdateFramerateMenus(void)
+{
+    // Without rungs to choose from the target does nothing, so it must not
+    // restrict the limit either.
+    const boolean drs = I_DRSAvailable();
+    const int floor = drs ? framerate_target : 0;
+
+    BuildRates();
+
+    framerate_target = SnapRate(framerate_target);
+
+    target_count = 0;
+    target_values[target_count] = 0;
+    target_choices[target_count] = "Off";
+    ++target_count;
+
+    for (int i = 0; i < rate_count; ++i)
+    {
+        target_values[target_count] = rates[i];
+        target_choices[target_count] = rate_texts[i];
+        ++target_count;
+    }
+
+    limit_count = 0;
+
+    for (int i = 0; i < rate_count; ++i)
+    {
+        if (rates[i] < floor)
+        {
+            continue;
+        }
+
+        limit_values[limit_count] = rates[i];
+        limit_choices[limit_count] = rate_texts[i];
+        ++limit_count;
+    }
+
+    limit_values[limit_count] = 0;
+    limit_choices[limit_count] = "Unlimited";
+    ++limit_count;
+
+    if (framerate_limit != 0)
+    {
+        // The target sets the floor: a lower limit makes it unreachable.
+        framerate_limit = drs ? MAX(SnapRate(framerate_limit), floor)
+                              : SnapRate(framerate_limit);
+    }
+
+    fpstarget_idx = ValueIndex(target_values, target_count, framerate_target);
+    fpslimit_idx = ValueIndex(limit_values, limit_count, framerate_limit);
+}
+
+void MN_GetFramerateTargetStrings(mn_item_t *item)
+{
+    UpdateFramerateMenus();
+
+    item->choices = target_choices;
+    item->num_choices = target_count;
+}
+
+void MN_GetFramerateLimitStrings(mn_item_t *item)
+{
+    UpdateFramerateMenus();
+
+    item->choices = limit_choices;
+    item->num_choices = limit_count;
+}
+
+void MN_OptionsUpdateFramerate(void)
+{
+    const boolean was_enabled = (framerate_target > 0);
+
+    if (fpstarget_idx >= 0 && fpstarget_idx < target_count)
+    {
+        framerate_target = target_values[fpstarget_idx];
+    }
+
+    if (fpslimit_idx >= 0 && fpslimit_idx < limit_count)
+    {
+        framerate_limit = limit_values[fpslimit_idx];
+    }
+
+    UpdateFramerateMenus();
+
+    // The length of the limit list depends on the target, so both items have to
+    // pick up the new lists.
+    MN_BindMenu(&video_menu);
+
+    if (was_enabled != (framerate_target > 0))
+    {
+        // Turning dynamic resolution on or off has to restore the configured
+        // resolution instead of leaving the last rung in place.
+        resetneeded = true;
+    }
+
     setrefreshneeded = true;
 }
 
-void MN_OptionsUpdateFPSLimitItem(void)
+void MN_OptionsUpdateVsync(void)
 {
-    MN_DisableItem(!uncapped, "fpslimit");
-    G_ClearInput();
-    G_UpdateAngleFunctions();
+    I_ToggleVsync();
+
+    // The framerate choices depend on the refresh rate when vsync paces the
+    // frame, so pick up the new lists.
+    MN_BindMenu(&video_menu);
 }
 
 void MN_OptionsUpdateFOV(void)
@@ -2094,6 +2254,8 @@ void MN_OptionsInit(void)
     mn_gray = V_GetNearestColor(PAL_GLOBAL, 108, 108, 108);
     mn_white = V_GetNearestColor(PAL_GLOBAL, 211, 211, 211);
 
+    resolution_scale = I_GetResolutionScaleIndex();
+
     hud_layout = MIN(10, screenblocks - 10);
 }
 
@@ -2106,6 +2268,9 @@ void MN_BindOptionsVariables(void)
     BIND_NUM_MENU(resolution_scale, 0, UL);
     BIND_NUM_MENU(freelook_mode, FREELOOK_OFF, FREELOOK_DIRECT_AIM);
     BIND_NUM_MENU(hud_layout, 0, UL);
+    BIND_NUM_MENU(fpslimit_idx, 0, UL);
+    BIND_NUM_MENU(fpstarget_idx, 0, UL);
+    BIND_NUM_MENU(window_size_idx, 0, UL);
 
     BIND_BOOL(menu_pause_demos, false,
         "Pause demo loop while menu is open");
