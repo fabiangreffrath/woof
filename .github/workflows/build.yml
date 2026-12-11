@@ -180,7 +180,6 @@ jobs:
           libdrm-dev
           libgbm-dev
           libudev-dev
-          libpulse-dev
           libpipewire-0.3-dev
 
       - name: Install linuxdeploy (Linux)
