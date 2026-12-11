@@ -2493,6 +2493,7 @@ void WI_DrawWidgets(void)
     {
         sbarelem_t time = *st_time_elem;
         time.alignment = sbe_wide_left;
+        UpdateLines(&time);
         // leveltime is already added to totalleveltimes before WI_Start()
         DrawWidget(0, 0, NULL, NULL, false, &time);
     }

@@ -583,13 +583,13 @@ void R_StoreWallRange(const int start, const int stop,
 
   const int deltastart = start - wallstart;
 
-  const rend_fixed_t scale1 =
-    FixedToRendFixed(R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstart]));
+  const fixed_t fracscale1 = R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstart]);
+  const rend_fixed_t scale1 = FixedToRendFixed(fracscale1);
 
   if (stop > start)
     {
-      const rend_fixed_t scale2 =
-        FixedToRendFixed(R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstop]));
+      const fixed_t fracscale2 = R_ScaleFromGlobalAngle(viewangle + xtoviewangle[wallstop]);
+      const rend_fixed_t scale2 = FixedToRendFixed(fracscale2);
 
       ds_p->scalestep = rw_scalestep =
         (scale2 - scale1) / (wallstop - wallstart);
@@ -598,6 +598,10 @@ void R_StoreWallRange(const int start, const int stop,
 
       ds_p->scale1 = RendFixedToFixed(rw_scale);
       ds_p->scale2 = RendFixedToFixed(scale2 - rw_scalestep * (wallstop - stop));
+
+      // [Alaux] Save these for sprite clipping
+      ds_p->clipscale1 = fracscale1;
+      ds_p->clipscale2 = fracscale2;
     }
   else
     {
@@ -607,6 +611,8 @@ void R_StoreWallRange(const int start, const int stop,
       ds_p->scalestep = rw_scalestep = 0;
 
       rw_scale = FixedToRendFixed(ds_p->scale1);
+
+      ds_p->clipscale1 = ds_p->clipscale2 = ds_p->scale1;
     }
 
   // calculate texture boundaries

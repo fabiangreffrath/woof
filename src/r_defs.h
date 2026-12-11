@@ -411,6 +411,7 @@ typedef struct drawseg_s
   int x1, x2;
   fixed_t scale1, scale2;
   rend_fixed_t scalestep;
+  fixed_t clipscale1, clipscale2;
   int silhouette;                       // 0=none, 1=bottom, 2=top, 3=both
   fixed_t bsilheight;                   // do not clip sprites above this
   fixed_t tsilheight;                   // do not clip sprites below this

@@ -1738,15 +1738,19 @@ void R_DrawSprite (vissprite_t* spr)
 
       ds = curr->user;
 
-      if (ds->scale1 > ds->scale2)
+      // [Alaux] To prevent flickering sprites when using multithreading,
+      // here we use the scales at the edges of the wall itself
+      // (and not of the drawn slice)
+
+      if (ds->clipscale1 > ds->clipscale2)
         {
-          lowscale = ds->scale2;
-          scale = ds->scale1;
+          lowscale = ds->clipscale2;
+          scale = ds->clipscale1;
         }
       else
         {
-          lowscale = ds->scale1;
-          scale = ds->scale2;
+          lowscale = ds->clipscale1;
+          scale = ds->clipscale2;
         }
 
       if (scale < spr->scale || (lowscale < spr->scale &&

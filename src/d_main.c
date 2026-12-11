@@ -2149,6 +2149,13 @@ void D_DoomMain(void)
 
         if (sscanf(myargv[p + 1], "%f:%f", &min, &sec) == 2)
         {
+            // if min is negative, count sec as negative as well
+            // min could be negative zero, so evaluate argv[0] instead
+            if (myargv[p + 1][0] == '-' && sec > 0)
+            {
+                sec = -sec;
+            }
+
             playback_skiptics = (int)((60 * min + sec) * TICRATE);
         }
         else if (sscanf(myargv[p + 1], "%f", &sec) == 1)

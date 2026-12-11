@@ -1007,7 +1007,7 @@ boolean AM_Responder
         bigstate = 0;
         viewactive = true;
         am_refresh_background = true;
-        st_refresh_background = true;
+        setsizeneeded = true;
         AM_Stop ();
       }
       else

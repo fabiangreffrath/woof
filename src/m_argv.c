@@ -163,6 +163,11 @@ static void ValidateArgs(int p, const param_def_t *param)
             }
             break;
         case TypeSkipCheck:
+            if (p + 1 == myargc || num_args > 1)
+            {
+                I_Error("Option '%s' requires exactly one argument.",
+                        myargv[p]);
+            }
             break;
     }
 }
@@ -217,6 +222,12 @@ void M_CheckCommandLine(void)
         {
             // Skip 0 or 1 argument
             int num_args = CountArgs(p);
+            p += 1 + num_args;
+        }
+        else if (param->type == TypeSkipCheck)
+        {
+            // Skip 1 argument
+            int num_args = 1;
             p += 1 + num_args;
         }
         else
