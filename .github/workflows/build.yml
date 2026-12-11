@@ -162,24 +162,15 @@ jobs:
         run: >-
           sudo apt-get update && sudo apt-get install -y
           pandoc
-          build-essential
-          autoconf-archive
-          libx11-dev
-          libxext-dev
-          libxcursor-dev
-          libxi-dev
-          libxfixes-dev
-          libxrandr-dev
-          libxrender-dev
-          libxtst-dev
-          libxss-dev
-          libwayland-dev
-          libxkbcommon-dev
-          libegl-dev
-          libdecor-0-dev
+          autoconf
+          automake
+          libtool
+          pkg-config
           libdrm-dev
           libgbm-dev
           libudev-dev
+          libdecor-0-dev
+          libgl-dev
           libpipewire-0.3-dev
 
       - name: Install linuxdeploy (Linux)
