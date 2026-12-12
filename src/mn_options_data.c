@@ -723,6 +723,7 @@ static mn_item_t crosshair_items[] = {
      .choice_size = MN_CHOICE_SIZE,
      .action = MN_OptionsUpdateCrosshairItems,
      .flags = MN_ITEM_DRAW_CROSSHAIR},
+    MN_SLIDER_STEP("Size", "hud_crosshair_size", 0.1, NULL),
     MN_CHOICE("Default Color", "hud_crosshair_color", hudcolor_strings, NULL),
     // !!! TODO Opactity
     MN_TOGGLE("Lock On Target", "hud_crosshair_lockon", NULL),

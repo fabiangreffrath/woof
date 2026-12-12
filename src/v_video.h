@@ -150,6 +150,18 @@ void V_DrawPatchTranslatedTwice(
 
 void V_DrawPatchFullScreen(const patch_t *patch);
 
+// Draws the patch stretched to fill the rect in framebuffer pixels,
+// independent of the scaling configured in video_t.
+void V_DrawPatchScaled(
+    int x,
+    int y,
+    int width,
+    int height,
+    const byte *tranmap,
+    const byte *xlat,
+    const patch_t *patch
+);
+
 // Draw a linear block of pixels into the view buffer.
 
 void V_DrawBlock(int x, int y, int width, int height, const pixel_t *src);
