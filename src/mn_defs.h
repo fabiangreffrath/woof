@@ -55,7 +55,7 @@ extern byte mn_white;
 #define MN_LAYOUT                   \
     {.max_width = MN_PX(400),       \
      .items_min_width = MN_PX(250), \
-     .items_max_width = MN_PX(320), \
+     .items_max_width = MN_PX(250), \
      .value_column = MN_PX(118),    \
      .item_spacing = 1}
 
