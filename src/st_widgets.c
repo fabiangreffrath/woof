@@ -16,13 +16,11 @@
 #include <math.h>
 #include <string.h>
 
-#include "d_event.h"
 #include "d_player.h"
 #include "deh_strings.h"
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
-#include "g_game.h"
 #include "g_skillinfo.h"
 #include "g_umapinfo.h"
 #include "hu_chat.h"
@@ -35,7 +33,6 @@
 #include "m_array.h"
 #include "m_config.h"
 #include "m_misc.h"
-#include "mn_menu.h"
 #include "p_mobj.h"
 #include "p_spec.h"
 #include "r_main.h"
@@ -607,11 +604,12 @@ static void UpdateRate(sbe_widget_t *widget, player_t *player)
     }
     ST_AddLine(widget, line1);
 
-    if (voxels_rendering)
+    if (VX_Enabled())
     {
-        static char line2[60];
-        M_snprintf(line2, sizeof(line2), "%s Voxels %4d", xlat[CR_GRAY].str,
-                   rendered_voxels);
+        static char line2[80];
+        M_snprintf(line2, sizeof(line2), "%s Voxels %4d  %dK dist %d",
+                   xlat[CR_GRAY].str, rendered_voxels,
+                   (int)(VX_GetBudgetCost() / 1000), VX_GetBudgetDist());
         ST_AddLine(widget, line2);
     }
 }

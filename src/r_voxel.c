@@ -23,6 +23,7 @@
 #include "i_system.h"
 #include "i_video.h"
 #include "info.h"
+#include "m_config.h"
 #include "m_fixed.h"
 #include "m_misc.h"
 #include "m_swap.h"
@@ -41,7 +42,7 @@
 #include "z_zone.h"
 
 static boolean voxels_found;
-boolean voxels_rendering, default_voxels_rendering;
+static boolean voxels_rendering, default_voxels_rendering;
 
 struct Voxel
 {
@@ -56,6 +57,10 @@ struct Voxel
 	// [Alaux] How far the model can go behind the view plane
 	// before it's completely out of view
 	fixed_t  circumradius;
+
+	// bounding radius in three dimensions, used to pick the model/sprite
+	// switch distance (a tall model has a small circumradius)
+	fixed_t  lod_radius;
 
 	int  * offsets;
 	byte * data;
@@ -180,6 +185,10 @@ static struct Voxel * VX_Decode (byte * p, int length)
 			y_radius = MAX(v->y_pivot, y_size - v->y_pivot);
 
 		v->circumradius = sqrt((int64_t) x_radius * x_radius + (int64_t) y_radius * y_radius);
+
+		const fixed_t z_radius = MAX(v->z_pivot, IntToFixed(v->z_size) - v->z_pivot);
+
+		v->lod_radius = MAX(v->circumradius, z_radius);
 	}
 
 	// decode the offset values...
@@ -327,18 +336,131 @@ void VX_Init (void)
 //------------------------------------------------------------------------
 
 #define VX_MINZ         (   4 * FRACUNIT)
+
+// Upper bound of the model/sprite switch distance, in map units.
 #define VX_MAX_DIST     (2048 * FRACUNIT)
-#define VX_MIN_DIST     ( 512 * FRACUNIT)
-#define VX_DIST_STEP    ( 512 * FRACUNIT)
 
-static int vx_max_dist = VX_MAX_DIST;
+// A model stays a voxel while the camera is closer than this many times its
+// bounding radius, i.e. while its angular radius is above ~1/48 rad.
+#define VX_LOD_K        (  48 * FRACUNIT)
 
-void VX_SetMaxDistForHeight(int height, int max_height)
+// Distance at which a model is given up to the sprite path: proportional to
+// its bounding radius, capped by VX_MAX_DIST.
+static fixed_t VX_ModelMaxDist (const struct Voxel *v)
 {
-	const int steps = MAX(0, max_height - height) / (SCREENHEIGHT / 2);
+	const int64_t scaled = ((int64_t)v->lod_radius * VX_LOD_K) >> FRACBITS;
 
-	vx_max_dist = CLAMP(VX_MAX_DIST - steps * VX_DIST_STEP,
-	                    VX_MIN_DIST, VX_MAX_DIST);
+	return (fixed_t)MIN((int64_t)VX_MAX_DIST, scaled);
+}
+
+// Per-frame allowance for voxel rasterization, in model cells (a cell is one
+// model column of one voxel height).
+static int voxel_budget_cells = 1000; // * 1000
+
+// A model also costs a fixed amount of work per draw (projection, vissprite,
+// per-column setup), so every model is charged this many cell-equivalents.
+#define VX_BUDGET_MODEL_COST  64
+
+// Bucket width of the budget histogram. It doubles as the hysteresis: the cap
+// cannot move by less than one bucket.
+#define VX_BUDGET_STEP   (32 * FRACUNIT)
+#define VX_BUDGET_BUCKETS ((VX_MAX_DIST) / (VX_BUDGET_STEP))
+
+// However dense the scene, models closer than this stay voxels.
+#define VX_BUDGET_MIN_DIST (256 * FRACUNIT)
+
+static fixed_t vx_budget_dist = VX_MAX_DIST;
+
+static int64_t vx_budget_cost;
+
+// Charges the scene's voxel models to a distance histogram and cuts the
+// distance where the running cost would exceed vx_budget_cells. Counting the
+// models alone would not do, because one large model costs as much as dozens
+// of small ones.
+void VX_UpdateBudget (void)
+{
+	vx_budget_cost = 0;
+
+	if (! STRICTMODE(voxels_rendering))
+	{
+		vx_budget_dist = VX_MAX_DIST;
+		return;
+	}
+
+	int64_t cost[VX_BUDGET_BUCKETS] = {0};
+
+	for (int i = 0 ; i < numsectors ; i++)
+	{
+		for (mobj_t *thing = sectors[i].thinglist ; thing ; thing = thing->snext)
+		{
+			if (thing == viewplayer->mo)
+				continue;
+
+			struct Voxel *v =
+				all_voxels[thing->sprite][thing->frame & FF_FRAMEMASK];
+
+			if (v == NULL)
+				continue;
+
+			// the same rejections as VX_ProjectVoxel: only models that would
+			// be drawn are charged to the budget
+			const fixed_t dx = thing->x - viewx;
+			const fixed_t dy = thing->y - viewy;
+			const fixed_t limit = VX_ModelMaxDist (v);
+
+			if (abs (dx) > limit || abs (dy) > limit)
+				continue;
+
+			const fixed_t tx = FixedMul (dx, viewsin) - FixedMul (dy, viewcos);
+			const fixed_t ty = FixedMul (dx, viewcos) + FixedMul (dy, viewsin);
+
+			if (ty < VX_MINZ && ty < -v->circumradius)
+				continue;
+
+			if (ty > v->circumradius && abs (tx) / max_project_slope > ty)
+				continue;
+
+			const fixed_t dist = MAX (abs (dx), abs (dy));
+			const int bucket = MIN (dist / VX_BUDGET_STEP, VX_BUDGET_BUCKETS - 1);
+			const int64_t model_cost = (int64_t)v->x_size * v->y_size + VX_BUDGET_MODEL_COST;
+
+			cost[bucket] += model_cost;
+			vx_budget_cost += model_cost;
+		}
+	}
+
+	int64_t total = 0;
+	fixed_t cap = VX_MAX_DIST;
+	const int64_t budget_cells = voxel_budget_cells * 1000;
+
+	for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
+	{
+		if (total + cost[i] > budget_cells && cost[i] > 0)
+		{
+			// models of this bucket and farther ones become sprites
+			cap = i * VX_BUDGET_STEP;
+			break;
+		}
+
+		total += cost[i];
+	}
+
+	vx_budget_dist = MAX (cap, VX_BUDGET_MIN_DIST);
+}
+
+int VX_GetBudgetDist (void)
+{
+	return vx_budget_dist >> FRACBITS;
+}
+
+int64_t VX_GetBudgetCost (void)
+{
+	return vx_budget_cost;
+}
+
+boolean VX_Enabled (void)
+{
+	return voxels_rendering;
 }
 
 struct VisVoxel
@@ -550,8 +672,10 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	fixed_t tran_x = gx - viewx;
 	fixed_t tran_y = gy - viewy;
 
-	// too far away?
-	if (abs (tran_x) > vx_max_dist || abs (tran_y) > vx_max_dist)
+	// too far away? the per-frame budget can only tighten this limit
+	const fixed_t max_dist = MIN (VX_ModelMaxDist (v), vx_budget_dist);
+
+	if (abs (tran_x) > max_dist || abs (tran_y) > max_dist)
 		return false;
 
 	fixed_t tx = FixedMul (tran_x, viewsin) - FixedMul (tran_y, viewcos);
@@ -1129,4 +1253,13 @@ void VX_DrawVoxel (vissprite_t * spr)
 	vx_eye_y = v->y_pivot + FixedMul (delta_x, s) - FixedMul (delta_y, c);
 
 	VX_RecursiveDraw (spr, 0, 0, v->x_size, v->y_size);
+}
+
+
+void VX_BindVoxelVariables (void)
+{
+	M_BindBool("voxels_rendering", &default_voxels_rendering, &voxels_rendering,
+               true, wad_no, "Allow voxel models");
+	BIND_NUM(voxel_budget_cells, 500, 100, 1000,
+			"Voxel cells budget, used for LOD calculation");
 }
