@@ -40,6 +40,8 @@ boolean hud_crosshair_lockon; // [Alaux] Crosshair locks on target
 int hud_crosshair_color;
 int hud_crosshair_target_color;
 
+double hud_crosshair_size;
+
 typedef struct
 {
     patch_t *patch;
@@ -83,9 +85,6 @@ void HU_StartCrosshair(void)
     {
         crosshair.patch =
             V_CachePatchName(crosshair_lumps[hud_crosshair], PU_STATIC);
-
-        crosshair.w = SHORT(crosshair.patch->width) / 2;
-        crosshair.h = SHORT(crosshair.patch->height) / 2;
     }
     else
     {
@@ -126,8 +125,11 @@ void HU_UpdateCrosshair(void)
 {
     plr = &players[displayplayer];
 
-    crosshair.x = SCREENWIDTH / 2;
-    crosshair.y = (SCREENHEIGHT - st_height) / 2;
+    crosshair.x = video.width / 2;
+    crosshair.y = (video.height - V_ScaleY(st_height)) / 2;
+
+    crosshair.w = V_ScaleX(SHORT(crosshair.patch->width));
+    crosshair.h = V_ScaleY(SHORT(crosshair.patch->height));
 
     boolean invul = ST_PlayerInvulnerable(plr);
 
@@ -189,14 +191,14 @@ void HU_UpdateCrosshair(void)
 
 void HU_UpdateCrosshairLock(int x, int y)
 {
-    int w = (crosshair.w * video.xscale) >> FRACBITS;
-    int h = (crosshair.h * video.yscale) >> FRACBITS;
+    const int w = crosshair.w;
+    const int h = crosshair.h;
 
     x = viewwindowx + clampi(x, w, viewwidth - w - 1);
     y = viewwindowy + clampi(y, h, viewheight - h - 1);
 
-    crosshair.x = (x << FRACBITS) / video.xscale - video.deltaw;
-    crosshair.y = (y << FRACBITS) / video.yscale;
+    crosshair.x = x;
+    crosshair.y = y;
 }
 
 void HU_DrawCrosshair(void)
@@ -208,8 +210,9 @@ void HU_DrawCrosshair(void)
 
     if (crosshair.patch)
     {
-        V_DrawPatchTranslated(crosshair.x - crosshair.w,
-                              crosshair.y - crosshair.h, crosshair.patch,
-                              crosshair.cr);
+        int w = (double)crosshair.w * hud_crosshair_size;
+        int h = (double)crosshair.h * hud_crosshair_size;
+        V_DrawPatchScaled(crosshair.x - w / 2, crosshair.y - h / 2, w, h, NULL,
+                          crosshair.cr, crosshair.patch);
     }
 }
