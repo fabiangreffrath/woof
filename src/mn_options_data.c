@@ -698,8 +698,11 @@ static mn_item_t hud_items[] = {
      .get_choices = MN_GetHudLayoutStrings,
      .choice_size = MN_CHOICE_SIZE + 4,
      .offset = 4 * 8,
-     .action = MN_OptionsViewSize,
+     .action = MN_OptionsUpdateHudLayout,
      .description = "HUD Layout\n\nChoose alternative HUD."},
+    MN_SLIDER_ACT(
+        "  Screen Size", "hud_screenblocks",
+        MN_OptionsUpdateHudScreenBlocks, NULL),
     MN_TOGGLE_ACT(
         "  Solid Background", "st_solidbackground",
         MN_OptionsUpdateSolidBackgroundItem, NULL),
