@@ -1637,12 +1637,7 @@ void I_UpdateHudAnchoring(void)
             h = 9;
             break;
 
-        case HUD_ANCHORING_21_9:
-            w = 21;
-            h = 9;
-            break;
-
-        default: // HUD_ANCHORING_WIDE
+        default: // HUD_ANCHORING_MAX
             w = video.unscaledw;
             h = unscaled_actualheight;
             break;

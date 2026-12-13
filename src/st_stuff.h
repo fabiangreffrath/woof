@@ -87,10 +87,9 @@ void WI_DrawWidgets(void);
 
 typedef enum
 {
-    HUD_ANCHORING_WIDE,
     HUD_ANCHORING_4_3,
     HUD_ANCHORING_16_9,
-    HUD_ANCHORING_21_9,
+    HUD_ANCHORING_MAX,
 } hud_anchoring_t;
 
 extern hud_anchoring_t hud_anchoring;
