@@ -473,7 +473,7 @@ mn_menu_t input_bindings_menu = {
     .title_text = "Input Bindings",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
-    .layout = {.max_width = MN_PX(350),
+    .layout = {.max_width = MN_PX(250),
                .value_column = MN_PCT(70),
                .item_spacing = 1},
     .pages = input_bindings_pages,
