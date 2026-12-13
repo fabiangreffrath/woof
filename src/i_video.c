@@ -98,6 +98,7 @@ boolean toggle_fullscreen;
 static int current_video_height, default_current_video_height;
 static int SelectVideoMode(int requested);
 static int GetCurrentVideoHeight(void);
+static int FindWindowSizeIndex(int w, int h);
 
 typedef enum
 {
@@ -504,13 +505,30 @@ static void ClampWindowSize(int *w, int *h)
     }
 }
 
-// The one place that moves the window.
+// The one place that moves the window: the wanted size is fitted to the display
+// here, and a size the display had to shrink lands on one the Window Size item
+// offers, so the item always names the window that is actually there.
 static void SetWindowGeometry(int w, int h)
 {
+    const int wanted_w = w, wanted_h = h;
+
     ClampWindowSize(&w, &h);
 
     window_width = w;
     window_height = h;
+
+    if ((w != wanted_w || h != wanted_h) && scalefactor == 0)
+    {
+        // The globals already hold the clamped size: the offered sizes fall
+        // back to them when the display cannot hold any of them.
+        const int index = FindWindowSizeIndex(wanted_w, wanted_h);
+
+        if (index >= 0)
+        {
+            window_width = window_size_list[index].w;
+            window_height = window_size_list[index].h;
+        }
+    }
 
     if (fullscreen || !screen)
     {
@@ -518,13 +536,14 @@ static void SetWindowGeometry(int w, int h)
         return;
     }
 
-    SDL_SetWindowSize(screen, w, h);
+    SDL_SetWindowSize(screen, window_width, window_height);
     SDL_SyncWindow(screen);
 }
 
 // Makes the window follow the image: the height is kept and the width is
 // derived from the new aspect ratio, in native mode as well, so a change of the
-// aspect ratio cannot leave the letterbox on screen.
+// aspect ratio cannot leave the letterbox on screen. The result is a wanted
+// size, which SetWindowGeometry() fits to the display.
 static void AdjustWindowSize(void)
 {
     static int old_w, old_h;
@@ -552,8 +571,6 @@ static void AdjustWindowSize(void)
         window_width = rendered_height * video.width / actualheight;
         window_height = rendered_height;
     }
-
-    ClampWindowSize(&window_width, &window_height);
 
     old_w = video.width;
     old_h = actualheight;
@@ -1790,24 +1807,20 @@ const char **I_GetWindowSizeStrings(void)
     return strings;
 }
 
-// The menu value: the offered size closest to the current window, so a window
-// resized by hand still shows something meaningful.
-int I_GetWindowSizeIndex(void)
+// The offered size closest to a wanted geometry, or -1 when nothing is offered.
+// The menu value and the snapping of a window the display had to shrink both
+// come from here, so they cannot disagree about which size is meant.
+static int FindWindowSizeIndex(int w, int h)
 {
-    if (fullscreen)
-    {
-        return 0;
-    }
-
-    int best = 0;
+    int best = -1;
     int best_delta = INT_MAX;
 
     BuildWindowSizes();
 
     for (int i = 0; i < window_size_count; ++i)
     {
-        const int delta = abs(window_size_list[i].w - window_width)
-                          + abs(window_size_list[i].h - window_height);
+        const int delta =
+            abs(window_size_list[i].w - w) + abs(window_size_list[i].h - h);
 
         if (delta < best_delta)
         {
@@ -1817,6 +1830,18 @@ int I_GetWindowSizeIndex(void)
     }
 
     return best;
+}
+
+// The menu value: the offered size closest to the current window, so a window
+// resized by hand still shows something meaningful.
+int I_GetWindowSizeIndex(void)
+{
+    if (fullscreen)
+    {
+        return 0;
+    }
+
+    return MAX(0, FindWindowSizeIndex(window_width, window_height));
 }
 
 // Applies a size from the list. The render size stays as it is: only the
