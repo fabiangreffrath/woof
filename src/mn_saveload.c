@@ -869,13 +869,20 @@ void MN_SaveLoadOpen(boolean save)
     delete_entry = -1;
 
     mn_menu_t *menu = save ? &save_menu : &load_menu;
-    int left = (video.unscaledw - SAVE_LIST_WIDTH) / 2;
 
-    // Shift the list right on widescreen displays to make room for the
-    // snapshot panel.
-    if (video.deltaw > 0 && left >= SAVE_LIST_WIDTH / 2)
+    // On 16:9 and wider screens the list keeps its 16:9 offset inside a
+    // centered 16:9 frame, so the panel and the list keep the 16:9 layout and
+    // only the margins grow.
+    const int frame_w = ACTUALHEIGHT * 16 / 9;
+    int left;
+
+    if (video.unscaledw >= frame_w)
     {
-        left = MAX(left, SAVE_PREVIEW_LIST_X);
+        left = SAVE_PREVIEW_LIST_X + (video.unscaledw - frame_w) / 2;
+    }
+    else
+    {
+        left = (video.unscaledw - SAVE_LIST_WIDTH) / 2;
     }
 
     menu->layout.margin_left = (mn_length_t)MN_PX(left);

@@ -1834,9 +1834,12 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         return;
     }
 
-    V_ShadeRect(ctx->x + video.deltaw, ctx->y,
-                (item->type == ItemType_Input) ? ctx->value_x - ctx->x : ctx->w,
-                ctx->h, SHADE_MENU_ITEM);
+    if (item->type != ItemType_SaveSlot)
+    {
+        V_ShadeRect(ctx->x + video.deltaw, ctx->y,
+                    (item->type == ItemType_Input) ? ctx->value_x - ctx->x : ctx->w,
+                    ctx->h, SHADE_MENU_ITEM);
+    }
 
     const boolean cell_gather =
         (item->type == ItemType_Input && item->gather_slot >= 0);
