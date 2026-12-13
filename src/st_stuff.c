@@ -2507,7 +2507,7 @@ void WI_DrawWidgets(void)
 void ST_BindSTSVariables(void)
 {
     BIND_NUM(hud_anchoring, HUD_ANCHORING_16_9, HUD_ANCHORING_4_3,
-             HUD_ANCHORING_MAX, "HUD anchoring (0 = 4:3; 1 = 16:9; 3 = Max)");
+             HUD_ANCHORING_MAX, "HUD anchoring (0 = 4:3; 1 = 16:9; 2 = Max)");
     M_BindBool("sts_colored_numbers", &sts_colored_numbers, NULL, false,
                wad_yes, "Colored numbers on the status bar");
     M_BindBool("sts_pct_always_gray", &sts_pct_always_gray, NULL, false,
