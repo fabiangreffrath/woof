@@ -734,6 +734,7 @@ void M_InputPredefined(void)
         {INPUT_KEY,    'e'                        },
         {INPUT_KEY,    KEY_PGDN                   },
         {INPUT_JOYB,   GAMEPAD_RIGHT_SHOULDER     },
+        {INPUT_JOYB,   GAMEPAD_RIGHT_TRIGGER      },
     };
     InputSet(input_menu_tab_right, right_tab, arrlen(right_tab));
 
@@ -741,6 +742,7 @@ void M_InputPredefined(void)
         {INPUT_KEY,    'q'                       },
         {INPUT_KEY,    KEY_PGUP                  },
         {INPUT_JOYB,   GAMEPAD_LEFT_SHOULDER     },
+        {INPUT_JOYB,   GAMEPAD_LEFT_TRIGGER      },
     };
     InputSet(input_menu_tab_left, left_tab, arrlen(left_tab));
 

@@ -805,7 +805,7 @@ void ST_BindHUDVariables(void)
         "Format of level stats (0 = Ratio; 1 = Boolean; 2 = Percent; 3 = Remaining; 4 = Count)");
     BIND_NUM(hud_level_time, HUD_WIDGET_OFF, HUD_WIDGET_OFF, HUD_WIDGET_ALWAYS,
         "Show level time widget (1 = On automap; 2 = On HUD; 3 = Always)");
-    BIND_NUM(hud_player_coords, HUD_WIDGET_AUTOMAP, HUD_WIDGET_OFF, HUD_WIDGET_ADVANCED,
+    BIND_NUM(hud_player_coords, HUD_WIDGET_OFF, HUD_WIDGET_OFF, HUD_WIDGET_ADVANCED,
         "Show player coordinates widget (1 = On automap; 2 = On HUD; 3 = "
         "Always; 4 = Advanced)");
     BIND_BOOL(hud_command_history, false, "Show command history widget");

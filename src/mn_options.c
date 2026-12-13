@@ -2245,6 +2245,7 @@ void MN_OptionsInit(void)
     MN_OptionsUpdateCrosshairItems();
     MN_OptionsInitFreeLook();
     MN_OptionsUpdateWeaponSlotLabels();
+    MN_OptionsUpdateStatsFormatItem();
     UpdateWeaponSlotItems();
     MN_MultiplayerInit();
     MN_UpdateBackKeyString();

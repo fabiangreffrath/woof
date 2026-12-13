@@ -680,7 +680,7 @@ mn_menu_t controls_menu = {
 };
 
 static const char *hud_anchoring_strings[] = {
-    "Wide", "4:3", "16:9", "21:9"
+    "4:3", "16:9", "Max"
 };
 static const char *show_widgets_strings[] = {"Off", "Automap", "HUD", "Always"};
 static const char *show_adv_widgets_strings[] = {
