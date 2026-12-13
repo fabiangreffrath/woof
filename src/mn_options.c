@@ -2192,7 +2192,7 @@ static void OptionsUpdateHudScreenBlocksItem(void)
     MN_DisableItem(hud_layout > 0, "hud_screenblocks");
 }
 
-static void OptionsResetHudLayout(void)
+void MN_OptionsResetHudLayout(void)
 {
     hud_layout = screenblocks - 10;
     hud_layout = CLAMP(hud_layout, 0, MAX_HUD_LAYOUTS);
@@ -2269,7 +2269,7 @@ void MN_OptionsInit(void)
     MN_OptionsUpdateCrosshairItems();
     MN_OptionsInitFreeLook();
     MN_OptionsUpdateWeaponSlotLabels();
-    OptionsResetHudLayout();
+    MN_OptionsResetHudLayout();
     MN_OptionsUpdateStatsFormatItem();
     UpdateWeaponSlotItems();
     MN_MultiplayerInit();
