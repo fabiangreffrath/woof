@@ -333,19 +333,12 @@ void VX_Init (void)
 
 static int vx_max_dist = VX_MAX_DIST;
 
-void VX_IncreaseMaxDist (int step_multipler)
+void VX_SetMaxDistForHeight(int height, int max_height)
 {
-	vx_max_dist = MIN (VX_MAX_DIST, vx_max_dist + VX_DIST_STEP * step_multipler);
-}
+	const int steps = MAX(0, max_height - height) / (SCREENHEIGHT / 2);
 
-void VX_DecreaseMaxDist (int step_multipler)
-{
-	vx_max_dist = MAX (VX_MIN_DIST, vx_max_dist - VX_DIST_STEP * step_multipler);
-}
-
-void VX_ResetMaxDist (void)
-{
-	vx_max_dist = VX_MAX_DIST;
+	vx_max_dist = CLAMP(VX_MAX_DIST - steps * VX_DIST_STEP,
+	                    VX_MIN_DIST, VX_MAX_DIST);
 }
 
 struct VisVoxel

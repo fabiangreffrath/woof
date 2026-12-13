@@ -216,7 +216,7 @@ void G_UpdateGamepadVariables(void)
         joy_scale_angle = ANALOG_MULT * direction[joy_invert_turn];
         joy_scale_pitch = ANALOG_MULT * direction[joy_invert_look];
 
-        if (correct_aspect_ratio)
+        if (correct_pixel_ratio)
         {
             joy_scale_pitch /= 1.2;
         }
@@ -324,7 +324,7 @@ void G_UpdateMouseVariables(void)
         mouse_sens_pitch = ((double)(mouse_sensitivity_y_look + 5) * 8 / 10
                             * direction[mouse_y_invert]);
 
-        if (correct_aspect_ratio)
+        if (correct_pixel_ratio)
         {
             mouse_sens_pitch /= 1.2;
         }

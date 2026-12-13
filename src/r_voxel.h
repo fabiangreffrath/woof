@@ -29,10 +29,6 @@ void VX_DrawVoxel (struct vissprite_s * vis);
 
 extern boolean voxels_rendering, default_voxels_rendering;
 
-void VX_IncreaseMaxDist (int step_multipler);
-
-void VX_DecreaseMaxDist (int step_multipler);
-
-void VX_ResetMaxDist (void);
+void VX_SetMaxDistForHeight(int height, int max_height);
 
 #endif  /* __R_VOXEL__ */

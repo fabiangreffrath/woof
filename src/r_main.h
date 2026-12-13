@@ -134,6 +134,7 @@ extern THREADLOCAL rendercontext_t *r_context;
 void R_InitRenderThreads(void);
 void R_ShutdownRenderThreads(void);
 void R_RenderViewContext(rendercontext_t *context);
+int R_ActiveContexts(void);
 boolean R_IsMultiThreaded(void);
 
 //

@@ -1137,7 +1137,7 @@ static rendercontext_t rendercontexts[MAX_RENDER_CONTEXTS];
 #define MIN_SLAB_WIDTH 32
 
 // number of contexts usable this frame (pool size is fixed at init)
-static int ActiveContexts(void)
+int R_ActiveContexts(void)
 {
     // Disable when resolution is low
     if (video.height < SCREENHEIGHT * 2)
@@ -1157,7 +1157,7 @@ static int ActiveContexts(void)
 
 boolean R_IsMultiThreaded(void)
 {
-    return ActiveContexts() > 1;
+    return R_ActiveContexts() > 1;
 }
 
 //
@@ -1491,7 +1491,7 @@ void R_RenderPlayerView(player_t *player)
     // used to sit between the render phases are gone.
     NetUpdate();
 
-    const int contexts = ActiveContexts();
+    const int contexts = R_ActiveContexts();
 
     R_EnsureContextStamps(contexts);
 
@@ -1613,9 +1613,9 @@ void R_BindRenderVariables(void)
     M_BindNum(
         "render_contexts", &num_render_contexts, NULL, 0, 0,
         MAX_RENDER_CONTEXTS, wad_no,
-        "Parallel render contexts (0 = one per CPU core, 1 = single-threaded)");
+        "Parallel render contexts (0 = One per CPU thread, 1 = Single-threaded)");
     BIND_BOOL(render_loadbalancing, true,
-              "Load-balance render contexts by previous frame times");
+        "Load-balance render contexts by previous frame times");
 }
 
 //----------------------------------------------------------------------------

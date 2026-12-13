@@ -65,6 +65,15 @@
      .action = (act),                           \
      .description = (desc)}
 
+#define MN_CHOICE_ACT_DYN(lbl, key, getstrs, act, desc) \
+    {.label = (lbl),                                    \
+     .cfg = (key),                                      \
+     .type = ItemType_Choice,                           \
+     .get_choices = (getstrs),                          \
+     .choice_size = MN_CHOICE_SIZE,                     \
+     .action = (act),                                   \
+     .description = (desc)}
+
 #define MN_CHOICE_ACT_DEFER(lbl, key, strs, act, desc) \
     {.label = (lbl),                                   \
      .cfg = (key),                                     \
@@ -114,8 +123,8 @@
     MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, desc)
 
 static const char *window_mode_strings[] = {"Windowed", "Borderless"};
-static const char *widescreen_strings[] = {
-    "Original", "Auto", "16:10", "16:9", "21:9", "32:9"
+static const char *aspect_ratio_strings[] = {
+    "Auto", "4:3", "16:10", "16:9", "21:9", "32:9"
 };
 static const char *pixel_scaling_strings[] = {"Sharp", "Smooth"};
 
@@ -131,38 +140,44 @@ const char *gamma_strings[] = {
 };
 
 static mn_item_t video_general_items[] = {
-    MN_CHOICE_ACT("Window Mode", "fullscreen",
+    MN_CHOICE_ACT(
+        "Window Mode", "fullscreen",
         window_mode_strings, MN_OptionsUpdateFullscreen,
         "Window Mode\n\nWindowed: Runs in a resizable window.\n\n"
         "Borderless: Fullscreen borderless window."),
-    MN_SLIDER_ACT_DYN(
+    MN_CHOICE_ACT_DYN(
+        "  Window Size", "window_size_idx",
+        MN_GetWindowSizeStrings, MN_OptionsUpdateWindowSize, NULL),
+    MN_CHOICE_ACT(
+        "Aspect Ratio", "aspect_ratio",
+        aspect_ratio_strings, MN_OptionsResetVideo,
+        "Aspect Ratio\n\nAuto: Detects from resolution."),
+    MN_CHOICE_ACT_DYN(
         "Resolution Scale", "resolution_scale",
         MN_GetResolutionScaleStrings, MN_OptionsUpdateResolutionScale,
-        "Resolution Scale\n\nScales the internal rendering resolution.\nLower "
-        "values improve performance."),
-    MN_TOGGLE_ACT(
-        "  Dynamic Resolution", "dynamic_resolution", MN_OptionsResetVideo,
-        "Dynamic Resolution\n\nAutomatically adjusts resolution "
-        "scale to maintain target FPS."),
+        "Resolution Scale\n\nScales the internal rendering resolution.\n"
+        "Lower values improve performance."),
     MN_CHOICE_ACT(
-        "Pixel Scaling", "smooth_scaling",
+        "  Pixel Scaling", "smooth_scaling",
         pixel_scaling_strings, MN_OptionsResetVideo,
         "Pixel Scaling\n\nSharp: Preserves details, but may look uneven.\n\n"
         "Smooth: Even pixels, but may look softer."),
-    MN_CHOICE_ACT(
-        "Aspect Ratio", "widescreen",
-        widescreen_strings, MN_OptionsResetVideo,
-        "Aspect Ratio\n\nAuto: Detects from resolution."),
+    MN_CHOICE_ACT_DYN(
+        "  Framerate Target", "fpstarget_idx",
+        MN_GetFramerateTargetStrings, MN_OptionsUpdateFramerate,
+        "Framerate Target\n\n"
+        "Target frame rate for Dynamic Resolution scaling.\n\n"
+        "Also sets the lowest value offered for the Framerate Limit."),
+    MN_CHOICE_ACT_DYN(
+        "Framerate Limit", "fpslimit_idx",
+        MN_GetFramerateLimitStrings, MN_OptionsUpdateFramerate,
+        "Framerate Limit\n\n"
+        "Sets the maximum frame rate limit.\n\n"
+        "Never lower than the Framerate Target.\n\n"
+        "With vsync, the display refresh rate is the upper bound."),
     MN_TOGGLE_ACT(
-        "VSync", "use_vsync", I_ToggleVsync,
+        "VSync", "use_vsync", MN_OptionsUpdateVsync,
         "VSync\n\nSynchronizes frame rate with monitor refresh rate."),
-    MN_TOGGLE_ACT(
-        "Uncapped FPS", "uncapped", MN_OptionsUpdateFPSLimit,
-        "Uncapped FPS\n\nRemoves the original frame rate limit 35 FPS."),
-    MN_NUMBER_ACT(
-        "Target FPS", "fpslimit", NULL, MN_OptionsUpdateFPSLimit,
-        "Target FPS\n\nSets the maximum frame rate limit.\n\n"
-        "Target frame rate for Dynamic Resolution scaling."),
     MN_TITLE("Preferences"),
     MN_SLIDER_ACT(
         "Field of View", "fov", MN_OptionsUpdateFOV,
@@ -705,7 +720,9 @@ static mn_item_t hud_items[] = {
     MN_TOGGLE_ACT(
         "Command History", "hud_command_history", HU_ResetCommandHistory,
         "Command History\n\nDisplays recent commands on screen."),
-    // !!! TODO Demo progress, Speedometer, Render Stats, Framerate
+    MN_TOGGLE("Render Stats", "hud_render_stats", NULL),
+    MN_TOGGLE("Framerate", "hud_fps", NULL),
+    // !!! TODO Demo progress, Speedometer
 };
 
 static const char *crosshair_target_strings[] = {"Off", "Highlight", "Health"};
