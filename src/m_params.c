@@ -73,6 +73,8 @@ static const param_def_t param_table[] = {
       "Enables a single helper dog." },
     { "-dogs", TypeOptArg, SectionGame,
       "Overrides the current number of helper dogs, setting it to n." },
+    { "-speed", TypeInt, SectionGame,
+      "Increase or decrease game speed, percentage of normal." },
     { "-turbo", TypeOptArg, SectionGame,
       "Turbo mode. The player's speed is multiplied by x%. "
       "If unspecified, x defaults to 200. "
