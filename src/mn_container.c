@@ -1881,10 +1881,10 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
          (item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD)))
         && ctx->selected)
     {
-        int x = ctx->x;
+        int x = ctx->x + 8;
         if (item->flags & MN_ITEM_SKULL_SAVELOAD)
         {
-            x += 5;
+            x -= 3;
             y += 5;
         }
         MN_DrawSkull(x, y);
