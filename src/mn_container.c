@@ -1897,6 +1897,11 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 static void DrawItemRing(const mn_draw_ctx_t *ctx, int top, int bottom,
                          boolean strong)
 {
+    if (!menu_focus_outline)
+    {
+        return;
+    }
+
     const byte color = strong ? mn_white : mn_gray;
     const int left = ctx->x + video.deltaw - 1;
     const int right = ctx->x + video.deltaw + ctx->w;
