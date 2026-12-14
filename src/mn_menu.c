@@ -1657,6 +1657,7 @@ boolean M_ShortcutResponder(const event_t *ev)
             }
         }
 
+        MN_OptionsResetHudLayout();
         R_SetViewSize(screenblocks);
         return true;
     }

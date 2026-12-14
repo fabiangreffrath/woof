@@ -698,16 +698,19 @@ static mn_item_t hud_items[] = {
      .get_choices = MN_GetHudLayoutStrings,
      .choice_size = MN_CHOICE_SIZE + 4,
      .offset = 4 * 8,
-     .action = MN_OptionsViewSize,
+     .action = MN_OptionsUpdateHudLayout,
      .description = "HUD Layout\n\nChoose alternative HUD."},
-    MN_TOGGLE_ACT(
-        "  Solid Background", "st_solidbackground",
-        MN_OptionsUpdateSolidBackgroundItem, NULL),
-    MN_TOGGLE("Colored Numbers", "sts_colored_numbers", NULL),
+    MN_SLIDER_ACT(
+        "  Screen Size", "hud_screenblocks",
+        MN_OptionsUpdateHudScreenBlocks, NULL),
     MN_CHOICE_ACT(
         "HUD Anchoring", "hud_anchoring",
         hud_anchoring_strings, I_UpdateHudAnchoring,
         "HUD Anchoring\n\nMoves the HUD edges closer to the center of the screen."),
+    MN_TOGGLE("Colored Numbers", "sts_colored_numbers", NULL),
+    MN_TOGGLE_ACT(
+        "Solid Background", "st_solidbackground",
+        MN_OptionsUpdateSolidBackgroundItem, NULL),
     MN_CHOICE("Use Doom Font", "hud_widget_font", show_widgets_strings, NULL),
     MN_TITLE("HUD Components"),
     MN_TOGGLE("Weapon Carousel", "weapon_carousel", NULL),

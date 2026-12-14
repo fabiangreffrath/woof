@@ -2165,7 +2165,15 @@ void MN_GetWeaponSlotStrings(mn_item_t *item)
     item->num_choices = arrlen(full_doom2_strings);
 }
 
+void MN_OptionsUpdateAllGamepadItems(void)
+{
+    MN_OptionsUpdateWeaponSlotSelection();
+    UpdateGamepadItems();
+    UpdateGyroItems();
+}
+
 static int hud_layout;
+static int hud_screenblocks;
 
 void MN_GetHudLayoutStrings(mn_item_t *item)
 {
@@ -2178,16 +2186,30 @@ void MN_GetHudLayoutStrings(mn_item_t *item)
     item->num_choices = array_size(strings);
 }
 
-void MN_OptionsUpdateAllGamepadItems(void)
+static void OptionsUpdateHudScreenBlocksItem(void)
 {
-    MN_OptionsUpdateWeaponSlotSelection();
-    UpdateGamepadItems();
-    UpdateGyroItems();
+    MN_DisableItem(hud_layout > 0, "hud_screenblocks");
 }
 
-void MN_OptionsViewSize(void)
+void MN_OptionsResetHudLayout(void)
+{
+    hud_layout = screenblocks - 10;
+    hud_layout = MAX(0, hud_layout);
+    hud_screenblocks = CLAMP(screenblocks, 3, 10);
+    OptionsUpdateHudScreenBlocksItem();
+}
+
+void MN_OptionsUpdateHudLayout(void)
 {
     screenblocks = 10 + hud_layout;
+    R_SetViewSize(screenblocks);
+    hud_screenblocks = 10;
+    OptionsUpdateHudScreenBlocksItem();
+}
+
+void MN_OptionsUpdateHudScreenBlocks(void)
+{
+    screenblocks = hud_screenblocks;
     R_SetViewSize(screenblocks);
 }
 
@@ -2245,6 +2267,7 @@ void MN_OptionsInit(void)
     MN_OptionsUpdateCrosshairItems();
     MN_OptionsInitFreeLook();
     MN_OptionsUpdateWeaponSlotLabels();
+    MN_OptionsResetHudLayout();
     MN_OptionsUpdateStatsFormatItem();
     UpdateWeaponSlotItems();
     MN_MultiplayerInit();
@@ -2256,8 +2279,6 @@ void MN_OptionsInit(void)
     mn_white = V_GetNearestColor(PAL_GLOBAL, 211, 211, 211);
 
     resolution_scale = I_GetResolutionScaleIndex();
-
-    hud_layout = MIN(10, screenblocks - 10);
 }
 
 //---------------------------------------------------------------------------
@@ -2269,6 +2290,7 @@ void MN_BindOptionsVariables(void)
     BIND_NUM_MENU(resolution_scale, 0, UL);
     BIND_NUM_MENU(freelook_mode, FREELOOK_OFF, FREELOOK_DIRECT_AIM);
     BIND_NUM_MENU(hud_layout, 0, UL);
+    BIND_NUM_MENU(hud_screenblocks, 3, 10);
     BIND_NUM_MENU(fpslimit_idx, 0, UL);
     BIND_NUM_MENU(fpstarget_idx, 0, UL);
     BIND_NUM_MENU(window_size_idx, 0, UL);
