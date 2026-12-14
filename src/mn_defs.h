@@ -54,9 +54,10 @@ extern byte mn_white;
 
 #define MN_LAYOUT                   \
     {.max_width = MN_PX(380),       \
-     .items_min_width = MN_PX(260), \
-     .items_max_width = MN_PX(260), \
+     .items_min_width = MN_PX(250), \
+     .items_max_width = MN_PX(250), \
      .value_column = MN_PX(116),    \
+     .margin_left = MN_PX(35),      \
      .item_spacing = 1}
 
 #define MN_GAP(gap)   {.type = ItemType_Skip, .height = (gap)}
