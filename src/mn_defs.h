@@ -56,7 +56,7 @@ extern byte mn_white;
     {.max_width = MN_PX(380),       \
      .items_min_width = MN_PX(250), \
      .items_max_width = MN_PX(250), \
-     .value_column = MN_PX(116),    \
+     .value_column = MN_PX(118),    \
      .margin_left = MN_PX(35),      \
      .item_spacing = 1}
 

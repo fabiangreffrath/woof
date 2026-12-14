@@ -464,7 +464,7 @@ static void LayoutMenu(mn_menu_t *menu)
     // it all on the right.
     int x = margin_left;
 
-    if (menu->flags & MN_MENU_CENTER_W)
+    if (menu->flags & MN_MENU_CENTER_W && hint_w == 0)
     {
         x = (avail - width) / 2;
     }
