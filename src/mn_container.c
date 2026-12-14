@@ -390,9 +390,8 @@ static void LayoutTabs(mn_menu_t *menu)
     }
 
     int x = menu->viewport.x;
-    int height = mn_fnt_h + 2 * MN_PAD;
-    height = MIN(height, 14);
-    const int y = 19 + 1 + lroundf((14 - height) * 0.5f);
+    const int height = 11;
+    const int y = 14;
 
     for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
     {
@@ -405,8 +404,8 @@ static void LayoutTabs(mn_menu_t *menu)
 
 static void LayoutMenu(mn_menu_t *menu)
 {
-    const int top = HasTabs(menu) ? 36 : 30;
-    const int height = SCREENHEIGHT - top - 23;
+    const int top = HasTabs(menu) ? 27 : 21;
+    const int height = SCREENHEIGHT - top - 32;
 
     // Coordinates are logical: the whole widescreen width is available,
     // with the non-widescreen part centered by video.deltaw.
@@ -414,8 +413,8 @@ static void LayoutMenu(mn_menu_t *menu)
 
     // Margins and max_width resolve percentages against the full logical
     // width, like CSS margins against the containing block.
-    const int margin_left = ResolveLength(&menu->layout.margin_left, avail, 12);
-    const int margin_right = ResolveLength(&menu->layout.margin_right, avail, 12);
+    const int margin_left = ResolveLength(&menu->layout.margin_left, avail, 31);
+    const int margin_right = ResolveLength(&menu->layout.margin_right, avail, 15);
     const int max_width = ResolveLength(&menu->layout.max_width, avail, 0);
 
     int width = avail - margin_left - margin_right;
@@ -434,8 +433,9 @@ static void LayoutMenu(mn_menu_t *menu)
 
     if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
     {
-        hint_w = MAX(96, width / 3);
-        hint_w = CLAMP(hint_w, 0, MAX(0, width - hint_gap));
+        hint_w = 108;
+        //hint_w = MAX(96, width / 3);
+        //hint_w = CLAMP(hint_w, 0, MAX(0, width - hint_gap));
 
         // Check if items column would be too narrow
         const int items_min =
@@ -2489,7 +2489,7 @@ static void DrawTitle(mn_menu_t *menu)
 {
     if (menu->flags & MN_MENU_BREAD_CRUMB_TITLE)
     {
-        V_ShadeRect(0, 0, video.unscaledw, 19, SHADE_MENU_BG);
+        V_ShadeRect(0, 0, video.unscaledw, 13, SHADE_MENU_BG);
 
         if (menu_depth <= 0)
         {
@@ -2501,9 +2501,10 @@ static void DrawTitle(mn_menu_t *menu)
         const int width = MN_GetPixelWidth(title);
 
         const int x = menu->header_x;
+        const int y = lroundf((13 - mn_fnt_h) * 0.5f);
 
-        MN_DrawStringCR(x, 8, cr_shaded, NULL, title);
-        MN_DrawString(x + width, 8, CR_NONE, menu->title_text);
+        MN_DrawStringCR(x, y, cr_shaded, NULL, title);
+        MN_DrawString(x + width, y, CR_NONE, menu->title_text);
 
         free(title);
         return;
