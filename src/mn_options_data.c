@@ -803,8 +803,14 @@ static const char *menu_help_strings[] = {
     "Off", "Auto", "Keyboard", "Gamepad"
 };
 static const char *endoom_strings[] = {"Off", "PWAD Only", "Always"};
+static const char *menu_backdrop_strings[] = {"Off", "Dark", "Texture"};
 
 static mn_item_t custom_menu_items[] = {
+    MN_TITLE("Experimental"),
+    MN_TOGGLE("Focus outline", "menu_focus_outline", NULL),
+    MN_CHOICE("Menu backdrop", "menu_backdrop", menu_backdrop_strings, NULL),
+    MN_TOGGLE("Skull cursor", "menu_skull_cursor", NULL),
+    MN_TITLE("General"),
     MN_CHOICE("New Game Menu", "menu_extended_newgame", newgame_stings, NULL),
     MN_CHOICE_ACT("Esc Key Behavior", "menu_escape_key_back",
         menu_escape_key_back_strings, MN_UpdateBackKeyString,

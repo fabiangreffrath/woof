@@ -107,8 +107,15 @@ byte MN_MenuColor(int cr, boolean shaded)
     return xlat[cr].table[index];
 }
 
+static boolean menu_focus_outline;
+
 void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out)
 {
+    if (!menu_focus_outline)
+    {
+        return;
+    }
+
     const byte color = strong ? mn_white : mn_gray;
 
     x += video.deltaw;
@@ -1826,6 +1833,8 @@ static void DrawTabs(const mn_menu_t *menu)
     }
 }
 
+static boolean menu_skull_cursor;
+
 static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
                           int label_x)
 {
@@ -1846,7 +1855,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     byte *cr = ctx->disabled                  ? cr_dark
                : (ctx->active && !cell_gather) ? xlat[CR_GRAY].table
-               : ctx->selected                ? xlat[CR_BRIGHT].table
+               : (ctx->selected || ctx->mouse_inside) ? xlat[CR_BRIGHT].table
                                               : xlat[CR_NONE].table;
 
     int y = ctx->y;
@@ -1858,9 +1867,18 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         y += lroundf((item->height - mn_fnt_h) * 0.5f);
     }
 
+    if (ctx->selected && whichSkull
+        && !menu_focus_outline
+        && !menu_skull_cursor
+        && !(item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD)))
+    {
+        MN_DrawStringCR(label_x - 8, y, cr, NULL, ">");
+    }
+
     MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
 
-    if ((item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD))
+    if ((menu_skull_cursor ||
+         (item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD)))
         && ctx->selected)
     {
         int x = ctx->x;
@@ -1895,7 +1913,8 @@ static void DrawItems(const mn_menu_t *menu)
     const int top = menu->viewport.y;
     const int bottom = menu->viewport.y + menu->viewport.h;
     const boolean mouse = (menu_input == mouse_mode);
-    const boolean outline = !(menu->flags & MN_MENU_NO_FOCUS_OUTLINE);
+    const boolean outline = !(menu->flags & MN_MENU_NO_FOCUS_OUTLINE)
+                            && menu_focus_outline;
     const int focus = FocusMargin(menu);
     const int ring_min = menu->viewport.y - focus;
     const int ring_max = menu->viewport.y + menu->viewport.h + focus - 1;
@@ -2612,4 +2631,6 @@ void MN_BindMenuVariables(void)
     BIND_BOOL(menu_hints, true, "Menu hints (0 = Off; 1 = Auto)");
     BIND_BOOL(menu_escape_key_back, true,
         "Escape key goes back a menu level instead of returning to the game");
+    BIND_BOOL(menu_focus_outline, true, "Disable focus outline");
+    BIND_BOOL(menu_skull_cursor, false, "Skull cusor");
 }
