@@ -2172,7 +2172,6 @@ void MN_OptionsUpdateAllGamepadItems(void)
     UpdateGyroItems();
 }
 
-#define MAX_HUD_LAYOUTS 10 // FIXME: menu choice limitation
 static int hud_layout;
 static int hud_screenblocks;
 
@@ -2195,14 +2194,13 @@ static void OptionsUpdateHudScreenBlocksItem(void)
 void MN_OptionsResetHudLayout(void)
 {
     hud_layout = screenblocks - 10;
-    hud_layout = CLAMP(hud_layout, 0, MAX_HUD_LAYOUTS);
+    hud_layout = MAX(0, hud_layout);
     hud_screenblocks = CLAMP(screenblocks, 3, 10);
     OptionsUpdateHudScreenBlocksItem();
 }
 
 void MN_OptionsUpdateHudLayout(void)
 {
-    hud_layout = CLAMP(hud_layout, 0, MAX_HUD_LAYOUTS);
     screenblocks = 10 + hud_layout;
     R_SetViewSize(screenblocks);
     hud_screenblocks = 10;
