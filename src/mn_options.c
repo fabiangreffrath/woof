@@ -843,7 +843,7 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     ChoiceDrawText(item, &l, y, ChoiceText(item, value), cr);
 
-    const byte white = playpal_global->white;
+    //const byte white = playpal_global->white;
     const int bar_y = y + item->height - 2;
     int seg_x = l.bar_x;
 

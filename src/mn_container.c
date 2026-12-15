@@ -1921,10 +1921,10 @@ static void DrawItems(const mn_menu_t *menu)
     const int focus = FocusMargin(menu);
     const int ring_min = menu->viewport.y - focus;
     const int ring_max = menu->viewport.y + menu->viewport.h + focus - 1;
-    mn_draw_ctx_t selected_ctx = {0};
-    int selected_top = 0;
-    int selected_bottom = 0;
-    boolean has_selected = false;
+    //mn_draw_ctx_t selected_ctx = {0};
+    //int selected_top = 0;
+    //int selected_bottom = 0;
+    //boolean has_selected = false;
 
     for (int i = 0; i < page->num_items; ++i)
     {
