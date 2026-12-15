@@ -67,42 +67,6 @@ static int finalecount;
 #define NEWTEXTSPEED 0.01f // new value                         // phares
 #define NEWTEXTWAIT  1000  // new value                         // phares
 
-typedef struct
-{
-    GameMission_t mission;
-    int episode, level;
-    const char *background;
-    const char *text;
-} textscreen_t;
-
-static textscreen_t textscreens[] = {
-    {doom,      1, 8,  "FLOOR4_8", E1TEXT},
-    {doom,      2, 8,  "SFLR6_1",  E2TEXT},
-    {doom,      3, 8,  "MFLR8_4",  E3TEXT},
-    {doom,      4, 8,  "MFLR8_3",  E4TEXT},
-
-    {doom2,     1, 6,  "SLIME16",  C1TEXT},
-    {doom2,     1, 11, "RROCK14",  C2TEXT},
-    {doom2,     1, 20, "RROCK07",  C3TEXT},
-    {doom2,     1, 30, "RROCK17",  C4TEXT},
-    {doom2,     1, 15, "RROCK13",  C5TEXT},
-    {doom2,     1, 31, "RROCK19",  C6TEXT},
-
-    {pack_tnt,  1, 6,  "SLIME16",  T1TEXT},
-    {pack_tnt,  1, 11, "RROCK14",  T2TEXT},
-    {pack_tnt,  1, 20, "RROCK07",  T3TEXT},
-    {pack_tnt,  1, 30, "RROCK17",  T4TEXT},
-    {pack_tnt,  1, 15, "RROCK13",  T5TEXT},
-    {pack_tnt,  1, 31, "RROCK19",  T6TEXT},
-
-    {pack_plut, 1, 6,  "SLIME16",  P1TEXT},
-    {pack_plut, 1, 11, "RROCK14",  P2TEXT},
-    {pack_plut, 1, 20, "RROCK07",  P3TEXT},
-    {pack_plut, 1, 30, "RROCK17",  P4TEXT},
-    {pack_plut, 1, 15, "RROCK13",  P5TEXT},
-    {pack_plut, 1, 31, "RROCK19",  P6TEXT},
-};
-
 static const char *finaletext;
 static const char *finaleflat;
 
@@ -351,18 +315,27 @@ static boolean MapInfo_StartFinale(void)
         return false;
     }
 
-    if (secretexit && gamemapinfo->intertextsecret && !(gamemapinfo->flags & MI_InterTextSecretClear))
+    if (secretexit)
     {
-        finaletext = gamemapinfo->intertextsecret;
+        if (gamemapinfo->flags & MapInfo_InterTextSecretClear)
+        {
+            finaletext = NULL;
+        }
+        else if (gamemapinfo->intertextsecret)
+        {
+            finaletext = gamemapinfo->intertextsecret;
+        }
     }
-    else if (!secretexit && gamemapinfo->intertext && !(gamemapinfo->flags & MI_InterTextClear))
+    else
     {
-        finaletext = gamemapinfo->intertext;
-    }
-
-    if (!finaletext)
-    {
-        finaletext = "The End";
+        if (gamemapinfo->flags & MapInfo_InterTextClear)
+        {
+            finaletext = NULL;
+        }
+        else if (gamemapinfo->intertext)
+        {
+            finaletext = gamemapinfo->intertext;
+        }
     }
 
     if (gamemapinfo->interbackdrop[0])
@@ -447,9 +420,9 @@ static boolean MapInfo_Ticker()
 
     if (next_level)
     {
-        if (!secretexit && gamemapinfo->finale != EG_None)
+        if (!secretexit && gamemapinfo->flags & MapInfo_EndGame)
         {
-            if (gamemapinfo->finale == EG_CustomFinale)
+            if (gamemapinfo->flags & MapInfo_EndGameCustomFinale)
             {
                 if (endfinale->type == END_CAST)
                 {
@@ -468,7 +441,7 @@ static boolean MapInfo_Ticker()
                     }
                 }
             }
-            else if (gamemapinfo->finale == EG_CastRollCall)
+            else if (gamemapinfo->flags & MapInfo_EndGameCast)
             {
                 F_StartCast();
             }
@@ -477,11 +450,11 @@ static boolean MapInfo_Ticker()
                 finalecount = 0;
                 finalestage = FINALE_STAGE_ART;
                 F_SetWipe(); // force a wipe
-                if (gamemapinfo->finale == EG_BunnyScroll)
+                if (gamemapinfo->flags & MapInfo_EndGameBunny)
                 {
                     S_StartMusic(mus_bunny);
                 }
-                else if (gamemapinfo->finale == EG_Basic)
+                else if (gamemapinfo->flags & MapInfo_EndGameStandard)
                 {
                     mapinfo_finale = false;
                 }
@@ -512,7 +485,7 @@ static boolean MapInfo_Drawer(void)
             }
             break;
         case FINALE_STAGE_ART:
-            if (gamemapinfo->finale == EG_BunnyScroll)
+            if (gamemapinfo->flags & MapInfo_EndGameBunny)
             {
                 F_BunnyScroll();
             }
@@ -536,7 +509,7 @@ static boolean MapInfo_Drawer(void)
 //
 void F_StartFinale (void)
 {
-  musicenum_t music_id = (gamemission == doom) ? mus_victor : mus_read_m;
+  musicenum_t music_id = mus_None;
 
   gameaction = ga_nothing;
   gamestate = GS_FINALE;
@@ -549,25 +522,105 @@ void F_StartFinale (void)
   finaletext = NULL;
   finaleflat = NULL;
 
-  for (size_t i = 0; i < arrlen(textscreens); ++i)
+  // Okay - IWAD dependend stuff.
+  // This has been changed severly, and
+  //  some stuff might have changed in the process.
+  switch ( gamemode )
   {
-    textscreen_t *screen = &textscreens[i];
-
-    // Hack for Chex Quest
-    if (gameversion == exe_chex && screen->mission == doom)
+    // DOOM 1 - E1, E3 or E4, but each nine missions
+    case shareware:
+    case registered:
+    case retail:
     {
-      screen->level = 5;
+      music_id = mus_victor;
+      
+      switch (gameepisode)
+      {
+        case 1:
+          finaleflat = DEH_String(BGFLATE1);
+          finaletext = DEH_String(E1TEXT);
+          break;
+        case 2:
+          finaleflat = DEH_String(BGFLATE2);
+          finaletext = DEH_String(E2TEXT);
+          break;
+        case 3:
+          finaleflat = DEH_String(BGFLATE3);
+          finaletext = DEH_String(E3TEXT);
+          break;
+        case 4:
+          finaleflat = DEH_String(BGFLATE4);
+          finaletext = DEH_String(E4TEXT);
+          break;
+        default:
+          // Ouch.
+          break;
+      }
+      break;
     }
-
-    if (gamemission == screen->mission
-      && (gamemission != doom || gameepisode == screen->episode)
-      && gamemap == screen->level)
+    
+    // DOOM II and missions packs with E1, M34
+    case commercial:
     {
-      finaletext = DEH_String(screen->text);
-      finaleflat = DEH_String(screen->background);
-    }
+      music_id = mus_read_m;
+
+      // Ty 08/27/98 - added the gamemission logic
+
+      switch (gamemap)      /* This is regular Doom II */
+      {
+        case 6:
+          finaleflat = DEH_String(BGFLAT06);
+          finaletext = gamemission == pack_tnt  ? DEH_String(T1TEXT) :
+                       gamemission == pack_plut ? DEH_String(P1TEXT) :
+                                                  DEH_String(C1TEXT);
+          break;
+        case 11:
+          finaleflat = DEH_String(BGFLAT11);
+          finaletext = gamemission == pack_tnt  ? DEH_String(T2TEXT) :
+                       gamemission == pack_plut ? DEH_String(P2TEXT) :
+                                                  DEH_String(C2TEXT);
+          break;
+        case 20:
+          finaleflat = DEH_String(BGFLAT20);
+          finaletext = gamemission == pack_tnt  ? DEH_String(T3TEXT) :
+                       gamemission == pack_plut ? DEH_String(P3TEXT) :
+                                                  DEH_String(C3TEXT);
+          break;
+        case 30:
+          finaleflat = DEH_String(BGFLAT30);
+          finaletext = gamemission == pack_tnt  ? DEH_String(T4TEXT) :
+                       gamemission == pack_plut ? DEH_String(P4TEXT) :
+                                                  DEH_String(C4TEXT);
+          break;
+        case 15:
+          finaleflat = DEH_String(BGFLAT15);
+          finaletext = gamemission == pack_tnt  ? DEH_String(T5TEXT) :
+                       gamemission == pack_plut ? DEH_String(P5TEXT) :
+                                                  DEH_String(C5TEXT);
+          break;
+        case 31:
+          finaleflat = DEH_String(BGFLAT31);
+          finaletext = gamemission == pack_tnt  ? DEH_String(T6TEXT) :
+                       gamemission == pack_plut ? DEH_String(P6TEXT) :
+                                                  DEH_String(C6TEXT);
+          break;
+        default:
+             // Ouch.
+             break;
+      }
+      // Ty 08/27/98 - end gamemission logic
+
+      break;
+    } 
+
+    // Indeterminate.
+    default:  // Ty 03/30/98 - not externalized
+      music_id = mus_read_m;
+      finaleflat = "F_SKY1"; // Not used anywhere else.
+      finaletext = DEH_String(C1TEXT);  // FIXME - other text, music?
+      break;
   }
-
+  
   if (!MapInfo_StartFinale())
   {
       S_ChangeMusic(music_id, true);
@@ -902,7 +955,7 @@ static void F_StartCast(void)
   F_SetWipe(); // force a screen wipe
   finalestage = FINALE_STAGE_CAST;
 
-  if (gamemapinfo && gamemapinfo->finale == EG_CustomFinale)
+  if (gamemapinfo && gamemapinfo->flags & MapInfo_EndGameCustomFinale)
   {
     EndFinaleCast_SetupCall();
     return;
@@ -947,7 +1000,7 @@ static boolean F_CastTicker(void)
   int st;
   int sfx;
 
-  if (gamemapinfo && gamemapinfo->finale == EG_CustomFinale)
+  if (gamemapinfo && gamemapinfo->flags & MapInfo_EndGameCustomFinale)
     return EndFinaleCast_Ticker();
 
   if (--casttics > 0)
@@ -1055,7 +1108,7 @@ static boolean F_CastTicker(void)
 
 static boolean F_CastResponder(event_t* ev)
 {
-  if (gamemapinfo && gamemapinfo->finale == EG_CustomFinale)
+  if (gamemapinfo && gamemapinfo->flags & MapInfo_EndGameCustomFinale)
     return EndFinaleCast_Responder(ev);
 
   if (ev->type != ev_keydown && ev->type != ev_mouseb_down && ev->type != ev_joyb_down)
@@ -1133,7 +1186,7 @@ static void F_CastPrint(const char* text)
 
 static void F_CastDrawer(void)
 {
-  if (gamemapinfo && gamemapinfo->finale == EG_CustomFinale)
+  if (gamemapinfo && gamemapinfo->flags & MapInfo_EndGameCustomFinale)
   {
       EndFinaleCast_Drawer();
       return;
@@ -1256,29 +1309,27 @@ void F_Drawer (void)
     F_TextWrite ();
   else
   {
-    const char* finalelump = NULL;
     switch (gameepisode)
     {
       case 1:
-          finalelump =
-              ((gamemode == retail && !pwad_help2) || gamemode == commercial)
-                  ? "CREDIT"
-                  : "HELP2";
-          break;
+           if ( (gamemode == retail && !pwad_help2) || gamemode == commercial )
+             V_DrawPatchFullScreen(
+              V_CachePatchName(W_CheckWidescreenPatch("CREDIT"), PU_CACHE));
+           else
+             V_DrawPatchFullScreen(
+              V_CachePatchName(W_CheckWidescreenPatch("HELP2"), PU_CACHE));
+           break;
       case 2:
-           finalelump = "VICTORY2";
+           V_DrawPatchFullScreen(
+            V_CachePatchName(W_CheckWidescreenPatch("VICTORY2"), PU_CACHE));
            break;
       case 3:
            F_BunnyScroll();
            break;
       case 4:
-           finalelump = "ENDPIC";
+           V_DrawPatchFullScreen(
+            V_CachePatchName(W_CheckWidescreenPatch("ENDPIC"), PU_CACHE));
            break;
-    }
-
-    if (finalelump)
-    {
-      V_DrawPatchFullScreen(V_CachePatchName(W_CheckWidescreenPatch(finalelump), PU_CACHE));
     }
   }
 }

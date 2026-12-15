@@ -37,7 +37,7 @@ struct mobj_s;
 // as commands per game tick.
 #include "d_ticcmd.h"
 
-struct MI_Entry_s;
+struct mapentry_s;
 
 //
 // Player states.
@@ -242,9 +242,9 @@ typedef struct wbstartstruct_s
   int         next;
   // for when MAPINFO progression crosses into another episode.
   int         nextep;
-  struct MI_Entry_s *lastmapinfo;
-  struct MI_Entry_s *nextmapinfo;
-
+  struct mapentry_s *lastmapinfo;
+  struct mapentry_s *nextmapinfo;
+    
   int         maxkills;
   int         maxitems;
   int         maxsecret;

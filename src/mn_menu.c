@@ -132,7 +132,7 @@ typedef enum
 typedef struct
 {
     short status; // 0 = no cursor here, 1 = ok, 2 = arrows ok
-    char name[9];
+    char name[10];
 
     // choice = menu item #.
     // if status = 2,
@@ -517,10 +517,11 @@ void MN_AddEpisode(const char *map, const char *gfx, const char *txt, char key)
         return;
     }
 
-    MI_LumpName(map, &epi, &mapnum);
+    G_ValidateMapName(map, &epi, &mapnum);
     EpiMenuEpi[EpiDef.numitems] = epi;
     EpiMenuMap[EpiDef.numitems] = mapnum;
-    M_CopyLumpName(EpisodeMenu[EpiDef.numitems].name, gfx);
+    strncpy(EpisodeMenu[EpiDef.numitems].name, gfx, 8);
+    EpisodeMenu[EpiDef.numitems].name[9] = 0;
     EpisodeMenu[EpiDef.numitems].alttext = txt ? strdup(txt) : NULL;
     EpisodeMenu[EpiDef.numitems].alphaKey = key;
     EpiDef.numitems++;
@@ -1705,7 +1706,7 @@ boolean M_ShortcutResponder(const event_t *ev)
             G_EnableWarp(true);
             return true;
         }
-        else if (G_GotoNextLevel())
+        else if (G_GotoNextLevel(NULL, NULL))
         {
             return true;
         }
