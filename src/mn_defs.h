@@ -51,6 +51,9 @@ enum
 extern int mn_fnt_h;
 extern byte mn_gray;
 extern byte mn_white;
+extern byte mn_light_gray;
+extern byte mn_dark_gray;
+extern byte mn_darker_gray;
 
 #define MN_LAYOUT                   \
     {.max_width = MN_PX(380),       \

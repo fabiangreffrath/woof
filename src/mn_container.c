@@ -44,6 +44,9 @@
 int mn_fnt_h;
 byte mn_gray;
 byte mn_white;
+byte mn_light_gray;
+byte mn_dark_gray;
+byte mn_darker_gray;
 
 static mn_menu_t *active_menu;
 static int last_mouse_x;

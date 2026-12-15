@@ -159,7 +159,7 @@ static byte *ValueColor(const mn_draw_ctx_t *ctx)
         return xlat[CR_GRAY].table;
     }
 
-    if (ctx->selected)
+    if (ctx->selected || ctx->mouse_inside)
     {
         return xlat[CR_BRIGHT].table;
     }
@@ -790,13 +790,13 @@ static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     if (mouse_pressed)
     {
-        V_FillRect(video.deltaw + bg_x, ctx->y, CHOICE_ARROW_BG_W,
-                   item->height, mn_white);
+        V_FillRect(video.deltaw + bg_x + 1, ctx->y + 1, CHOICE_ARROW_BG_W - 2,
+                   item->height - 2, mn_white);
     }
     else
     {
-        V_ShadeRect(video.deltaw + bg_x, ctx->y, CHOICE_ARROW_BG_W,
-                    item->height, 90);
+        V_ShadeRect(video.deltaw + bg_x + 1, ctx->y + 1, CHOICE_ARROW_BG_W - 2,
+                    item->height - 2, 65);
     }
 
     const int arrow_x = bg_x + (CHOICE_ARROW_BG_W - 5) / 2;
@@ -852,9 +852,9 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
         for (int i = 0; i < l.visible; ++i)
         {
             const boolean current = (l.min + i == value);
-            const byte color = current ? (ctx->disabled ? cr_dark[white] : white)
-                                       : cr_dark[white];
-            const byte seg_color = xlat[CR_GREEN].table[color];
+            const byte seg_color =
+                ctx->disabled ? mn_darker_gray
+                              : (current ? mn_light_gray : mn_dark_gray);
 
             const int seg_w = l.seg_w + (i < l.seg_extra ? 1 : 0);
 
@@ -2277,6 +2277,9 @@ void MN_OptionsInit(void)
     mn_fnt_h = MN_StringHeight("A");
     mn_gray = V_GetNearestColor(PAL_GLOBAL, 108, 108, 108);
     mn_white = V_GetNearestColor(PAL_GLOBAL, 211, 211, 211);
+    mn_light_gray = V_GetNearestColor(PAL_GLOBAL, 128, 128, 128);
+    mn_dark_gray = V_GetNearestColor(PAL_GLOBAL, 64, 64, 64);
+    mn_darker_gray = V_GetNearestColor(PAL_GLOBAL, 32, 32, 32);
 
     resolution_scale = I_GetResolutionScaleIndex();
 }
