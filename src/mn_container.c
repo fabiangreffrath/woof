@@ -1800,7 +1800,7 @@ static void DrawTabs(const mn_menu_t *menu)
     }
 
     const mrect_t *rect = &menu->tab_rects[0];
-    V_ShadeRect(video.deltaw + rect->x, rect->y, total, rect->h, SHADE_MENU_ITEM);
+    V_ShadeRect(video.deltaw + rect->x, rect->y, total, rect->h, SHADE_MENU_BG);
 
     for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
     {
@@ -1812,7 +1812,7 @@ static void DrawTabs(const mn_menu_t *menu)
 
         if (i == menu->page)
         {
-            V_ShadeRect(video.deltaw + rect->x, rect->y, rect->w, rect->h, 90);
+            V_ShadeRect(video.deltaw + rect->x, rect->y, rect->w, rect->h, SHADE_MENU_ITEM);
 
             MN_DrawString(x + 2 * MN_PAD, y + text_y, CR_GOLD,
                           menu->pages[i].tab);
@@ -1870,12 +1870,12 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         y += lroundf((item->height - mn_fnt_h) * 0.5f);
     }
 
-    if (ctx->selected && whichSkull
-        && !menu_focus_outline
+    if (ctx->selected
         && !menu_skull_cursor
         && !(item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD)))
     {
-        MN_DrawStringCR(label_x - 8, y, cr, NULL, ">");
+        byte *cr_cursor = whichSkull ? xlat[CR_BRIGHT].table : xlat[CR_NONE].table;
+        MN_DrawStringCR(label_x - 8, y, cr_cursor, NULL, ">");
     }
 
     MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
