@@ -1900,11 +1900,6 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 static void DrawItemRing(const mn_draw_ctx_t *ctx, int top, int bottom,
                          boolean strong)
 {
-    if (!menu_focus_outline)
-    {
-        return;
-    }
-
     const byte color = strong ? mn_white : mn_gray;
     const int left = ctx->x + video.deltaw - 1;
     const int right = ctx->x + video.deltaw + ctx->w;
@@ -1998,18 +1993,12 @@ static void DrawItems(const mn_menu_t *menu)
                 selected_bottom = ring_bottom;
                 has_selected = true;
             }
-            else if (hovered)
+
+            if (hovered && menu_focus_outline)
             {
                 DrawItemRing(&ctx, ring_top, ring_bottom, false);
             }
         }
-    }
-
-    // Adjacent rows share the one-pixel line between them, so the selected
-    // outline is drawn last to keep priority over a hovered neighbour.
-    if (has_selected)
-    {
-        DrawItemRing(&selected_ctx, selected_top, selected_bottom, true);
     }
 }
 
