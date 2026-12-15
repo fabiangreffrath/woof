@@ -1986,6 +1986,7 @@ static void DrawItems(const mn_menu_t *menu)
             const int ring_top = MAX(y - 1, ring_min);
             const int ring_bottom = MIN(y + item->rect.h, ring_max);
 
+            /*
             if (selected & !(item->flags & MN_ITEM_SKULL))
             {
                 selected_ctx = ctx;
@@ -1993,6 +1994,7 @@ static void DrawItems(const mn_menu_t *menu)
                 selected_bottom = ring_bottom;
                 has_selected = true;
             }
+            */
 
             if (hovered && menu_focus_outline)
             {
