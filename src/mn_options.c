@@ -844,6 +844,9 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     ChoiceDrawText(item, &l, y, ChoiceText(item, value), cr);
 
     //const byte white = playpal_global->white;
+    //const byte active_color = xlat[CR_GREEN].table[white];
+    //const byte active_color = xlat[CR_GREEN].table[cr_shaded[white]];
+    const byte active_color = mn_light_gray;
     const int bar_y = y + item->height - 2;
     int seg_x = l.bar_x;
 
@@ -854,7 +857,7 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
             const boolean current = (l.min + i == value);
             const byte seg_color =
                 ctx->disabled ? mn_darker_gray
-                              : (current ? mn_light_gray : mn_dark_gray);
+                              : (current ? active_color : mn_dark_gray);
 
             const int seg_w = l.seg_w + (i < l.seg_extra ? 1 : 0);
 
