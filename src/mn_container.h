@@ -70,6 +70,19 @@ typedef struct mn_item_s mn_item_t;
 typedef struct mn_menu_s mn_menu_t;
 typedef struct mn_page_s mn_page_t;
 
+typedef enum
+{
+    MN_PART_NONE = -1,
+    MN_PART_LABEL = 0,
+    MN_PART_VALUE,
+    MN_PART_CHOICE_LEFT,
+    MN_PART_CHOICE_TEXT,
+    MN_PART_CHOICE_RIGHT,
+    MN_PART_SLIDER_BAR,
+    MN_PART_SLIDER_VALUE,
+    MN_PART_INPUT_BASE = 16
+} mn_item_part_t;
+
 typedef struct
 {
     int x;
@@ -79,6 +92,8 @@ typedef struct
     int value_x;
     int mouse_x;
     int color;
+    mn_item_part_t hover_part;
+    mn_item_part_t press_part;
     boolean selected;
     boolean active;
     boolean disabled;
@@ -148,12 +163,11 @@ struct mn_item_s
     // Target binding slot for an input item, -1 = add or toggle.
     int gather_slot;
 
-    // Clicked input binding cell, -1 when none is held.
-    int press_cell;
+    // Mouse-pressed element, MN_PART_NONE when none is held.
+    mn_item_part_t press_part;
 
-    // Choice arrow held down by the keyboard, gamepad or mouse.
+    // Choice arrow held down by the keyboard or gamepad.
     mn_arrow_dir_t press_arrow;
-    boolean press_mouse;
 
     // Acceleration of repeated MENU_LEFT/RIGHT on sliders.
     int step_dir;
@@ -168,6 +182,9 @@ struct mn_item_ops_s
     void (*drag)(mn_item_t *item, int mouse_x);
     boolean (*click)(mn_item_t *item, int mouse_x, int mouse_y);
     void (*hover)(mn_item_t *item, int mouse_x, int mouse_y);
+
+    // Hit-tests a value-column element under the mouse.
+    mn_item_part_t (*part_at)(const mn_item_t *item, int mouse_x, int mouse_y);
 
     // Character input while the item is being edited, e.g. text fields.
     // Called before the menu navigation keys, so it can consume them.
@@ -251,6 +268,9 @@ struct mn_menu_s
     int page;
 
     int hover;
+    mn_item_part_t hover_part;
+    int hover_help;
+    int press_help;
     int help_hover;
     mn_item_t *active_item;
     mn_item_t *drag_item;

@@ -344,6 +344,13 @@ static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
                     + CLAMP(ResolveValueColumn(menu, label_width), 0,
                             MAX(0, menu->viewport.w - 48));
 
+    for (int i = 0; i < page->num_items; ++i)
+    {
+        mn_item_t *item = &page->items[i];
+        item->draw_value_x = page->value_x;
+        item->draw_value_w = (menu->viewport.x + item->rect.w) - page->value_x;
+    }
+
     if ((menu->flags & MN_MENU_CENTER_H) && y < menu->viewport.h)
     {
         const int offset = (menu->viewport.h - y) / 2;
@@ -584,10 +591,11 @@ static void ClearPressStates(mn_menu_t *menu)
         for (int i = 0; i < page->num_items; ++i)
         {
             page->items[i].press_arrow = MN_ARROW_NONE;
-            page->items[i].press_mouse = false;
-            page->items[i].press_cell = -1;
+            page->items[i].press_part = MN_PART_NONE;
         }
     }
+
+    menu->press_help = -1;
 }
 
 void MN_ContainerReleaseInput(void)
@@ -634,6 +642,9 @@ static void ResetMenuState(mn_menu_t *menu)
     help_num = 0;
 
     menu->hover = -1;
+    menu->hover_part = MN_PART_NONE;
+    menu->hover_help = -1;
+    menu->press_help = -1;
     menu->help_hover = -1;
     menu->active_item = NULL;
     menu->drag_item = NULL;
@@ -726,6 +737,8 @@ static boolean NextPage(mn_menu_t *menu, int direction)
 
     menu->page = page;
     menu->hover = -1;
+    menu->hover_part = MN_PART_NONE;
+    menu->hover_help = -1;
     menu->help_hover = -1;
     RevealPage(menu, page);
     M_StartSound(sfx_mnumov);
@@ -902,12 +915,107 @@ static boolean RowHitTest(const mn_menu_t *menu, const mrect_t *rect, int x,
            && x < right + video.deltaw && y >= top && y < bottom;
 }
 
-static void MouseSelect(mn_menu_t *menu, int x, int y)
+static int ItemPartAt(const mn_item_t *item, int mouse_x, int mouse_y)
+{
+    if (item->ops && item->ops->part_at)
+    {
+        const int part = item->ops->part_at(item, mouse_x, mouse_y);
+
+        if (part != MN_PART_NONE)
+        {
+            return part;
+        }
+    }
+
+    const int label_edge =
+        item->draw_value_x - (item->type == ItemType_Slider ? MN_PAD : 0);
+
+    if (HasValueColumn(item))
+    {
+        if (mouse_x < label_edge + video.deltaw)
+        {
+            return MN_PART_LABEL;
+        }
+
+        if (!item->ops || !item->ops->part_at)
+        {
+            return MN_PART_VALUE;
+        }
+
+        return MN_PART_NONE;
+    }
+
+    return MN_PART_LABEL;
+}
+
+typedef enum
+{
+    HOVER_NONE,
+    HOVER_TAB,
+    HOVER_ITEM,
+    HOVER_FOOTER
+} hover_kind_t;
+
+typedef struct
+{
+    hover_kind_t kind;
+    int index;
+    mn_item_part_t part;
+} hover_target_t;
+
+static hover_target_t GetHoverTarget(const mn_menu_t *menu)
+{
+    hover_target_t target = {HOVER_NONE, -1, MN_PART_NONE};
+
+    if (!menu || menu->confirm)
+    {
+        return target;
+    }
+
+    if (menu->hover_help >= 0 && menu->hover_help < help_num)
+    {
+        target.kind = HOVER_FOOTER;
+        target.index = menu->hover_help;
+        return target;
+    }
+
+    if (menu->highlight_tab >= 0)
+    {
+        target.kind = HOVER_TAB;
+        target.index = menu->highlight_tab;
+        return target;
+    }
+
+    if (menu->hover >= 0 && menu->hover < menu->pages[menu->page].num_items)
+    {
+        const mn_page_t *page = &menu->pages[menu->page];
+        const mn_item_t *item = &page->items[menu->hover];
+
+        if (IsNavigable(item) && !item->disabled
+            && menu->hover_part != MN_PART_NONE)
+        {
+            target.kind = HOVER_ITEM;
+            target.index = menu->hover;
+            target.part = menu->hover_part;
+        }
+    }
+
+    return target;
+}
+
+static boolean SameHoverTarget(const hover_target_t *a,
+                               const hover_target_t *b)
+{
+    return a->kind == b->kind && a->index == b->index
+           && a->part == b->part;
+}
+
+static void UpdateRowHover(mn_menu_t *menu, int x, int y)
 {
     mn_page_t *page = &menu->pages[menu->page];
-    const int old_hover = menu->hover;
 
     menu->hover = -1;
+    menu->hover_part = MN_PART_NONE;
 
     for (int i = 0; i < page->num_items; ++i)
     {
@@ -924,22 +1032,84 @@ static void MouseSelect(mn_menu_t *menu, int x, int y)
             continue;
         }
 
-        menu->hover = IsNavigable(item) ? i : -1;
-
-        if (menu->hover >= 0)
+        if (!IsNavigable(item))
         {
-            menu->help_hover = menu->hover;
-
-            if (old_hover != menu->hover)
-            {
-                M_StartSound(sfx_mnusel);
-            }
+            break;
         }
 
-        if (menu->hover >= 0 && item->ops && item->ops->hover)
+        menu->hover = i;
+        menu->help_hover = i;
+
+        if (!item->disabled)
+        {
+            menu->hover_part = ItemPartAt(item, x, y);
+        }
+        else
+        {
+            menu->hover_part = MN_PART_NONE;
+        }
+
+        if (item->ops && item->ops->hover)
         {
             item->ops->hover(item, x, y);
         }
+
+        break;
+    }
+}
+
+static void UpdateHover(mn_menu_t *menu, int x, int y)
+{
+    const hover_target_t old_target = GetHoverTarget(menu);
+
+    int highlight_tab = -1;
+    for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
+    {
+        if (MN_ContainerPointInside(&menu->tab_rects[i], x, y))
+        {
+            highlight_tab = i;
+            break;
+        }
+    }
+
+    if (highlight_tab == menu->page)
+    {
+        highlight_tab = -1;
+    }
+
+    menu->highlight_tab = highlight_tab;
+
+    int help = -1;
+    if (highlight_tab < 0)
+    {
+        for (int i = 0; i < help_num; ++i)
+        {
+            if (MN_ContainerPointInside(&help_rects[i], x, y))
+            {
+                help = i;
+                break;
+            }
+        }
+    }
+
+    menu->hover_help = help;
+
+    if (help >= 0 || highlight_tab >= 0)
+    {
+        menu->hover = -1;
+        menu->hover_part = MN_PART_NONE;
+    }
+    else
+    {
+        UpdateRowHover(menu, x, y);
+    }
+
+    const hover_target_t new_target = GetHoverTarget(menu);
+
+    if (new_target.kind != HOVER_NONE
+        && !SameHoverTarget(&old_target, &new_target))
+    {
+        M_StartSound(sfx_mnusel);
     }
 }
 
@@ -1297,7 +1467,6 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
             {
                 item->press_arrow = (action & MENU_RIGHT) ? MN_ARROW_RIGHT
                                                           : MN_ARROW_LEFT;
-                item->press_mouse = false;
             }
 
             if (item->ops && item->ops->respond)
@@ -1386,32 +1555,7 @@ void MN_ContainerMouseMove(int x, int y)
         ScrollByDrag(active_menu, y);
     }
 
-    int highlight_tab = -1;
-    for (int i = 0; i < active_menu->num_pages && i < MN_MAX_TABS; ++i)
-    {
-        mrect_t *rect = &active_menu->tab_rects[i];
-        if (MN_ContainerPointInside(rect, x, y))
-        {
-            highlight_tab = i;
-            break;
-        }
-    }
-
-    if (highlight_tab == active_menu->page)
-    {
-        highlight_tab = -1;
-    }
-
-    if (highlight_tab != active_menu->highlight_tab)
-    {
-        active_menu->highlight_tab = highlight_tab;
-        if (highlight_tab >= 0)
-        {
-            M_StartSound(sfx_mnusel);
-        }
-    }
-
-    MouseSelect(active_menu, x, y);
+    UpdateHover(active_menu, x, y);
 }
 
 mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
@@ -1429,7 +1573,7 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
     {
         mn_item_t *active = active_menu->active_item;
 
-        MouseSelect(active_menu, last_mouse_x, last_mouse_y);
+        UpdateHover(active_menu, last_mouse_x, last_mouse_y);
 
         const mn_page_t *page = &active_menu->pages[active_menu->page];
         const mn_item_t *hover = (active_menu->hover >= 0)
@@ -1443,11 +1587,18 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         {
             if (!down)
             {
-                active->press_cell = -1;
+                active->press_part = MN_PART_NONE;
             }
-            else if (active->ops && active->ops->click)
+            else
             {
-                active->ops->click(active, last_mouse_x, last_mouse_y);
+                if (button == MOUSE_BUTTON_LEFT && hover == active)
+                {
+                    active->press_part = active_menu->hover_part;
+                }
+                if (active->ops && active->ops->click)
+                {
+                    active->ops->click(active, last_mouse_x, last_mouse_y);
+                }
             }
             return MN_CONTAINER_HANDLED;
         }
@@ -1517,6 +1668,8 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
             ClearPressStates(menu);
             menu->page = i;
             menu->hover = -1;
+            menu->hover_part = MN_PART_NONE;
+            menu->hover_help = -1;
             menu->help_hover = -1;
             menu->highlight_tab = -1;
             RevealPage(menu, i);
@@ -1534,12 +1687,15 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
             // The pointer is on the footer, not on a row, so the selected
             // row is the only target left.
             menu->hover = -1;
+            menu->hover_part = MN_PART_NONE;
+            menu->hover_help = i;
+            menu->press_help = i;
             menu->help_hover = -1;
             return MN_ContainerResponder(help_actions[i], 0);
         }
     }
 
-    MouseSelect(menu, last_mouse_x, last_mouse_y);
+    UpdateHover(menu, last_mouse_x, last_mouse_y);
 
     if (menu->hover >= 0)
     {
@@ -1556,8 +1712,18 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
             CommitActiveEdit(menu);
         }
 
+        if (page->selected != menu->hover)
+        {
+            M_StartSound(sfx_mnumov);
+        }
+
         page->selected = menu->hover;
         ClearPressStates(menu);
+
+        if (menu->hover_part != MN_PART_NONE)
+        {
+            item->press_part = menu->hover_part;
+        }
 
         // The label column is not a button: clicking it only moves the focus.
         const int label_edge =
@@ -1733,10 +1899,11 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
     const boolean cell_gather =
         (item->type == ItemType_Input && item->gather_slot >= 0);
 
-    byte *cr = ctx->disabled                          ? cr_dark
-               : (ctx->active && !cell_gather)        ? xlat[CR_GRAY].table
-               : (ctx->selected || ctx->mouse_inside) ? xlat[CR_BRIGHT].table
-                                                      : xlat[CR_NONE].table;
+    byte *cr = ctx->disabled                              ? cr_dark
+               : (ctx->active && !cell_gather)            ? xlat[CR_GRAY].table
+               : (ctx->selected
+                  || ctx->hover_part == MN_PART_LABEL)    ? xlat[CR_BRIGHT].table
+                                                          : xlat[CR_NONE].table;
 
     int y = ctx->y;
 
@@ -1824,9 +1991,6 @@ static void DrawItems(const mn_menu_t *menu)
 
         const int value_x = page->value_x;
 
-        item->draw_value_x = value_x;
-        item->draw_value_w = (x + item->rect.w) - value_x;
-
         mn_draw_ctx_t ctx = {
             .x = x,
             .y = y,
@@ -1835,6 +1999,8 @@ static void DrawItems(const mn_menu_t *menu)
             .value_x = value_x,
             .mouse_x = last_mouse_x,
             .color = selected ? CR_BRIGHT : CR_NONE,
+            .hover_part = hovered ? menu->hover_part : MN_PART_NONE,
+            .press_part = item->press_part,
             .selected = selected,
             .active = (item == menu->active_item),
             .disabled = item->disabled,
@@ -2133,14 +2299,16 @@ static int HelpHintWidth(const mn_help_hint_t *hint)
 }
 
 static void DrawHelpHint(const mn_help_hint_t *hint, int *x, int bar_y,
-                         int bar_h, int text_y)
+                         int bar_h, int text_y, boolean hovered)
 {
+    byte *bright = hovered ? xlat[CR_BRIGHT].table : NULL;
+
     if (hint->key.icon)
     {
         const patch_t *patch = HelpIcon(hint->key.icon);
+        const int y = bar_y + (bar_h - SHORT(patch->height)) / 2;
 
-        V_DrawPatchTranslatedTwice(*x, bar_y + (bar_h - SHORT(patch->height)) / 2,
-                              patch, xlat[CR_GOLD].table, xlat[CR_BRIGHT].table);
+        V_DrawPatchTranslatedTwice(*x, y, patch, xlat[CR_GOLD].table, bright);
         *x += SHORT(patch->width);
     }
     else
@@ -2148,17 +2316,17 @@ static void DrawHelpHint(const mn_help_hint_t *hint, int *x, int bar_y,
         char buffer[32];
 
         M_snprintf(buffer, sizeof(buffer), "%s:", hint->key.text);
-        MN_DrawStringCR(*x, text_y, xlat[CR_GOLD].table, NULL, buffer);
+        MN_DrawStringCR(*x, text_y, xlat[CR_GOLD].table, bright, buffer);
         *x += MN_GetPixelWidth(buffer);
     }
 
     *x += HELP_KEY_GAP;
 
-    MN_DrawStringCR(*x, text_y, xlat[CR_GRAY].table, NULL, hint->label);
+    MN_DrawStringCR(*x, text_y, xlat[CR_GRAY].table, bright, hint->label);
     *x += MN_GetPixelWidth(hint->label);
 }
 
-static void DrawFooter(const mn_menu_t *menu)
+static void DrawFooter(mn_menu_t *menu)
 {
     const char *text = NULL;
 
@@ -2166,11 +2334,15 @@ static void DrawFooter(const mn_menu_t *menu)
 
     if (menu->confirm)
     {
+        menu->hover_help = -1;
+        menu->press_help = -1;
         return;
     }
 
     if (menu_help == MENU_HELP_OFF)
     {
+        menu->hover_help = -1;
+        menu->press_help = -1;
         return;
     }
 
@@ -2186,6 +2358,8 @@ static void DrawFooter(const mn_menu_t *menu)
 
     if (!item)
     {
+        menu->hover_help = -1;
+        menu->press_help = -1;
         return;
     }
 
@@ -2257,11 +2431,22 @@ static void DrawFooter(const mn_menu_t *menu)
         }
     }
 
+    if (menu->hover_help >= count)
+    {
+        menu->hover_help = -1;
+    }
+    if (menu->press_help >= count)
+    {
+        menu->press_help = -1;
+    }
+
     const int y = SCREENHEIGHT - 18;
 
     if (text)
     {
         const int x = menu->footer_x;
+        menu->hover_help = -1;
+        menu->press_help = -1;
         MN_DrawStringCR(x, y, NULL, NULL, text);
         return;
     }
@@ -2280,10 +2465,13 @@ static void DrawFooter(const mn_menu_t *menu)
         const mrect_t rect =
             (mrect_t){cx - MN_PAD, y - MN_PAD, entry_w + 2 * MN_PAD, bar_h};
 
+        const boolean hovered =
+            (menu_input == mouse_mode && i == menu->hover_help);
+
         help_rects[i] = rect;
         help_actions[i] = hints[i].action;
 
-        DrawHelpHint(&hints[i], &cx, y - MN_PAD, bar_h, y);
+        DrawHelpHint(&hints[i], &cx, y - MN_PAD, bar_h, y, hovered);
         cx += HELP_ENTRY_GAP;
     }
 }
