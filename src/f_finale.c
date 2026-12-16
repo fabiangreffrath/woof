@@ -786,7 +786,7 @@ static void EndFinaleCast_CalleeAlive(cast_anim_t *callee)
 {
     ef_current_callee = callee;
     ef_current_alive = true;
-    if (ef_current_callee)
+    if (ef_current_callee->alertsound)
     {
         S_StartSound(NULL, ef_current_callee->alertsound);
     }
