@@ -42,6 +42,9 @@ extern THREADLOCAL int64_t sprtopscreen; // [FG] 64-bit integer math
 extern fixed_t pspritescale,  pspriteyscale;
 extern fixed_t pspriteiscale, pspriteyiscale;
 
+#define BASEYCENTER (100 << FRACBITS)
+extern fixed_t pspriteyoffset;
+
 extern boolean flipcorpses;
 
 void R_DrawMaskedColumn(column_t *column, boolean try_copy_column);

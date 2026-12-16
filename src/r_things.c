@@ -49,6 +49,7 @@
 #include "r_things.h"
 #include "r_tranmap.h"
 #include "r_voxel.h"
+#include "st_stuff.h"
 #include "tables.h"
 #include "v_patch.h"
 #include "v_trans.h"
@@ -58,7 +59,6 @@
 
 #define MINZ        (FRACUNIT*4)
 #define MAXZ        (FRACUNIT*8192)
-#define BASEYCENTER 100
 
 typedef struct {
   int x1;
@@ -78,6 +78,8 @@ typedef struct {
 
 fixed_t pspritescale,  pspriteyscale;
 fixed_t pspriteiscale, pspriteyiscale;
+
+fixed_t pspriteyoffset;
 
 // [Woof!] optimization for drawing huge amount of drawsegs.
 // adapted from prboom-plus/src/r_things.c
@@ -1498,8 +1500,15 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override)
   vis->mobjflags_extra = 0;
 
   // killough 12/98: fix psprite positioning problem
-  vis->texturemid = (BASEYCENTER<<FRACBITS) /* + FRACUNIT/2 */ -
+  vis->texturemid = BASEYCENTER /* + FRACUNIT/2 */ -
                     (sy2 - spritetopoffset[lump]); // [FG] centered weapon sprite
+
+  const fixed_t yoffset = (st_height / 2) * video.shallow_ratio_factor - pspriteyoffset;
+
+  if (yoffset < 0)
+  {
+    vis->texturemid += yoffset;
+  }
 
   vis->x1 = x1 < 0 ? 0 : x1;
   vis->x2 = x2 >= viewwidth ? viewwidth-1 : x2;

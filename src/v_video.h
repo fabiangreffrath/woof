@@ -41,6 +41,7 @@ typedef struct
     int deltaw;    // widescreen delta
 
     fixed_t aspect_v_factor;
+    fixed_t shallow_ratio_factor;
 
     fixed_t xscale; // x-axis scaling multiplier
     fixed_t yscale; // y-axis scaling multiplier
