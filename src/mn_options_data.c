@@ -37,9 +37,6 @@
 #include "r_plane.h"
 #include "r_sky.h"
 
-#define MN_SUBMENU(lbl, menu) \
-    {.label = (lbl), .type = ItemType_SubMenu, .submenu = (menu)}
-
 #define MN_INPUT(lbl, id, grp) \
     {.label = (lbl),           \
      .cfg = #id,               \
@@ -55,14 +52,6 @@
      .num_choices = arrlen(MN_OFFON_STRINGS), \
      .choice_size = MN_CHOICE_SIZE,           \
      .action = (act),                         \
-     .description = (desc)}
-
-#define MN_NUMBER_ACT(lbl, key, sfx, act, desc) \
-    {.label = (lbl),                            \
-     .cfg = (key),                              \
-     .type = ItemType_Number,                   \
-     .suffix = (sfx),                           \
-     .action = (act),                           \
      .description = (desc)}
 
 #define MN_CHOICE_ACT_DYN(lbl, key, getstrs, act, desc) \
@@ -118,9 +107,6 @@
 #define MN_SLIDER_ACT_STR(lbl, key, strs, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, \
                        desc)
-
-#define MN_SLIDER_ACT_DYN(lbl, key, getstrs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, desc)
 
 static const char *window_mode_strings[] = {"Windowed", "Borderless"};
 static const char *aspect_ratio_strings[] = {
@@ -321,7 +307,6 @@ static mn_page_t video_pages[] = {
 };
 
 mn_menu_t video_menu = {
-    .title_patch = "",
     .title_text = "Video",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -336,7 +321,6 @@ static mn_page_t audio_pages[] = {
 };
 
 mn_menu_t audio_menu = {
-    .title_patch = "",
     .title_text = "Audio",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -469,7 +453,6 @@ static mn_page_t input_bindings_pages[] = {
 };
 
 mn_menu_t input_bindings_menu = {
-    .title_patch = "",
     .title_text = "Input Bindings",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -670,7 +653,6 @@ static mn_page_t controls_pages[] = {
 };
 
 mn_menu_t controls_menu = {
-    .title_patch = "",
     .title_text = "Controls",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -691,7 +673,6 @@ static const char *stats_format_strings[] = {
 };
 
 static mn_item_t hud_items[] = {
-    //MN_TITLE("HUD Appearance"),
     {.label = "HUD Layout",
      .cfg = "hud_layout",
      .type = ItemType_Choice,
@@ -833,7 +814,6 @@ static mn_page_t interface_pages[] = {
 };
 
 mn_menu_t interface_menu = {
-    .title_patch = "",
     .title_text = "Interface",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -898,7 +878,6 @@ static mn_page_t gameplay_pages[] = {
 };
 
 mn_menu_t gameplay_menu = {
-    .title_patch = "",
     .title_text = "Gameplay",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,

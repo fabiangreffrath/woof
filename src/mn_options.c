@@ -300,34 +300,29 @@ static void ValueFormat(const mn_item_t *item, char *buffer, int size)
     }
 
     char number[32];
+    const boolean is_float = ItemIsFloat(item);
 
-    if (ItemIsFloat(item))
+    if (!is_float && item->choices)
+    {
+        const int value = OptionValue(item);
+
+        if (value >= 0 && value < item->num_choices)
+        {
+            M_snprintf(buffer, size, "%s", item->choices[value]);
+            return;
+        }
+    }
+
+    if (is_float)
     {
         M_snprintf(number, sizeof(number), "%.*f", ValueFloatPrecision(item),
                    OptionValueF(item));
-        ValueLimitDigits(number, ValueDisplaySize(item));
-
-        if (item->suffix)
-        {
-            M_snprintf(buffer, size, "%s %s", number, item->suffix);
-        }
-        else
-        {
-            M_snprintf(buffer, size, "%s", number);
-        }
-
-        return;
     }
-
-    const int value = OptionValue(item);
-
-    if (item->choices && value >= 0 && value < item->num_choices)
+    else
     {
-        M_snprintf(buffer, size, "%s", item->choices[value]);
-        return;
+        M_snprintf(number, sizeof(number), "%d", OptionValue(item));
     }
 
-    M_snprintf(number, sizeof(number), "%d", value);
     ValueLimitDigits(number, ValueDisplaySize(item));
 
     if (item->suffix && !strcmp(item->suffix, "%"))
@@ -801,22 +796,13 @@ static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     const int arrow_x = bg_x + (CHOICE_ARROW_BG_W - 5) / 2;
 
-    if (mouse_pressed)
-    {
-        MN_DrawStringCR(arrow_x, arrow_y, xlat[CR_GRAY].table, NULL, glyph);
-    }
-    else if (pressed || hovered)
+    if (mouse_pressed || pressed || hovered)
     {
         MN_DrawStringCR(arrow_x, arrow_y, xlat[CR_GRAY].table, NULL, glyph);
     }
     else
     {
         MN_DrawStringCR(arrow_x, arrow_y, xlat[CR_GREEN].table, cr, glyph);
-    }
-
-    if (mouse_pressed)
-    {
-        return;
     }
 }
 
@@ -911,13 +897,17 @@ enum
     SLIDER_VAL_W = 34,
 };
 
+static int SliderSize(const mn_item_t *item)
+{
+    return item->slider_size ? item->slider_size : MN_SLIDER_SIZE;
+}
+
 // The value box follows the thermometer and overlaps its right patch by
 // two pixels, as it always has.
 static int SliderValueX(const mn_item_t *item)
 {
-    const int size = item->slider_size ? item->slider_size : 8;
-
-    return item->draw_value_x + (size + 3) * SLIDER_PATCH_W - 2 * MN_PAD;
+    return item->draw_value_x + (SliderSize(item) + 3) * SLIDER_PATCH_W
+           - 2 * MN_PAD;
 }
 
 // Only sliders without choice strings accept a typed number; a string list
@@ -929,7 +919,7 @@ static boolean SliderEditable(const mn_item_t *item)
 
 static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
 {
-    const int size = item->slider_size ? item->slider_size : 8;
+    const int size = SliderSize(item);
     const int bar_x = item->draw_value_x + SLIDER_PATCH_W;
     const int bar_w = size * SLIDER_PATCH_W;
     const boolean is_float = ItemIsFloat(item);
@@ -1027,7 +1017,7 @@ static double SliderStep(mn_item_t *item, boolean right)
 
 static void DrawThermo(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
-    const int size = item->slider_size ? item->slider_size : 8;
+    const int size = SliderSize(item);
     const boolean is_float = ItemIsFloat(item);
     const double value = is_float ? OptionValueF(item) : OptionValue(item);
     const double min = is_float ? ItemMinF(item) : ItemMin(item);
@@ -1222,34 +1212,6 @@ static int InputCellWidth(const mn_item_t *item)
     return (item->draw_value_w - INPUT_SEG_NUM * MN_PAD) / INPUT_SEG_NUM;
 }
 
-// Cell exactly under the mouse x; -1 when the pointer is between cells or
-// outside them.
-static int InputCellAt(const mn_item_t *item, int mouse_x)
-{
-    const int width = InputCellWidth(item);
-
-    if (width <= 0)
-    {
-        return -1;
-    }
-
-    const int step = width + MN_PAD;
-    const int rel = mouse_x - video.deltaw - (item->draw_value_x + MN_PAD);
-    const int cell = rel / step;
-
-    if (rel < 0 || cell < 0 || cell >= INPUT_SEG_NUM)
-    {
-        return -1;
-    }
-
-    if (rel - cell * step >= width)
-    {
-        return -1;
-    }
-
-    return cell;
-}
-
 // Click target: the nearest cell, so a click in the gap still edits the
 // cell it is next to.
 static int InputCellTarget(const mn_item_t *item, int mouse_x)
@@ -1275,9 +1237,7 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int press = item->press_cell;
     const boolean enter_gather = item->gathering && item->gather_slot < 0;
     const int target = item->gathering ? item->gather_slot : -1;
-    const int hover = (!item->gathering && ctx->mouse_inside)
-                          ? InputCellAt(item, ctx->mouse_x)
-                          : -1;
+
     int x = ctx->value_x + MN_PAD;
 
     for (int i = 0; i < INPUT_SEG_NUM; ++i)
@@ -1793,8 +1753,6 @@ void MN_OptionsSetSoundModule(void)
 {
     if (!I_AllowReinitSound())
     {
-        warning_about_changes = MN_ITEM_WARN_PROGRAM;
-        print_warning_about_changes = 2;
         return;
     }
 

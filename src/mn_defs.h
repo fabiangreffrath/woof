@@ -31,8 +31,6 @@ extern int maxscreenblocks;
 
 extern short whichSkull; // which skull to draw (he blinks)
 
-extern int warning_about_changes, print_warning_about_changes;
-
 extern const char *gamma_strings[];
 
 enum
@@ -52,14 +50,14 @@ extern byte mn_light_gray;
 extern byte mn_dark_gray;
 extern byte mn_darker_gray;
 
-#define MN_LAYOUT                   \
-    {.max_width = MN_PX(380),       \
-     .items_min_width = MN_PX(250), \
-     .items_max_width = MN_PX(250), \
-     .value_column = MN_PX(118),    \
-     .margin_left = MN_PX(35)}
+#define MN_LAYOUT_ITEMS_WIDTH 250
 
-#define MN_GAP(gap)   {.type = ItemType_Skip, .height = (gap)}
+#define MN_LAYOUT                                        \
+    {.max_width = MN_PX(380),                            \
+     .items_min_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
+     .items_max_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
+     .value_column = MN_PX(118)}
+
 #define MN_TITLE(txt) {.label = (txt), .type = ItemType_Title}
 
 #define MN_TAB(tab_, items_) \

@@ -47,18 +47,15 @@ typedef enum
 
 typedef enum
 {
-    MN_ITEM_WARN_LEVEL = (1u << 0),
-    MN_ITEM_WARN_PROGRAM = (1u << 1),
-    MN_ITEM_CENTER = (1u << 2),
-    MN_ITEM_DEFER_ACTION = (1u << 3),
-    MN_ITEM_TWO_LINES = (1u << 4),
-    MN_ITEM_DIRECT_COORDS = (1u << 5),
-    MN_ITEM_DRAW_CROSSHAIR = (1u << 6),
-    MN_ITEM_HIDE_VALUE = (1u << 7),
-    MN_ITEM_INVERTED = (1u << 8),
-    MN_ITEM_SKULL = (1u << 9),
-    MN_ITEM_SKULL_SAVELOAD = (1u << 10),
-    MN_ITEM_BIG_FONT = (1u << 11),
+    MN_ITEM_CENTER = (1u << 0),
+    MN_ITEM_DEFER_ACTION = (1u << 1),
+    MN_ITEM_TWO_LINES = (1u << 2),
+    MN_ITEM_DRAW_CROSSHAIR = (1u << 3),
+    MN_ITEM_HIDE_VALUE = (1u << 4),
+    MN_ITEM_INVERTED = (1u << 5),
+    MN_ITEM_SKULL = (1u << 6),
+    MN_ITEM_SKULL_SAVELOAD = (1u << 7),
+    MN_ITEM_BIG_FONT = (1u << 8),
 } mn_item_flags_t;
 
 typedef struct mn_item_ops_s mn_item_ops_t;
@@ -114,7 +111,7 @@ struct mn_item_s
     const char *suffix;
 
     // Numeric fields. The typed buffer is limited to input_size characters;
-    // only the digits of the drawn number count toward value_sizeю
+    // only the digits of the drawn number count toward value_size
     int input_size;
     int value_size;
 
@@ -184,7 +181,6 @@ struct mn_page_s
     int scroll_anim_target;
 
     int content_h;
-    int label_width;
     int value_x;
 
     // Empty space kept above the first row and below the last one, for
@@ -214,10 +210,11 @@ typedef struct
 #define MN_PX(v)  {.value = (v), .unit = MN_UNIT_PX}
 #define MN_PCT(v) {.value = (v), .unit = MN_UNIT_PERCENT}
 
-// Margins, max_width, items_max_width and footer_max_width resolve
-// percentages against the full logical screen width; items_min_width
-// resolves against the resulting content box. value_column is the distance
-// from the right edge of the items box to the item values.
+// Margins, `max_width`, `items_max_width` resolve percentages against the full
+// logical screen width; `items_min_width` resolves against the resulting
+// content box. `max_width` caps the layout box including the hints column,
+// while `items_max_width` caps the items column alone. `value_column` is the
+// distance from the right edge of the items box to the item values.
 typedef struct
 {
     mn_length_t margin_left;
@@ -226,7 +223,6 @@ typedef struct
     mn_length_t value_column;
     mn_length_t items_min_width;
     mn_length_t items_max_width;
-    mn_length_t footer_max_width;
     int item_spacing;
 } mn_layout_t;
 
@@ -242,7 +238,6 @@ struct mn_menu_s
     const char *background;
     mn_menu_flags_t flags;
     mn_layout_t layout;
-    boolean init;
 
     mn_page_t *pages;
     int num_pages;
@@ -260,8 +255,6 @@ struct mn_menu_s
     // Footer reference area: left edge and width in logical coordinates.
     int footer_x;
     int footer_w;
-
-    int header_x;
 
     int highlight_tab;
 

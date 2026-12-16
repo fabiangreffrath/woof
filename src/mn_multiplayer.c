@@ -445,11 +445,10 @@ void MN_MultiplayerInit(void)
 
     server_page.draw = ServerPageDraw;
 
-    server_list_menu.title_patch = "";
     server_list_menu.title_text = "Servers";
     server_list_menu.background = "FLOOR4_6";
     server_list_menu.flags = MN_MENU_CENTER_W;
-    server_list_menu.layout = (mn_layout_t){.max_width = MN_PX(500),
+    server_list_menu.layout = (mn_layout_t){.max_width = MN_PX(400),
                                             .items_min_width = MN_PX(260),
                                             .item_spacing = 1};
     server_list_menu.pages = &server_page;

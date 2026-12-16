@@ -48,7 +48,6 @@ static mn_page_t csmenu_pages[] = {
 };
 
 mn_menu_t csmenu_menu = {
-    .title_patch = "",
     .title_text = "",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W,

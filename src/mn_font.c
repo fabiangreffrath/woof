@@ -237,7 +237,7 @@ int MN_GetFon2PixelWidth(const char *str)
 
 int MN_GetFon2PixelHeight(void)
 {
-    if (numchars)
+    if (!numchars)
     {
         return 0;
     }

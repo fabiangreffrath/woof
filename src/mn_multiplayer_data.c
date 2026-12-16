@@ -160,7 +160,6 @@ static mn_page_t multiplayer_pages[] = {
 };
 
 mn_menu_t multiplayer_menu = {
-    .title_patch = "",
     .title_text = "Multiplayer",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,

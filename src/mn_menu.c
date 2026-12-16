@@ -1250,7 +1250,6 @@ static void M_ClearMenus(void)
     options_active = false;
     customskill_active = false;
     MN_ContainerClose();
-    print_warning_about_changes = 0; // killough 8/15/98
 
     I_SetSensorEventState(false);
     G_ClearInput();
@@ -2426,7 +2425,6 @@ void MN_StartControlPanel(void)
     currentMenu = &MainDef;              // JDC
     itemOn = currentMenu->lastOn;        // JDC
     highlight_item = 0;
-    print_warning_about_changes = false; // killough 11/98
 
     I_SetSensorEventState(true);
     G_ClearInput();
