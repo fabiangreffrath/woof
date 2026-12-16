@@ -27,7 +27,7 @@ boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override);
 struct vissprite_s;
 void VX_DrawVoxel (struct vissprite_s * vis);
 
-void VX_UpdateBudget (void);
+void VX_UpdateBudget (int contexts);
 
 boolean VX_Enabled (void);
 // Diagnostics of the last VX_UpdateBudget(), for the render stats widget.

@@ -373,79 +373,75 @@ static fixed_t vx_budget_dist = VX_MAX_DIST;
 
 static int64_t vx_budget_cost;
 
-// Charges the scene's voxel models to a distance histogram and cuts the
-// distance where the running cost would exceed vx_budget_cells. Counting the
-// models alone would not do, because one large model costs as much as dozens
-// of small ones.
-void VX_UpdateBudget (void)
+// Projected voxel work charged by VX_ProjectVoxel, one row per render
+// context. The rows are merged on the main thread after R_JobsFlush().
+static int64_t vx_context_hist[MAX_RENDER_CONTEXTS][VX_BUDGET_BUCKETS];
+
+// Merges the per-context voxel histograms after the render contexts have
+// finished and picks the distance cap for the next frame. The one-frame lag is
+// damped by relaxing the cap only with headroom and by at most one bucket per
+// frame.
+void VX_UpdateBudget (int contexts)
 {
-	vx_budget_cost = 0;
+	int64_t cost[VX_BUDGET_BUCKETS] = {0};
+	int64_t total_cost = 0;
+
+	if (contexts > MAX_RENDER_CONTEXTS)
+		contexts = MAX_RENDER_CONTEXTS;
+
+	for (int c = 0 ; c < contexts ; c++)
+	{
+		for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
+		{
+			cost[i] += vx_context_hist[c][i];
+		}
+	}
+
+	for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
+	{
+		total_cost += cost[i];
+	}
+
+	vx_budget_cost = total_cost;
 
 	if (! STRICTMODE(voxels_rendering))
 	{
 		vx_budget_dist = VX_MAX_DIST;
+		vx_budget_cost = 0;
 		return;
 	}
 
-	int64_t cost[VX_BUDGET_BUCKETS] = {0};
-
-	for (int i = 0 ; i < numsectors ; i++)
-	{
-		for (mobj_t *thing = sectors[i].thinglist ; thing ; thing = thing->snext)
-		{
-			if (thing == viewplayer->mo)
-				continue;
-
-			struct Voxel *v =
-				all_voxels[thing->sprite][thing->frame & FF_FRAMEMASK];
-
-			if (v == NULL)
-				continue;
-
-			// the same rejections as VX_ProjectVoxel: only models that would
-			// be drawn are charged to the budget
-			const fixed_t dx = thing->x - viewx;
-			const fixed_t dy = thing->y - viewy;
-			const fixed_t limit = VX_ModelMaxDist (v);
-
-			if (abs (dx) > limit || abs (dy) > limit)
-				continue;
-
-			const fixed_t tx = FixedMul (dx, viewsin) - FixedMul (dy, viewcos);
-			const fixed_t ty = FixedMul (dx, viewcos) + FixedMul (dy, viewsin);
-
-			if (ty < VX_MINZ && ty < -v->circumradius)
-				continue;
-
-			if (ty > v->circumradius && abs (tx) / max_project_slope > ty)
-				continue;
-
-			const fixed_t dist = MAX (abs (dx), abs (dy));
-			const int bucket = MIN (dist / VX_BUDGET_STEP, VX_BUDGET_BUCKETS - 1);
-			const int64_t model_cost = (int64_t)v->x_size * v->y_size + VX_BUDGET_MODEL_COST;
-
-			cost[bucket] += model_cost;
-			vx_budget_cost += model_cost;
-		}
-	}
+	const int64_t budget_cells = voxel_budget_cells * 1000;
 
 	int64_t total = 0;
-	fixed_t cap = VX_MAX_DIST;
-	const int64_t budget_cells = voxel_budget_cells * 1000;
+	fixed_t desired = VX_MAX_DIST;
 
 	for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
 	{
 		if (total + cost[i] > budget_cells && cost[i] > 0)
 		{
 			// models of this bucket and farther ones become sprites
-			cap = i * VX_BUDGET_STEP;
+			desired = i * VX_BUDGET_STEP;
 			break;
 		}
 
 		total += cost[i];
 	}
 
-	vx_budget_dist = MAX (cap, VX_BUDGET_MIN_DIST);
+	desired = MAX (desired, VX_BUDGET_MIN_DIST);
+
+	if (desired < vx_budget_dist)
+	{
+		// Tighten immediately when the last frame exceeded the budget.
+		vx_budget_dist = desired;
+	}
+	else if (desired > vx_budget_dist &&
+	         total_cost < budget_cells - budget_cells / 4)
+	{
+		// Relax only with headroom, one bucket per frame, so the cap does
+		// not oscillate around the budget boundary.
+		vx_budget_dist = MIN (desired, vx_budget_dist + VX_BUDGET_STEP);
+	}
 }
 
 int VX_GetBudgetDist (void)
@@ -502,6 +498,8 @@ void VX_ClearVoxels (void)
 {
 	r_context->rendered_voxels = num_visvoxels; // [MT] per-context stat
 	num_visvoxels = 0;
+	memset (vx_context_hist[r_context->index], 0,
+	        sizeof (vx_context_hist[0]));
 }
 
 
@@ -784,6 +782,9 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	if (x1 < 0)           x1 = 0;
 	if (x2 > viewwidth-1) x2 = viewwidth-1;
 
+	const int full_x1 = x1;
+	const int full_x2 = x2;
+
 	// [MT] clip to this render context's column slab; adjacent contexts
 	// project the same voxel independently and draw their own slices.
 	if (x1 < r_context->startcol) x1 = r_context->startcol;
@@ -792,6 +793,24 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	// fully clipped?
 	if (x1 > x2)
 		return true;
+
+	// Charge the slice this context actually draws to the budget histogram.
+	// Summing the contexts after the frame flush approximates each projected
+	// model's full cost once, even when it spans several slabs.
+	if (full_x2 >= full_x1)
+	{
+		const int64_t model_cost =
+			(int64_t)v->x_size * v->y_size + VX_BUDGET_MODEL_COST;
+		const int full_width = full_x2 - full_x1 + 1;
+		const int slice_width = x2 - x1 + 1;
+		const int64_t charge =
+			(model_cost * slice_width + full_width - 1) / full_width;
+		const fixed_t dist = MAX (abs (tran_x), abs (tran_y));
+		const int bucket =
+			MIN (dist / VX_BUDGET_STEP, VX_BUDGET_BUCKETS - 1);
+
+		vx_context_hist[r_context->index][bucket] += charge;
+	}
 
 	// create the VisVoxel...
 	int voxel_index = VX_NewVisVoxel ();

@@ -1481,10 +1481,6 @@ void R_RenderPlayerView(player_t *player)
 
     R_SetupFrame(player);
 
-    // The voxel budget needs the view position and angle, so it runs here,
-    // once per frame on the main thread, before any context is dispatched.
-    VX_UpdateBudget();
-
     if (autodetect_hom)
     {
         AutoDetectHOM();
@@ -1528,6 +1524,10 @@ void R_RenderPlayerView(player_t *player)
     }
 
     R_AggregateStats(contexts);
+
+    // The voxel budget is built from the voxels projected this frame and
+    // applied to the next one.
+    VX_UpdateBudget(contexts);
 
     // Check for new console commands.
     NetUpdate();
