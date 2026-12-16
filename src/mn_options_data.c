@@ -806,11 +806,6 @@ static const char *endoom_strings[] = {"Off", "PWAD Only", "Always"};
 static const char *menu_backdrop_strings[] = {"Off", "Dark", "Texture"};
 
 static mn_item_t custom_menu_items[] = {
-    MN_TITLE("Experimental"),
-    MN_TOGGLE("Focus outline", "menu_focus_outline", NULL),
-    MN_CHOICE("Menu backdrop", "menu_backdrop", menu_backdrop_strings, NULL),
-    MN_TOGGLE("Skull cursor", "menu_skull_cursor", NULL),
-    MN_TITLE("General"),
     MN_CHOICE("New Game Menu", "menu_extended_newgame", newgame_stings, NULL),
     MN_CHOICE_ACT("Esc Key Behavior", "menu_escape_key_back",
         menu_escape_key_back_strings, MN_UpdateBackKeyString,
@@ -822,6 +817,7 @@ static mn_item_t custom_menu_items[] = {
         menu_hints_stings, MN_ContainerRelayout, NULL),
     MN_CHOICE("Menu Prompts", "menu_help", menu_help_strings, NULL),
     MN_TOGGLE("Menu Pauses Demos", "menu_pause_demos", NULL),
+    MN_CHOICE("Menu Background", "menu_backdrop", menu_backdrop_strings, NULL),
     MN_TITLE("Quit Game"),
     MN_TOGGLE("Show Quit Prompt", "quit_prompt", NULL),
     MN_TOGGLE("Play Quit Sound", "quit_sound", NULL),

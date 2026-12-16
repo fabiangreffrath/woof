@@ -41,9 +41,6 @@ enum
     MN_SPC = 9,
     MN_SPC_ITEM = (MN_SPC + 4),
 
-    // Room the outer focus outline needs above and below an item row.
-    MN_FOCUS_MARGIN = 1,
-
     MN_CHOICE_SIZE = 10,
     MN_SLIDER_SIZE = 8,
 };
@@ -60,8 +57,7 @@ extern byte mn_darker_gray;
      .items_min_width = MN_PX(250), \
      .items_max_width = MN_PX(250), \
      .value_column = MN_PX(118),    \
-     .margin_left = MN_PX(35),      \
-     .item_spacing = 1}
+     .margin_left = MN_PX(35)}
 
 #define MN_GAP(gap)   {.type = ItemType_Skip, .height = (gap)}
 #define MN_TITLE(txt) {.label = (txt), .type = ItemType_Title}

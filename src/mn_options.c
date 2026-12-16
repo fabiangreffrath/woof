@@ -796,7 +796,7 @@ static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
     else
     {
         V_ShadeRect(video.deltaw + bg_x + 1, ctx->y + 1, CHOICE_ARROW_BG_W - 2,
-                    item->height - 2, 65);
+                    item->height - 2, 90);
     }
 
     const int arrow_x = bg_x + (CHOICE_ARROW_BG_W - 5) / 2;
@@ -818,15 +818,6 @@ static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
     {
         return;
     }
-
-    if (pressed)
-    {
-        MN_DrawFocusRect(bg_x, ctx->y, CHOICE_ARROW_BG_W, item->height, true, false);
-    }
-    else if (hovered)
-    {
-        MN_DrawFocusRect(bg_x, ctx->y, CHOICE_ARROW_BG_W, item->height, false, false);
-    }
 }
 
 static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
@@ -843,9 +834,6 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     ChoiceDrawText(item, &l, y, ChoiceText(item, value), cr);
 
-    //const byte white = playpal_global->white;
-    //const byte active_color = xlat[CR_GREEN].table[white];
-    //const byte active_color = xlat[CR_GREEN].table[cr_shaded[white]];
     const byte active_color = mn_light_gray;
     const int bar_y = y + item->height - 2;
     int seg_x = l.bar_x;
@@ -1104,11 +1092,6 @@ static void SliderDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     MN_DrawStringCR(text_x, text_y,
                     ctx->active ? xlat[CR_BRIGHT].table : xlat[cr].table,
                     ValueColor(ctx), buffer);
-
-    if (box_hover)
-    {
-        MN_DrawFocusRect(x, y, SLIDER_VAL_W, item->rect.h, false, false);
-    }
 }
 
 static boolean SliderRespond(mn_item_t *item, menu_action_t action, int ch)
@@ -1390,18 +1373,6 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
                                 gray ? xlat[CR_GRAY].table
                                      : xlat[CR_GREEN].table,
                                 gray ? NULL : ValueColor(ctx), name);
-            }
-        }
-
-        if (!pressed)
-        {
-            if (i == target)
-            {
-                MN_DrawFocusRect(x, ctx->y, seg_w, ctx->h, true, false);
-            }
-            else if (i == hover)
-            {
-                MN_DrawFocusRect(x, ctx->y, seg_w, ctx->h, false, false);
             }
         }
 

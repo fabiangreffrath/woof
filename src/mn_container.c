@@ -110,40 +110,6 @@ byte MN_MenuColor(int cr, boolean shaded)
     return xlat[cr].table[index];
 }
 
-static boolean menu_focus_outline;
-
-void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out)
-{
-    if (!menu_focus_outline)
-    {
-        return;
-    }
-
-    const byte color = strong ? mn_white : mn_gray;
-
-    x += video.deltaw;
-
-    if (out)
-    {
-        x--;
-        y--;
-        w++;
-        h++;
-    }
-    else
-    {
-        x++;
-        y++;
-        w -= 3;
-        h -= 3;
-    }
-
-    V_FillRect(x, y, w + 1, 1, color);
-    V_FillRect(x, y + h, w + 1, 1, color);
-    V_FillRect(x, y, 1, h + 1, color);
-    V_FillRect(x + w, y, 1, h + 1, color);
-}
-
 boolean MN_ContainerPointInside(const mrect_t *rect, int x, int y)
 {
     return x > rect->x + video.deltaw && x < rect->x + rect->w + video.deltaw
@@ -307,14 +273,6 @@ static int ResolveValueColumn(const mn_menu_t *menu, int label_width)
     return menu->viewport.w
            - ResolveLength(&menu->layout.value_column, menu->viewport.w,
                            label_width + 12);
-}
-
-// The focus outline is drawn one pixel outside an item row: the viewport is
-// inset by this much and the drawer enlarges the clip window by the same
-// amount, so the ring stays visible at the scroll extremes.
-static int FocusMargin(const mn_menu_t *menu)
-{
-    return (menu->flags & MN_MENU_NO_FOCUS_OUTLINE) ? 0 : MN_FOCUS_MARGIN;
 }
 
 static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
@@ -496,12 +454,7 @@ static void LayoutMenu(mn_menu_t *menu)
 
     menu->header_x = menu->footer_x;
 
-    // The viewport is the item area: it already leaves the focus ring out,
-    // so the drawer can inflate it back for clipping.
-    const int focus = FocusMargin(menu);
-
-    menu->viewport =
-        (mrect_t){left, top + focus, viewport_w, height - 2 * focus};
+    menu->viewport = (mrect_t){left, top, viewport_w, height};
 
     LayoutTabs(menu);
 
@@ -1800,7 +1753,6 @@ static void DrawTabs(const mn_menu_t *menu)
     }
 
     const mrect_t *rect = &menu->tab_rects[0];
-    V_ShadeRect(video.deltaw + rect->x, rect->y, total, rect->h, SHADE_MENU_BG);
 
     for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
     {
@@ -1812,8 +1764,6 @@ static void DrawTabs(const mn_menu_t *menu)
 
         if (i == menu->page)
         {
-            V_ShadeRect(video.deltaw + rect->x, rect->y, rect->w, rect->h, SHADE_MENU_ITEM);
-
             MN_DrawString(x + 2 * MN_PAD, y + text_y, CR_GOLD,
                           menu->pages[i].tab);
 
@@ -1822,9 +1772,6 @@ static void DrawTabs(const mn_menu_t *menu)
         }
         else if (i == menu->highlight_tab && menu_input == mouse_mode)
         {
-            V_FillRect(video.deltaw + rect->x, rect->y, rect->w, rect->h,
-                       mn_gray);
-
             MN_DrawStringCR(x + 2 * MN_PAD, y + text_y, xlat[CR_GRAY].table,
                             xlat[CR_BRIGHT].table, menu->pages[i].tab);
         }
@@ -1836,21 +1783,12 @@ static void DrawTabs(const mn_menu_t *menu)
     }
 }
 
-static boolean menu_skull_cursor;
-
 static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
                           int label_x)
 {
     if (item->type == ItemType_Title || item->type == ItemType_Skip)
     {
         return;
-    }
-
-    if (item->type != ItemType_SaveSlot)
-    {
-        V_ShadeRect(ctx->x + video.deltaw, ctx->y,
-                    (item->type == ItemType_Input) ? ctx->value_x - ctx->x : ctx->w,
-                    ctx->h, SHADE_MENU_ITEM);
     }
 
     const boolean cell_gather =
@@ -1870,44 +1808,26 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         y += lroundf((item->height - mn_fnt_h) * 0.5f);
     }
 
-    if (ctx->selected
-        && !menu_skull_cursor
-        && !(item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD)))
-    {
-        byte *cr_cursor = whichSkull ? xlat[CR_BRIGHT].table : xlat[CR_NONE].table;
-        MN_DrawStringCR(label_x - 8, y, cr_cursor, NULL, ">");
-    }
-
     MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
 
-    if ((menu_skull_cursor ||
-         (item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD)))
-        && ctx->selected)
+    if (ctx->selected)
     {
-        int x = ctx->x + 8;
-        if (item->flags & MN_ITEM_SKULL_SAVELOAD)
+        if (item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD))
         {
-            x -= 3;
-            y += 5;
+            int x = ctx->x;
+            if (item->flags & MN_ITEM_SKULL_SAVELOAD)
+            {
+                x += 5;
+                y += 5;
+            }
+            MN_DrawSkull(x, y);
         }
-        MN_DrawSkull(x, y);
+        else
+        {
+            byte *cr_cursor = whichSkull ? xlat[CR_BRIGHT].table : xlat[CR_NONE].table;
+            MN_DrawStringCR(label_x - 8, y, cr_cursor, NULL, ">");
+        }
     }
-}
-
-// Draws the focus ring of a row between the given top and bottom lines. The
-// ring is clamped to the list area by the caller, so a partially scrolled
-// row still gets a closed box around its visible part.
-static void DrawItemRing(const mn_draw_ctx_t *ctx, int top, int bottom,
-                         boolean strong)
-{
-    const byte color = strong ? mn_white : mn_gray;
-    const int left = ctx->x + video.deltaw - 1;
-    const int right = ctx->x + video.deltaw + ctx->w;
-
-    V_FillRect(left, top, right - left + 1, 1, color);
-    V_FillRect(left, bottom, right - left + 1, 1, color);
-    V_FillRect(left, top, 1, bottom - top + 1, color);
-    V_FillRect(right, top, 1, bottom - top + 1, color);
 }
 
 static void DrawItems(const mn_menu_t *menu)
@@ -1916,15 +1836,6 @@ static void DrawItems(const mn_menu_t *menu)
     const int top = menu->viewport.y;
     const int bottom = menu->viewport.y + menu->viewport.h;
     const boolean mouse = (menu_input == mouse_mode);
-    const boolean outline = !(menu->flags & MN_MENU_NO_FOCUS_OUTLINE)
-                            && menu_focus_outline;
-    const int focus = FocusMargin(menu);
-    const int ring_min = menu->viewport.y - focus;
-    const int ring_max = menu->viewport.y + menu->viewport.h + focus - 1;
-    //mn_draw_ctx_t selected_ctx = {0};
-    //int selected_top = 0;
-    //int selected_bottom = 0;
-    //boolean has_selected = false;
 
     for (int i = 0; i < page->num_items; ++i)
     {
@@ -1977,29 +1888,6 @@ static void DrawItems(const mn_menu_t *menu)
             && item->ops && item->ops->draw)
         {
             item->ops->draw(item, &ctx);
-        }
-
-        if (outline)
-        {
-            // Clamp the ring to the list area; a row cut by the viewport
-            // edge keeps a closed box around its visible part.
-            const int ring_top = MAX(y - 1, ring_min);
-            const int ring_bottom = MIN(y + item->rect.h, ring_max);
-
-            /*
-            if (selected & !(item->flags & MN_ITEM_SKULL))
-            {
-                selected_ctx = ctx;
-                selected_top = ring_top;
-                selected_bottom = ring_bottom;
-                has_selected = true;
-            }
-            */
-
-            if (hovered && menu_focus_outline)
-            {
-                DrawItemRing(&ctx, ring_top, ring_bottom, false);
-            }
         }
     }
 }
@@ -2169,8 +2057,6 @@ static void DrawHints(const mn_menu_t *menu)
     {
         return;
     }
-
-    V_ShadeRect(video.deltaw + rect->x, rect->y, rect->w, rect->h, SHADE_MENU_BG);
 
     const mn_item_t *item = HighlightedItem(menu);
 
@@ -2430,11 +2316,6 @@ static void DrawFooter(const mn_menu_t *menu)
     if (text)
     {
         const int x = menu->footer_x;
-
-        V_ShadeRect(video.deltaw + x - MN_PAD, y - MN_PAD,
-                    MN_GetPixelWidth(text) + 2 * MN_PAD,
-                    mn_fnt_h + 2 * MN_PAD, SHADE_MENU_ITEM);
-
         MN_DrawStringCR(x, y, NULL, NULL, text);
         return;
     }
@@ -2455,14 +2336,6 @@ static void DrawFooter(const mn_menu_t *menu)
 
         help_rects[i] = rect;
         help_actions[i] = hints[i].action;
-
-        V_ShadeRect(video.deltaw + rect.x - 1, rect.y, rect.w + 2, rect.h, 90);
-
-        if (menu_input == mouse_mode
-            && MN_ContainerPointInside(&rect, last_mouse_x, last_mouse_y))
-        {
-            MN_DrawFocusRect(rect.x, rect.y, rect.w, rect.h, false, true);
-        }
 
         DrawHelpHint(&hints[i], &cx, y - MN_PAD, bar_h, y);
         cx += HELP_ENTRY_GAP;
@@ -2488,8 +2361,6 @@ static void DrawTitle(mn_menu_t *menu)
 {
     if (menu->flags & MN_MENU_BREAD_CRUMB_TITLE)
     {
-        V_ShadeRect(0, 0, video.unscaledw, 13, SHADE_MENU_BG);
-
         if (menu_depth <= 0)
         {
             I_Error("No parent menu.");
@@ -2568,6 +2439,10 @@ void MN_ContainerDrawer(void)
     {
         V_DrawBackground(menu->background);
     }
+    else if (menu_backdrop == MENU_BG_DARK)
+    {
+        V_ShadeScreen();
+    }
 
     DrawTitle(menu);
     DrawTabs(menu);
@@ -2575,8 +2450,6 @@ void MN_ContainerDrawer(void)
     // Draw viewport background
     if (menu->flags & MN_MENU_BREAD_CRUMB_TITLE)
     {
-        const int scrollbar_width = (MaxScroll(menu, page) > 0 ? 8 : 0);
-        const int ring_pad = 1;
         int items_height;
 
         if (page->num_items < 10)
@@ -2588,18 +2461,9 @@ void MN_ContainerDrawer(void)
         {
             items_height = menu->viewport.h;
         }
-
-        V_ShadeRect(video.deltaw + menu->viewport.x - ring_pad,
-                    menu->viewport.y - ring_pad,
-                    menu->viewport.w + scrollbar_width + 2 * ring_pad,
-                    items_height + 2 * ring_pad, SHADE_MENU_BG);
     }
 
-    // Clip the item area plus the focus ring around it.
-    const int focus = FocusMargin(menu);
-
-    V_SetClipY(menu->viewport.y - focus,
-               menu->viewport.y + menu->viewport.h + focus);
+    V_SetClipY(menu->viewport.y, menu->viewport.y + menu->viewport.h);
     DrawItems(menu);
     DrawHints(menu);
     V_ResetClipY();
@@ -2631,6 +2495,4 @@ void MN_BindMenuVariables(void)
     BIND_BOOL(menu_hints, true, "Menu hints (0 = Off; 1 = Auto)");
     BIND_BOOL(menu_escape_key_back, true,
         "Escape key goes back a menu level instead of returning to the game");
-    BIND_BOOL(menu_focus_outline, true, "Disable focus outline");
-    BIND_BOOL(menu_skull_cursor, false, "Skull cusor");
 }

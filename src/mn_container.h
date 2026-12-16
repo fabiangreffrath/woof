@@ -326,10 +326,6 @@ void MN_ContainerItemChanged(mn_item_t *item);
 // to the given color range.
 byte MN_MenuColor(int cr, boolean shaded);
 
-// Draws a one-pixel focus outline around a rectangle. A strong outline marks
-// the selected row, a weak one the mouse-hovered element.
-void MN_DrawFocusRect(int x, int y, int w, int h, boolean strong, boolean out);
-
 // Clears pressed choice arrows when the left/right input is released.
 void MN_ContainerReleaseInput(void);
 
