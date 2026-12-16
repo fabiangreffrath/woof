@@ -28,7 +28,6 @@ typedef enum
     MN_MENU_CENTER_W = (1u << 2),
 
     MN_MENU_BREAD_CRUMB_TITLE = (1u << 3),
-    MN_MENU_NO_FOCUS_OUTLINE = (1u << 4),
 } mn_menu_flags_t;
 
 typedef enum
@@ -59,6 +58,7 @@ typedef enum
     MN_ITEM_INVERTED = (1u << 8),
     MN_ITEM_SKULL = (1u << 9),
     MN_ITEM_SKULL_SAVELOAD = (1u << 10),
+    MN_ITEM_BIG_FONT = (1u << 11),
 } mn_item_flags_t;
 
 typedef struct mn_item_ops_s mn_item_ops_t;

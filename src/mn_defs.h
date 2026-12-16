@@ -107,7 +107,7 @@ extern byte mn_darker_gray;
      .type = ItemType_SubMenu,    \
      .height = 15,                \
      .submenu = (menu),           \
-     .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE}
+     .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE | MN_ITEM_BIG_FONT}
 
 void M_ChooseSkill(int choice);
 

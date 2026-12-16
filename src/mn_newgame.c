@@ -26,7 +26,7 @@ static mn_item_t newgame_items[] = {
      .type = ItemType_Action,
      .height = 15,
      .action = MN_NewGame,
-     .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE},
+     .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE | MN_ITEM_BIG_FONT},
     MN_MENU("Custom Skill", &csmenu_menu),
     MN_MENU("Multiplayer", &multiplayer_menu),
 };

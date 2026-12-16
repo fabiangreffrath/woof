@@ -365,7 +365,7 @@ static void LayoutTabs(mn_menu_t *menu)
 
 static void LayoutMenu(mn_menu_t *menu)
 {
-    const int top = HasTabs(menu) ? 27 : 21;
+    const int top = HasTabs(menu) ? 25 : 21;
     const int height = SCREENHEIGHT - top - 32;
 
     // Coordinates are logical: the whole widescreen width is available,
@@ -1794,21 +1794,35 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
     const boolean cell_gather =
         (item->type == ItemType_Input && item->gather_slot >= 0);
 
-    byte *cr = ctx->disabled                  ? cr_dark
-               : (ctx->active && !cell_gather) ? xlat[CR_GRAY].table
+    byte *cr = ctx->disabled                          ? cr_dark
+               : (ctx->active && !cell_gather)        ? xlat[CR_GRAY].table
                : (ctx->selected || ctx->mouse_inside) ? xlat[CR_BRIGHT].table
-                                              : xlat[CR_NONE].table;
+                                                      : xlat[CR_NONE].table;
 
     int y = ctx->y;
+
+    int fon2_h = MN_GetFon2PixelHeight();
 
     // Save slots keep their description in the upper half of the row, above
     // the border strip, so the cursor has to follow the text.
     if (item->type != ItemType_SaveSlot)
     {
-        y += lroundf((item->height - mn_fnt_h) * 0.5f);
+        int h = mn_fnt_h;
+        if (fon2_h && (item->flags & MN_ITEM_BIG_FONT))
+        {
+            h = fon2_h;
+        }
+        y += lroundf((item->height - h) * 0.5f);
     }
 
-    MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
+    if (fon2_h && (item->flags & MN_ITEM_BIG_FONT))
+    {
+        MN_DrawFon2String(label_x + 2 * MN_PAD, y, cr, item->label);
+    }
+    else
+    {
+        MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
+    }
 
     if (ctx->selected)
     {
@@ -1818,7 +1832,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
             if (item->flags & MN_ITEM_SKULL_SAVELOAD)
             {
                 x += 5;
-                y += 5;
+                y -= 5;
             }
             MN_DrawSkull(x, y);
         }

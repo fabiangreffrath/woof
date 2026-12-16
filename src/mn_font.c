@@ -235,6 +235,16 @@ int MN_GetFon2PixelWidth(const char *str)
     return len;
 }
 
+int MN_GetFon2PixelHeight(void)
+{
+    if (numchars)
+    {
+        return 0;
+    }
+
+    return height;
+}
+
 static int kerning = 0;
 
 void MN_DrawStringCR(int cx, int cy, byte *cr1, byte *cr2, const char *ch)
