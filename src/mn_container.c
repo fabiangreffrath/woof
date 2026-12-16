@@ -91,17 +91,9 @@ static mrect_t help_rects[HELP_MAX_HINTS];
 static menu_action_t help_actions[HELP_MAX_HINTS];
 static int help_num;
 
-mn_menu_t *MN_ContainerGetCurrentMenu(void)
+mn_menu_t *MN_ContainerCurrentMenu(void)
 {
     return active_menu;
-}
-
-byte MN_MenuColor(int cr, boolean shaded)
-{
-    const byte index =
-        shaded ? cr_dark[playpal_global->white] : playpal_global->white;
-
-    return xlat[cr].table[index];
 }
 
 boolean MN_ContainerPointInside(const mrect_t *rect, int x, int y)
@@ -1873,7 +1865,7 @@ static void DrawTabs(const mn_menu_t *menu)
                           menu->pages[i].tab);
 
             V_FillRect(video.deltaw + rect->x, y + rect->h, rect->w, 1,
-                       MN_MenuColor(CR_GOLD, false));
+                       xlat[CR_GOLD].table[playpal_global->white]);
         }
         else if (i == menu->highlight_tab && menu_input == mouse_mode)
         {
@@ -1909,7 +1901,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     int fon2_h = MN_GetFon2PixelHeight();
 
-    const mn_menu_t *menu = MN_ContainerGetCurrentMenu();
+    const mn_menu_t *menu = MN_ContainerCurrentMenu();
 
     if (!fon2_h && (menu->flags & MN_MENU_SHADED_BOXES))
     {

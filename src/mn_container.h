@@ -332,7 +332,7 @@ void MN_ContainerRefresh(void);
 void MN_ContainerEndEdit(void);
 void MN_ContainerBeginEdit(mn_item_t *item);
 
-mn_menu_t *MN_ContainerGetCurrentMenu(void);
+mn_menu_t *MN_ContainerCurrentMenu(void);
 
 // The index of the item the help text and the preview refer to: the
 // mouse-hovered one in mouse mode, otherwise the keyboard-selected one.
@@ -341,10 +341,6 @@ int MN_ContainerHighlightedIndex(const mn_menu_t *menu);
 // Helpers shared by item implementations.
 boolean MN_ContainerPointInside(const mrect_t *rect, int x, int y);
 void MN_ContainerItemChanged(mn_item_t *item);
-
-// Color of a menu pixel: the palette white or its shaded variant, translated
-// to the given color range.
-byte MN_MenuColor(int cr, boolean shaded);
 
 // Clears pressed choice arrows when the left/right input is released.
 void MN_ContainerReleaseInput(void);
