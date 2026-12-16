@@ -551,7 +551,7 @@ static boolean TextRespond(mn_item_t *item, menu_action_t action, int ch)
         return false;
     }
 
-    if (action & MENU_ENTER)
+    if (ch == KEY_ENTER || (ch != ' ' && (action & MENU_ENTER)))
     {
         TextEndEdit(item, true);
     }
