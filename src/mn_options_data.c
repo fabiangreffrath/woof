@@ -903,7 +903,7 @@ mn_menu_t options_menu = {
     .title_patch = "M_OPTTTL",
     .title_text = "Options",
     .background = "FLOOR4_6",
-    .flags = MN_MENU_CENTER_W | MN_MENU_CENTER_H,
+    .flags = MN_MENU_CENTER_LABEL | MN_MENU_CENTER_H,
     .layout = {.max_width = MN_PX(150), .item_spacing = 1},
     .pages = options_pages,
     .num_pages = arrlen(options_pages),

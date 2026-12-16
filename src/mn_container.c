@@ -269,6 +269,40 @@ static int ResolveValueColumn(const mn_menu_t *menu, int label_width)
                            label_width + 12);
 }
 
+static int ItemLabelWidth(const mn_item_t *item)
+{
+    if (!item->label || item->type == ItemType_Title
+        || item->type == ItemType_Skip)
+    {
+        return 0;
+    }
+
+    if (MN_GetFon2PixelHeight() && (item->flags & MN_ITEM_BIG_FONT))
+    {
+        return MN_GetFon2PixelWidth(item->label);
+    }
+
+    return MN_GetPixelWidth(item->label);
+}
+
+static int FirstPageLabelWidth(const mn_menu_t *menu)
+{
+    if (menu->num_pages <= 0)
+    {
+        return 0;
+    }
+
+    const mn_page_t *page = &menu->pages[0];
+    int label_width = 0;
+
+    for (int i = 0; i < page->num_items; ++i)
+    {
+        label_width = MAX(label_width, ItemLabelWidth(&page->items[i]));
+    }
+
+    return label_width;
+}
+
 static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
 {
     int y = page->pad_top;
@@ -294,11 +328,7 @@ static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
         item->rect.w = menu->viewport.w;
         item->rect.h = item->height;
 
-        if (item->type != ItemType_Title && item->label)
-        {
-            int w = MN_GetPixelWidth(item->label);
-            label_width = MAX(label_width, w);
-        }
+        label_width = MAX(label_width, ItemLabelWidth(item));
 
         y += item->height;
 
@@ -393,11 +423,16 @@ static void LayoutMenu(mn_menu_t *menu)
         width = MIN(width, items_max + reserve);
     }
 
+    if (menu->flags & MN_MENU_CENTER_LABEL)
+    {
+        width = MIN(width, FirstPageLabelWidth(menu) + 4 * MN_PAD);
+    }
+
     // The layout box contains the items column and the hints column. Center
     // it inside the margin box, so margins stay symmetric insets.
     int x = margin_left;
 
-    if (menu->flags & MN_MENU_CENTER_W)
+    if (menu->flags & (MN_MENU_CENTER_W | MN_MENU_CENTER_LABEL))
     {
         x += (inner - width) / 2;
     }
