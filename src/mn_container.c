@@ -367,12 +367,12 @@ static void LayoutMenu(mn_menu_t *menu)
 
     menu->hint_rect = (mrect_t){0};
 
-    const int hint_gap = 12;
+    const int hint_gap = 8;
     int hint_w = 0;
 
     if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
     {
-        hint_w = 108;
+        hint_w = 100;
 
         // Check if items column would be too narrow
         const int items_min =

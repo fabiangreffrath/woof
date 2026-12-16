@@ -50,7 +50,7 @@ extern byte mn_light_gray;
 extern byte mn_dark_gray;
 extern byte mn_darker_gray;
 
-#define MN_LAYOUT_ITEMS_WIDTH 250
+#define MN_LAYOUT_ITEMS_WIDTH 270
 
 #define MN_LAYOUT                                        \
     {.max_width = MN_PX(380),                            \
