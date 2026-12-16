@@ -349,7 +349,7 @@ static void LayoutTabs(mn_menu_t *menu)
 
 static void LayoutMenu(mn_menu_t *menu)
 {
-    const int top = HasTabs(menu) ? 25 : 21;
+    const int top = HasTabs(menu) ? 28 : 21;
     const int height = SCREENHEIGHT - top - 32;
 
     // Coordinates are logical: the whole widescreen width is available,

@@ -785,13 +785,13 @@ static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     if (mouse_pressed)
     {
-        V_FillRect(video.deltaw + bg_x + 1, ctx->y + 1, CHOICE_ARROW_BG_W - 2,
-                   item->height - 2, mn_white);
+        V_FillRect(video.deltaw + bg_x + 1, ctx->y, CHOICE_ARROW_BG_W - 2,
+                   item->height, mn_white);
     }
     else
     {
-        V_ShadeRect(video.deltaw + bg_x + 1, ctx->y + 1, CHOICE_ARROW_BG_W - 2,
-                    item->height - 2, 90);
+        V_ShadeRect(video.deltaw + bg_x + 1, ctx->y, CHOICE_ARROW_BG_W - 2,
+                    item->height, 90);
     }
 
     const int arrow_x = bg_x + (CHOICE_ARROW_BG_W - 5) / 2;
