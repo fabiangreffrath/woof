@@ -209,10 +209,11 @@ static void ParseEndFinale_CastFrame(json_t *js_frame, cast_frame_t **frames,
     M_CopyLumpName(cast_frame.xlat_lump, (xlat_lump ? xlat_lump : "\0"));
     cast_frame.flipped = JS_GetBooleanValue(js_frame, "flipped");
     cast_frame.duration = MAX(1, JS_GetNumberValue(js_frame, "duration") * TICRATE);
-    int sound = DSDH_SoundTranslate(JS_GetIntegerValue(js_frame, "sound"));
-    if (SfxNumIsValid(sound))
+    int sound = JS_GetIntegerValue(js_frame, "sound");
+    int sound_translated = DSDH_SoundTranslate(sound);
+    if (SfxNumIsValid(sound_translated))
     {
-        cast_frame.sound = sound;
+        cast_frame.sound = sound_translated;
     }
     else if (sound)
     {
@@ -228,10 +229,11 @@ static cast_anim_t ParseEndFinale_CastAnims(json_t *js_castanim_entry,
 {
     cast_anim_t out = {0};
     out.name = DEH_StringForMnemonic(JS_GetStringValue(js_castanim_entry, "name"));
-    int alertsound = DSDH_SoundTranslate(JS_GetIntegerValue(js_castanim_entry, "alertsound"));
-    if (SfxNumIsValid(alertsound))
+    int alertsound = JS_GetIntegerValue(js_castanim_entry, "alertsound");
+    int alertsound_translated = DSDH_SoundTranslate(alertsound);
+    if (SfxNumIsValid(alertsound_translated))
     {
-        out.alertsound = alertsound;
+        out.alertsound = alertsound_translated;
     }
     else if (alertsound)
     {
@@ -277,10 +279,11 @@ static void ParseEndFinale_Bunny(json_t *js_bunny, end_finale_t *out,
 {
     out->bunny_overlay = JS_GetIntegerValue(js_bunny, "overlay");
     out->bunny_overlaycount = JS_GetIntegerValue(js_bunny, "overlaycount");
-    int overlaysound = DSDH_SoundTranslate(JS_GetIntegerValue(js_bunny, "overlaysound"));
-    if (SfxNumIsValid(overlaysound))
+    int overlaysound = JS_GetIntegerValue(js_bunny, "overlaysound");
+    int overlaysound_translated = DSDH_SoundTranslate(overlaysound);
+    if (SfxNumIsValid(overlaysound_translated))
     {
-        out->bunny_overlaysound = overlaysound;
+        out->bunny_overlaysound = overlaysound_translated;
     }
     else if (overlaysound)
     {
