@@ -714,13 +714,17 @@ static mn_container_result_t ContainerBack(void)
     return MN_CONTAINER_HANDLED;
 }
 
-static boolean NextPage(mn_menu_t *menu, int direction)
+static void NextPage(mn_menu_t *menu, int direction)
 {
-    const int page = menu->page + direction;
+    int page = menu->page + direction;
 
-    if (page < 0 || page >= menu->num_pages)
+    if (page < 0)
     {
-        return false;
+        page = menu->num_pages - 1;
+    }
+    else if (page >= menu->num_pages)
+    {
+        page = 0;
     }
 
     CommitActiveEdit(menu);
@@ -734,7 +738,6 @@ static boolean NextPage(mn_menu_t *menu, int direction)
     menu->help_hover = -1;
     RevealPage(menu, page);
     M_StartSound(sfx_mnumov);
-    return true;
 }
 
 static void ResetItem(mn_menu_t *menu, int index)
