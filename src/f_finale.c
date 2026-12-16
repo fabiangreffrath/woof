@@ -182,7 +182,7 @@ typedef struct end_finale_s
 
 static end_finale_t *endfinale;
 
-static boolean SfxNumIsValid(int num)
+static boolean IsValidSfxNum(int num)
 {
     return num > sfx_None
            && (num <= sfx_MaxIncluded || (num >= sfx_fre000 && num < num_sfx));
@@ -211,7 +211,7 @@ static void ParseEndFinale_CastFrame(json_t *js_frame, cast_frame_t **frames,
     cast_frame.duration = MAX(1, JS_GetNumberValue(js_frame, "duration") * TICRATE);
     int sound = JS_GetIntegerValue(js_frame, "sound");
     int sound_translated = DSDH_SoundTranslate(sound);
-    if (SfxNumIsValid(sound_translated))
+    if (IsValidSfxNum(sound_translated))
     {
         cast_frame.sound = sound_translated;
     }
@@ -231,7 +231,7 @@ static cast_anim_t ParseEndFinale_CastAnims(json_t *js_castanim_entry,
     out.name = DEH_StringForMnemonic(JS_GetStringValue(js_castanim_entry, "name"));
     int alertsound = JS_GetIntegerValue(js_castanim_entry, "alertsound");
     int alertsound_translated = DSDH_SoundTranslate(alertsound);
-    if (SfxNumIsValid(alertsound_translated))
+    if (IsValidSfxNum(alertsound_translated))
     {
         out.alertsound = alertsound_translated;
     }
@@ -281,7 +281,7 @@ static void ParseEndFinale_Bunny(json_t *js_bunny, end_finale_t *out,
     out->bunny_overlaycount = JS_GetIntegerValue(js_bunny, "overlaycount");
     int overlaysound = JS_GetIntegerValue(js_bunny, "overlaysound");
     int overlaysound_translated = DSDH_SoundTranslate(overlaysound);
-    if (SfxNumIsValid(overlaysound_translated))
+    if (IsValidSfxNum(overlaysound_translated))
     {
         out->bunny_overlaysound = overlaysound_translated;
     }
