@@ -293,7 +293,7 @@ static int FirstPageLabelWidth(const mn_menu_t *menu)
     }
 
     const mn_page_t *page = &menu->pages[0];
-    int label_width = 0;
+    int label_width = 120;
 
     for (int i = 0; i < page->num_items; ++i)
     {
@@ -1742,6 +1742,13 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     int fon2_h = MN_GetFon2PixelHeight();
 
+    const mn_menu_t *menu = MN_ContainerGetCurrentMenu();
+
+    if (!fon2_h && (menu->flags & MN_MENU_SHADED_BOXES))
+    {
+        V_ShadeRect(video.deltaw + ctx->x, ctx->y, ctx->w, ctx->h, 60);
+    }
+
     // Save slots keep their description in the upper half of the row, above
     // the border strip, so the cursor has to follow the text.
     if (item->type != ItemType_SaveSlot)
@@ -1768,10 +1775,10 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         if (item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD))
         {
             int x = ctx->x;
+            y = ctx->y + 3;
             if (item->flags & MN_ITEM_SKULL_SAVELOAD)
             {
                 x += 5;
-                y -= 5;
             }
             MN_DrawSkull(x, y);
         }
@@ -2374,13 +2381,16 @@ void MN_ContainerDrawer(void)
         page->scroll_anim_start_ms = 0;
     }
 
-    if (menu_backdrop == MENU_BG_TEXTURE && menu->background)
+    if (!(menu->flags & MN_MENU_SHADED_BOXES))
     {
-        V_DrawBackground(menu->background);
-    }
-    else if (menu_backdrop == MENU_BG_DARK)
-    {
-        V_ShadeScreen();
+        if (menu_backdrop == MENU_BG_TEXTURE && menu->background)
+        {
+            V_DrawBackground(menu->background);
+        }
+        else if (menu_backdrop == MENU_BG_DARK)
+        {
+            V_ShadeScreen();
+        }
     }
 
     DrawTitle(menu);

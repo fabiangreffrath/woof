@@ -32,7 +32,9 @@ typedef enum
     // Centers the items box using the width of the longest label on the
     // first page, keeping labels left-aligned. Do not combine with
     // MN_MENU_CENTER_W, intended for label-only menus.
-    MN_MENU_CENTER_LABEL = (1u << 4)
+    MN_MENU_CENTER_LABEL = (1u << 4),
+
+    MN_MENU_SHADED_BOXES = (1u << 5),
 } mn_menu_flags_t;
 
 typedef enum

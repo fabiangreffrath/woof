@@ -2600,7 +2600,7 @@ void M_Drawer(void)
 
 void MN_DrawSkull(int x, int y)
 {
-    V_DrawPatch(x + SKULLXOFF, y - 5,
+    V_DrawPatch(x + SKULLXOFF, y - 8,
                 V_CachePatchName(skullName[whichSkull], PU_CACHE));
 }
 
