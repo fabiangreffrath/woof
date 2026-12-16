@@ -372,7 +372,7 @@ static void LayoutMenu(mn_menu_t *menu)
 
     if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
     {
-        hint_w = 100;
+        hint_w = 110;
 
         // Check if items column would be too narrow
         const int items_min =

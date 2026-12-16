@@ -50,13 +50,14 @@ extern byte mn_light_gray;
 extern byte mn_dark_gray;
 extern byte mn_darker_gray;
 
-#define MN_LAYOUT_ITEMS_WIDTH 270
+#define MN_LAYOUT_ITEMS_WIDTH 260
 
 #define MN_LAYOUT                                        \
     {.max_width = MN_PX(380),                            \
      .items_min_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
      .items_max_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
      .value_column = MN_PX(118),                         \
+     .margin_left = MN_PX(8),                            \
      .item_spacing = 1}
 
 #define MN_TITLE(txt) {.label = (txt), .type = ItemType_Title}
