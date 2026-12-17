@@ -123,6 +123,7 @@ set(WOOF_SOURCES
     mn_multiplayer.c       mn_multiplayer.h
     mn_multiplayer_data.c
     mn_newgame.c           mn_newgame.h
+    mn_leveltable.c        mn_leveltable.h
     mn_options.c           mn_options.h
     mn_options_data.c
     mn_saveload.c          mn_saveload.h

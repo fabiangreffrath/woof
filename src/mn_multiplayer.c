@@ -20,6 +20,7 @@
 #include "mn_container.h"
 #include "mn_defs.h"
 #include "mn_font.h"
+#include "mn_leveltable.h"
 #include "mn_menu.h"
 #include "mn_multiplayer.h"
 #include "mp_start.h"
@@ -435,6 +436,18 @@ void MP_CreateGame(void)
     MN_CloseMenu();
 }
 
+static void MultiplayerCallback(int map, int episode)
+{
+    mp_map = map;
+    mp_episode = episode;
+}
+
+void MN_MultiplayerSelectLevel(void)
+{
+    MN_LevelTableSetCallback(MultiplayerCallback);
+    MN_LevelTableOpen();
+}
+
 //
 // Init
 //
@@ -454,7 +467,4 @@ void MN_MultiplayerInit(void)
     server_list_menu.pages = &server_page;
     server_list_menu.num_pages = 1;
     server_list_menu.ticker = ServerListTicker;
-
-    // Episode only exists in the original DOOM.
-    MN_DisableItem(gamemode == commercial, "episode");
 }

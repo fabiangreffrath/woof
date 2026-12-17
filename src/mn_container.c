@@ -379,7 +379,7 @@ static void LayoutTabs(mn_menu_t *menu)
 static void LayoutMenu(mn_menu_t *menu)
 {
     const int top = 28;
-    const int height = SCREENHEIGHT - top - 32;
+    const int height = SCREENHEIGHT - top - 18;
 
     // Coordinates are logical: the whole widescreen width is available,
     // with the non-widescreen part centered by video.deltaw.
@@ -2436,7 +2436,7 @@ static void DrawFooter(mn_menu_t *menu)
         menu->press_help = -1;
     }
 
-    const int y = SCREENHEIGHT - 18;
+    const int y = video.unscaledh - 14;
 
     if (text)
     {

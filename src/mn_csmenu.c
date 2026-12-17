@@ -16,12 +16,15 @@
 #include "m_config.h"
 #include "mn_container.h"
 #include "mn_defs.h"
+#include "mn_leveltable.h"
 #include "mn_options.h"
 #include "mn_csmenu.h"
 
 boolean csmenu_skill;
 
 csmenu_t csmenu;
+
+static int csmenu_map, csmenu_episode;
 
 void MN_CSMenuOpen(void)
 {
@@ -32,6 +35,8 @@ void MN_CSMenuOpen(void)
 void M_InitCustomSkill(void)
 {
     csmenu_skill = sk_medium;
+    csmenu_map = 1;
+    csmenu_episode = 1;
 }
 
 void MN_CSmenuSelectSkillLevel(void)
@@ -62,7 +67,19 @@ void MN_CSmenuSelectSkillLevel(void)
 void MN_CSMenuStartGame(void)
 {
     G_UpdateCustomSkill(num_og_skills);
-    M_ChooseSkill(num_og_skills);
+    M_ChooseSkill(num_og_skills, csmenu_map, csmenu_episode);
+}
+
+static void CSMenuCallback(int map, int episode)
+{
+    csmenu_map = map;
+    csmenu_episode = episode;
+}
+
+void MN_CSMenuSelectLevel(void)
+{
+    MN_LevelTableSetCallback(CSMenuCallback);
+    MN_LevelTableOpen();
 }
 
 void MN_BindCSMenuVariables(void)

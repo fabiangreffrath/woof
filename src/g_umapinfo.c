@@ -22,7 +22,6 @@
 #include "doomstat.h"
 #include "doomtype.h"
 #include "dsdh_main.h"
-#include "f_finale.h"
 #include "m_array.h"
 #include "m_misc.h"
 #include "m_scanner.h"
@@ -301,14 +300,13 @@ static void ParseStandardProperty(scanner_t *s, mapentry_t *mape)
         else
         {
             char lumpname[9] = {0};
-            char *alttext = NULL;
             char key = 0;
 
             ParseLumpName(s, lumpname);
             if (SC_CheckToken(s, ','))
             {
                 SC_MustGetToken(s, TK_StringConst);
-                alttext = M_StringDuplicate(SC_GetString(s));
+                mape->episodename = M_StringDuplicate(SC_GetString(s));
                 if (SC_CheckToken(s, ','))
                 {
                     SC_MustGetToken(s, TK_StringConst);
@@ -317,12 +315,7 @@ static void ParseStandardProperty(scanner_t *s, mapentry_t *mape)
                 }
             }
 
-            MN_AddEpisode(mape->mapname, lumpname, alttext, key);
-
-            if (alttext)
-            {
-                free(alttext);
-            }
+            MN_AddEpisode(mape->mapname, lumpname, mape->episodename, key);
         }
     }
     else if (!strcasecmp(prop, "next"))

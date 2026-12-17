@@ -522,7 +522,7 @@ void MN_AddEpisode(const char *map, const char *gfx, const char *txt, char key)
     EpiMenuMap[EpiDef.numitems] = mapnum;
     strncpy(EpisodeMenu[EpiDef.numitems].name, gfx, 8);
     EpisodeMenu[EpiDef.numitems].name[9] = 0;
-    EpisodeMenu[EpiDef.numitems].alttext = txt ? strdup(txt) : NULL;
+    EpisodeMenu[EpiDef.numitems].alttext = txt;
     EpisodeMenu[EpiDef.numitems].alphaKey = key;
     EpiDef.numitems++;
 
@@ -580,6 +580,11 @@ static menu_t NewDef = {
     .x = 48, .y =  M_Y_NEWGAME,
 };
 
+static void ChooseSkill(int choice)
+{
+    M_ChooseSkill(choice, 0, 0);
+}
+
 static void InitializeSkillMenu(void)
 {
     if (NewDef.numitems) // Already initialized?
@@ -603,7 +608,7 @@ static void InitializeSkillMenu(void)
 
         NewDef.menuitems[i].alttext = skill_infos[i].name;
 
-        NewDef.menuitems[i].routine = M_ChooseSkill;
+        NewDef.menuitems[i].routine = ChooseSkill;
         NewDef.menuitems[i].alphaKey = skill_infos[i].key;
 
         if (skill_infos[i].flags & SI_DEFAULT_SKILL)
@@ -675,6 +680,21 @@ void MN_NewGame(void)
 
 static int chosen_skill;
 
+static void StartGame(int map, int episode)
+{
+    if (netgame)
+    {
+        // A network game is left by the main loop, outside of the menu code.
+        MP_RequestSingleGame(chosen_skill, episode, map);
+    }
+    else
+    {
+        G_DeferedInitNew(chosen_skill, episode, map);
+    }
+
+    M_ClearMenus();
+}
+
 static void FinishGameSelection(void)
 {
     int episode;
@@ -695,17 +715,7 @@ static void FinishGameSelection(void)
         map = EpiMenuMap[epiChoice];
     }
 
-    if (netgame)
-    {
-        // A network game is left by the main loop, outside of the menu code.
-        MP_RequestSingleGame(chosen_skill, episode, map);
-    }
-    else
-    {
-        G_DeferedInitNew(chosen_skill, episode, map);
-    }
-
-    M_ClearMenus();
+    StartGame(map, episode);
 }
 
 static void VerifySkill(int ch)
@@ -718,7 +728,7 @@ static void VerifySkill(int ch)
     FinishGameSelection();
 }
 
-void M_ChooseSkill(int choice)
+void M_ChooseSkill(int choice, int map, int episode)
 {
     chosen_skill = choice;
 
@@ -735,7 +745,14 @@ void M_ChooseSkill(int choice)
         return;
     }
 
-    FinishGameSelection();
+    if (map && episode)
+    {
+        StartGame(map, episode);
+    }
+    else
+    {
+        FinishGameSelection();
+    }
 }
 
 /////////////////////////////

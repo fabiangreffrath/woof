@@ -38,6 +38,7 @@ extern csmenu_t csmenu;
 void MN_CSMenuOpen(void);
 
 void MN_CSmenuSelectSkillLevel(void);
+void MN_CSMenuSelectLevel(void);
 void MN_CSMenuStartGame(void);
 
 void MN_BindCSMenuVariables(void);

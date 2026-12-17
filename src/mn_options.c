@@ -1055,8 +1055,6 @@ static void DrawThermo(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const double min = is_float ? ItemMinF(item) : ItemMin(item);
     const double max = is_float ? ItemMaxF(item) : ItemMax(item);
     byte *cr = ctx->disabled ? cr_dark
-               : (ctx->press_part == MN_PART_SLIDER_BAR)
-                   ? xlat[CR_GRAY].table
                : (ctx->selected || ctx->active
                   || ctx->hover_part == MN_PART_SLIDER_BAR)
                    ? xlat[CR_BRIGHT].table
