@@ -203,7 +203,7 @@ boolean MN_DrawFon2String(int x, int y, byte *cr, const char *str)
 
 int MN_GetFon2PixelWidth(const char *str)
 {
-    if (!numchars)
+    if (!numchars || !*str)
     {
         return 0;
     }
@@ -216,7 +216,7 @@ int MN_GetFon2PixelWidth(const char *str)
         c = *str++;
 
         c = (upper ? M_ToUpper(c) : c) - firstc;
-        if (c < 0 || c > numchars)
+        if (c < 0 || c >= numchars)
         {
             len += FON2_SPACE; // space
             continue;
@@ -233,6 +233,16 @@ int MN_GetFon2PixelWidth(const char *str)
     }
     len -= fon2_kerning;
     return len;
+}
+
+int MN_GetFon2PixelHeight(void)
+{
+    if (!numchars)
+    {
+        return 0;
+    }
+
+    return height;
 }
 
 static int kerning = 0;

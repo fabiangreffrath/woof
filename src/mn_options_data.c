@@ -37,9 +37,6 @@
 #include "r_plane.h"
 #include "r_sky.h"
 
-#define MN_SUBMENU(lbl, menu) \
-    {.label = (lbl), .type = ItemType_SubMenu, .submenu = (menu)}
-
 #define MN_INPUT(lbl, id, grp) \
     {.label = (lbl),           \
      .cfg = #id,               \
@@ -55,14 +52,6 @@
      .num_choices = arrlen(MN_OFFON_STRINGS), \
      .choice_size = MN_CHOICE_SIZE,           \
      .action = (act),                         \
-     .description = (desc)}
-
-#define MN_NUMBER_ACT(lbl, key, sfx, act, desc) \
-    {.label = (lbl),                            \
-     .cfg = (key),                              \
-     .type = ItemType_Number,                   \
-     .suffix = (sfx),                           \
-     .action = (act),                           \
      .description = (desc)}
 
 #define MN_CHOICE_ACT_DYN(lbl, key, getstrs, act, desc) \
@@ -118,9 +107,6 @@
 #define MN_SLIDER_ACT_STR(lbl, key, strs, act, desc) \
     MN_SLIDER_INTERNAL(lbl, key, NULL, strs, arrlen(strs), 0, act, NULL, 0, \
                        desc)
-
-#define MN_SLIDER_ACT_DYN(lbl, key, getstrs, act, desc) \
-    MN_SLIDER_INTERNAL(lbl, key, getstrs, NULL, 0, 0, act, NULL, 0, desc)
 
 static const char *window_mode_strings[] = {"Windowed", "Borderless"};
 static const char *aspect_ratio_strings[] = {
@@ -321,7 +307,6 @@ static mn_page_t video_pages[] = {
 };
 
 mn_menu_t video_menu = {
-    .title_patch = "",
     .title_text = "Video",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -336,7 +321,6 @@ static mn_page_t audio_pages[] = {
 };
 
 mn_menu_t audio_menu = {
-    .title_patch = "",
     .title_text = "Audio",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -469,11 +453,10 @@ static mn_page_t input_bindings_pages[] = {
 };
 
 mn_menu_t input_bindings_menu = {
-    .title_patch = "",
     .title_text = "Input Bindings",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
-    .layout = {.max_width = MN_PX(250),
+    .layout = {.max_width = MN_PX(280),
                .value_column = MN_PCT(70),
                .item_spacing = 1},
     .pages = input_bindings_pages,
@@ -670,7 +653,6 @@ static mn_page_t controls_pages[] = {
 };
 
 mn_menu_t controls_menu = {
-    .title_patch = "",
     .title_text = "Controls",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -691,7 +673,6 @@ static const char *stats_format_strings[] = {
 };
 
 static mn_item_t hud_items[] = {
-    MN_TITLE("HUD Appearance"),
     {.label = "HUD Layout",
      .cfg = "hud_layout",
      .type = ItemType_Choice,
@@ -803,6 +784,7 @@ static const char *menu_help_strings[] = {
     "Off", "Auto", "Keyboard", "Gamepad"
 };
 static const char *endoom_strings[] = {"Off", "PWAD Only", "Always"};
+static const char *menu_backdrop_strings[] = {"Off", "Dark", "Texture"};
 
 static mn_item_t custom_menu_items[] = {
     MN_CHOICE("New Game Menu", "menu_extended_newgame", newgame_stings, NULL),
@@ -816,6 +798,7 @@ static mn_item_t custom_menu_items[] = {
         menu_hints_stings, MN_ContainerRelayout, NULL),
     MN_CHOICE("Menu Prompts", "menu_help", menu_help_strings, NULL),
     MN_TOGGLE("Menu Pauses Demos", "menu_pause_demos", NULL),
+    MN_CHOICE("Menu Background", "menu_backdrop", menu_backdrop_strings, NULL),
     MN_TITLE("Quit Game"),
     MN_TOGGLE("Show Quit Prompt", "quit_prompt", NULL),
     MN_TOGGLE("Play Quit Sound", "quit_sound", NULL),
@@ -831,7 +814,6 @@ static mn_page_t interface_pages[] = {
 };
 
 mn_menu_t interface_menu = {
-    .title_patch = "",
     .title_text = "Interface",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -896,7 +878,6 @@ static mn_page_t gameplay_pages[] = {
 };
 
 mn_menu_t gameplay_menu = {
-    .title_patch = "",
     .title_text = "Gameplay",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,
@@ -922,8 +903,8 @@ mn_menu_t options_menu = {
     .title_patch = "M_OPTTTL",
     .title_text = "Options",
     .background = "FLOOR4_6",
-    .flags = MN_MENU_CENTER_W | MN_MENU_CENTER_H,
-    .layout = {.max_width = MN_PX(150), .item_spacing = 1},
+    .flags = MN_MENU_CENTER_LABEL | MN_MENU_CENTER_H | MN_MENU_SHADED_BOXES,
+    .layout = {.item_spacing = 1},
     .pages = options_pages,
     .num_pages = arrlen(options_pages),
 };

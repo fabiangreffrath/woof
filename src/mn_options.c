@@ -147,7 +147,7 @@ static void OptionSetValueF(mn_item_t *item, double value)
     MN_ContainerItemChanged(item);
 }
 
-static byte *ValueColor(const mn_draw_ctx_t *ctx)
+static byte *ValueColor(const mn_draw_ctx_t *ctx, mn_item_part_t part)
 {
     if (ctx->disabled)
     {
@@ -159,7 +159,12 @@ static byte *ValueColor(const mn_draw_ctx_t *ctx)
         return xlat[CR_GRAY].table;
     }
 
-    if (ctx->selected)
+    if (ctx->press_part == part)
+    {
+        return xlat[CR_GRAY].table;
+    }
+
+    if (ctx->selected || ctx->hover_part == part)
     {
         return xlat[CR_BRIGHT].table;
     }
@@ -176,8 +181,8 @@ static byte *ValueBaseColor(const mn_draw_ctx_t *ctx)
 static void DrawValueString(const mn_draw_ctx_t *ctx, const char *text)
 {
     int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
-    MN_DrawStringCR(ctx->value_x, y, ValueBaseColor(ctx), ValueColor(ctx),
-                    text);
+    MN_DrawStringCR(ctx->value_x, y, ValueBaseColor(ctx),
+                    ValueColor(ctx, MN_PART_VALUE), text);
 }
 
 //---------------------------------------------------------------------------
@@ -300,34 +305,29 @@ static void ValueFormat(const mn_item_t *item, char *buffer, int size)
     }
 
     char number[32];
+    const boolean is_float = ItemIsFloat(item);
 
-    if (ItemIsFloat(item))
+    if (!is_float && item->choices)
+    {
+        const int value = OptionValue(item);
+
+        if (value >= 0 && value < item->num_choices)
+        {
+            M_snprintf(buffer, size, "%s", item->choices[value]);
+            return;
+        }
+    }
+
+    if (is_float)
     {
         M_snprintf(number, sizeof(number), "%.*f", ValueFloatPrecision(item),
                    OptionValueF(item));
-        ValueLimitDigits(number, ValueDisplaySize(item));
-
-        if (item->suffix)
-        {
-            M_snprintf(buffer, size, "%s %s", number, item->suffix);
-        }
-        else
-        {
-            M_snprintf(buffer, size, "%s", number);
-        }
-
-        return;
     }
-
-    const int value = OptionValue(item);
-
-    if (item->choices && value >= 0 && value < item->num_choices)
+    else
     {
-        M_snprintf(buffer, size, "%s", item->choices[value]);
-        return;
+        M_snprintf(number, sizeof(number), "%d", OptionValue(item));
     }
 
-    M_snprintf(number, sizeof(number), "%d", value);
     ValueLimitDigits(number, ValueDisplaySize(item));
 
     if (item->suffix && !strcmp(item->suffix, "%"))
@@ -551,7 +551,7 @@ static boolean TextRespond(mn_item_t *item, menu_action_t action, int ch)
         return false;
     }
 
-    if (action & MENU_ENTER)
+    if (ch == KEY_ENTER || (ch != ' ' && (action & MENU_ENTER)))
     {
         TextEndEdit(item, true);
     }
@@ -697,33 +697,45 @@ static int ChoiceStep(const mn_item_t *item, boolean right)
                  : (value <= min ? max : value - 1);
 }
 
+// Value-column element under the mouse x.
+static mn_item_part_t ChoicePartAt(const mn_item_t *item, int mouse_x, int mouse_y)
+{
+    const choice_layout_t l = ChoiceLayout(item);
+    const int rel_x = mouse_x - video.deltaw - l.x;
+    const int arrow_w = CHOICE_ARROW_BG_W + CHOICE_PADDING;
+    const int right_x = arrow_w + l.text_w + CHOICE_PADDING;
+
+    if (rel_x >= 0 && rel_x < arrow_w)
+    {
+        return MN_PART_CHOICE_LEFT;
+    }
+
+    if (rel_x >= right_x && rel_x < right_x + arrow_w)
+    {
+        return MN_PART_CHOICE_RIGHT;
+    }
+
+    if (rel_x >= arrow_w && rel_x < right_x)
+    {
+        return MN_PART_CHOICE_TEXT;
+    }
+
+    return MN_PART_NONE;
+}
+
 // Returns the arrow under the mouse (0 for left, 1 for right), or -1.
 static int ChoiceArrowAt(const mn_item_t *item, int mouse_x)
 {
-    const choice_layout_t l = ChoiceLayout(item);
-    int rel_x = mouse_x - video.deltaw - l.x;
+    const mn_item_part_t part = ChoicePartAt(item, mouse_x, 0);
 
-    if (rel_x >= 0 && rel_x < CHOICE_ARROW_BG_W + CHOICE_PADDING)
+    if (part == MN_PART_CHOICE_LEFT)
     {
         return 0;
     }
 
-    rel_x -= CHOICE_ARROW_BG_W + CHOICE_PADDING + l.text_w + CHOICE_PADDING;
-
-    if (rel_x >= 0 && rel_x < CHOICE_ARROW_BG_W + CHOICE_PADDING)
+    if (part == MN_PART_CHOICE_RIGHT)
     {
         return 1;
-    }
-
-    return -1;
-}
-
-// The arrow under the mouse in mouse mode, or -1.
-static int ChoiceHoverArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx)
-{
-    if (ctx->mouse_inside && menu_input == mouse_mode)
-    {
-        return ChoiceArrowAt(item, ctx->mouse_x);
     }
 
     return -1;
@@ -783,49 +795,27 @@ static void ChoiceDrawText(const mn_item_t *item, const choice_layout_t *l,
 }
 
 static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
-                            int bg_x, int arrow_y, boolean pressed,
-                            boolean hovered, const char *glyph, byte *cr)
+                            int bg_x, int arrow_y, int part,
+                            mn_arrow_dir_t dir, const char *glyph)
 {
-    const boolean mouse_pressed = pressed && item->press_mouse;
+    const boolean mouse_pressed = (ctx->press_part == part);
+    const boolean key_pressed = (item->press_arrow == dir);
 
-    if (mouse_pressed)
-    {
-        V_FillRect(video.deltaw + bg_x, ctx->y, CHOICE_ARROW_BG_W,
-                   item->height, mn_white);
-    }
-    else
-    {
-        V_ShadeRect(video.deltaw + bg_x, ctx->y, CHOICE_ARROW_BG_W,
-                    item->height, 90);
-    }
+    V_ShadeRect(video.deltaw + bg_x + 1, ctx->y, CHOICE_ARROW_BG_W - 2,
+                item->height, 90);
 
     const int arrow_x = bg_x + (CHOICE_ARROW_BG_W - 5) / 2;
 
-    if (mouse_pressed)
-    {
-        MN_DrawStringCR(arrow_x, arrow_y, xlat[CR_GRAY].table, NULL, glyph);
-    }
-    else if (pressed || hovered)
+    if (mouse_pressed || key_pressed)
     {
         MN_DrawStringCR(arrow_x, arrow_y, xlat[CR_GRAY].table, NULL, glyph);
     }
     else
     {
-        MN_DrawStringCR(arrow_x, arrow_y, xlat[CR_GREEN].table, cr, glyph);
-    }
-
-    if (mouse_pressed)
-    {
-        return;
-    }
-
-    if (pressed)
-    {
-        MN_DrawFocusRect(bg_x, ctx->y, CHOICE_ARROW_BG_W, item->height, true, false);
-    }
-    else if (hovered)
-    {
-        MN_DrawFocusRect(bg_x, ctx->y, CHOICE_ARROW_BG_W, item->height, false, false);
+        MN_DrawStringCR(arrow_x, arrow_y,
+                        ctx->active ? xlat[CR_BRIGHT].table
+                                    : xlat[CR_GREEN].table,
+                        ValueColor(ctx, part), glyph);
     }
 }
 
@@ -835,15 +825,14 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const choice_layout_t l = ChoiceLayout(item);
     const int y = ctx->y;
     const int arrow_y = y + lroundf((item->height - mn_fnt_h) * 0.5f);
-    const int arrow = ChoiceHoverArrow(item, ctx);
-    byte *cr = ValueColor(ctx);
+    byte *cr = ValueColor(ctx, MN_PART_CHOICE_TEXT);
 
-    ChoiceDrawArrow(item, ctx, l.x, arrow_y,
-                    item->press_arrow == MN_ARROW_LEFT, arrow == 0, "<", cr);
+    ChoiceDrawArrow(item, ctx, l.x, arrow_y, MN_PART_CHOICE_LEFT,
+                    MN_ARROW_LEFT, "<");
 
     ChoiceDrawText(item, &l, y, ChoiceText(item, value), cr);
 
-    const byte white = playpal_global->white;
+    const byte active_color = mn_light_gray;
     const int bar_y = y + item->height - 2;
     int seg_x = l.bar_x;
 
@@ -852,9 +841,9 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
         for (int i = 0; i < l.visible; ++i)
         {
             const boolean current = (l.min + i == value);
-            const byte color = current ? (ctx->disabled ? cr_dark[white] : white)
-                                       : cr_dark[white];
-            const byte seg_color = xlat[CR_GREEN].table[color];
+            const byte seg_color =
+                ctx->disabled ? mn_darker_gray
+                              : (current ? active_color : mn_dark_gray);
 
             const int seg_w = l.seg_w + (i < l.seg_extra ? 1 : 0);
 
@@ -864,8 +853,7 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     }
 
     ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + 2 * CHOICE_PADDING,
-                    arrow_y, item->press_arrow == MN_ARROW_RIGHT, arrow == 1,
-                    ">", cr);
+                    arrow_y, MN_PART_CHOICE_RIGHT, MN_ARROW_RIGHT, ">");
 }
 
 static void ChoiceDrawCrosshair(const mn_item_t *item, const mn_draw_ctx_t *ctx)
@@ -904,7 +892,7 @@ static boolean ChoiceClick(mn_item_t *item, int mouse_x, int mouse_y)
     }
 
     item->press_arrow = arrow ? MN_ARROW_RIGHT : MN_ARROW_LEFT;
-    item->press_mouse = true;
+    item->press_part = arrow ? MN_PART_CHOICE_RIGHT : MN_PART_CHOICE_LEFT;
 
     OptionSetValue(item, ChoiceStep(item, arrow == 1));
     return true;
@@ -920,13 +908,17 @@ enum
     SLIDER_VAL_W = 34,
 };
 
+static int SliderSize(const mn_item_t *item)
+{
+    return item->slider_size ? item->slider_size : MN_SLIDER_SIZE;
+}
+
 // The value box follows the thermometer and overlaps its right patch by
 // two pixels, as it always has.
 static int SliderValueX(const mn_item_t *item)
 {
-    const int size = item->slider_size ? item->slider_size : 8;
-
-    return item->draw_value_x + (size + 3) * SLIDER_PATCH_W - 2 * MN_PAD;
+    return item->draw_value_x + (SliderSize(item) + 3) * SLIDER_PATCH_W
+           - 2 * MN_PAD;
 }
 
 // Only sliders without choice strings accept a typed number; a string list
@@ -936,9 +928,30 @@ static boolean SliderEditable(const mn_item_t *item)
     return item->num_choices == 0;
 }
 
+static mn_item_part_t SliderPartAt(const mn_item_t *item, int mouse_x, int mouse_y)
+{
+    const int x = SliderValueX(item);
+    const int rel_x = mouse_x - video.deltaw;
+
+    if (SliderEditable(item) && rel_x >= x && rel_x < x + SLIDER_VAL_W)
+    {
+        return MN_PART_SLIDER_VALUE;
+    }
+
+    const int bar_x = item->draw_value_x - MN_PAD;
+    const int bar_w = (SliderSize(item) + 3) * SLIDER_PATCH_W;
+
+    if (rel_x >= bar_x && rel_x < bar_x + bar_w)
+    {
+        return MN_PART_SLIDER_BAR;
+    }
+
+    return MN_PART_NONE;
+}
+
 static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
 {
-    const int size = item->slider_size ? item->slider_size : 8;
+    const int size = SliderSize(item);
     const int bar_x = item->draw_value_x + SLIDER_PATCH_W;
     const int bar_w = size * SLIDER_PATCH_W;
     const boolean is_float = ItemIsFloat(item);
@@ -1036,14 +1049,18 @@ static double SliderStep(mn_item_t *item, boolean right)
 
 static void DrawThermo(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
-    const int size = item->slider_size ? item->slider_size : 8;
+    const int size = SliderSize(item);
     const boolean is_float = ItemIsFloat(item);
     const double value = is_float ? OptionValueF(item) : OptionValue(item);
     const double min = is_float ? ItemMinF(item) : ItemMin(item);
     const double max = is_float ? ItemMaxF(item) : ItemMax(item);
-    byte *cr = ctx->disabled                    ? cr_dark
-               : (ctx->selected || ctx->active) ? xlat[CR_BRIGHT].table
-                                                : NULL;
+    byte *cr = ctx->disabled ? cr_dark
+               : (ctx->press_part == MN_PART_SLIDER_BAR)
+                   ? xlat[CR_GRAY].table
+               : (ctx->selected || ctx->active
+                  || ctx->hover_part == MN_PART_SLIDER_BAR)
+                   ? xlat[CR_BRIGHT].table
+                   : NULL;
 
     int x = ctx->value_x - MN_PAD;
 
@@ -1081,9 +1098,6 @@ static void SliderDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int x = SliderValueX(item);
     const int y = ctx->y;
     const boolean editable = SliderEditable(item);
-    const boolean box_hover =
-        editable && ctx->mouse_inside && ctx->mouse_x >= x + video.deltaw
-        && ctx->mouse_x <= x + SLIDER_VAL_W + video.deltaw;
 
     // The dark box is the cue that the number can be typed in.
     if (editable)
@@ -1091,21 +1105,14 @@ static void SliderDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
         V_ShadeRect(video.deltaw + x, y, SLIDER_VAL_W, item->rect.h, 90);
     }
 
-    const int cr = (box_hover && !ctx->active) ? CR_GRAY : CR_GREEN;
-
     const int text_x = item->gathering
                            ? x + MN_PAD
                            : x + (SLIDER_VAL_W - MN_GetPixelWidth(buffer)) / 2;
     const int text_y = y + (item->height - mn_fnt_h) / 2;
 
     MN_DrawStringCR(text_x, text_y,
-                    ctx->active ? xlat[CR_BRIGHT].table : xlat[cr].table,
-                    ValueColor(ctx), buffer);
-
-    if (box_hover)
-    {
-        MN_DrawFocusRect(x, y, SLIDER_VAL_W, item->rect.h, false, false);
-    }
+                    ctx->active ? xlat[CR_BRIGHT].table : xlat[CR_GREEN].table,
+                    ValueColor(ctx, MN_PART_SLIDER_VALUE), buffer);
 }
 
 static boolean SliderRespond(mn_item_t *item, menu_action_t action, int ch)
@@ -1200,9 +1207,11 @@ static void ActionDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     
     y += lroundf((item->height - mn_fnt_h) * 0.5f);
 
-    byte *cr = ctx->disabled   ? cr_dark
-               : ctx->selected ? xlat[CR_BRIGHT].table
-                               : xlat[CR_NONE].table;
+    byte *cr = ctx->disabled                        ? cr_dark
+               : (ctx->press_part == MN_PART_LABEL)  ? xlat[CR_GRAY].table
+               : (ctx->selected
+                  || ctx->hover_part == MN_PART_LABEL) ? xlat[CR_BRIGHT].table
+                                                        : xlat[CR_NONE].table;
 
     MN_DrawStringCR(x, y, cr, NULL, " . . .");
 }
@@ -1281,32 +1290,30 @@ static int InputCellTarget(const mn_item_t *item, int mouse_x)
     return CLAMP(cell, 0, INPUT_SEG_NUM - 1);
 }
 
+static mn_item_part_t InputPartAt(const mn_item_t *item, int mouse_x, int mouse_y)
+{
+    const int cell = InputCellAt(item, mouse_x);
+
+    return cell < 0 ? MN_PART_NONE : MN_PART_INPUT_BASE + cell;
+}
+
 static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
     const input_t *inputs = M_Input(item->input_id);
     const int count = array_size(inputs);
     const int seg_w = InputCellWidth(item);
-    const int press = item->press_cell;
     const boolean enter_gather = item->gathering && item->gather_slot < 0;
     const int target = item->gathering ? item->gather_slot : -1;
-    const int hover = (!item->gathering && ctx->mouse_inside)
-                          ? InputCellAt(item, ctx->mouse_x)
-                          : -1;
+
     int x = ctx->value_x + MN_PAD;
 
     for (int i = 0; i < INPUT_SEG_NUM; ++i)
     {
-        const boolean pressed = (i == press);
+        const int part = MN_PART_INPUT_BASE + i;
+        const boolean pressed = (ctx->press_part == part);
         const boolean gray = pressed || enter_gather || (i == target);
 
-        if (pressed)
-        {
-            V_FillRect(video.deltaw + x, ctx->y, seg_w, ctx->h, mn_white);
-        }
-        else
-        {
-            V_ShadeRect(video.deltaw + x, ctx->y, seg_w, ctx->h, 90);
-        }
+        V_ShadeRect(video.deltaw + x, ctx->y, seg_w, ctx->h, 90);
 
         if (i < count && inputs[i].type != INPUT_NULL)
         {
@@ -1378,7 +1385,7 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
                                       ctx->y + (ctx->h - SHORT(patch->height)) / 2,
                                       patch,
                                       gray ? xlat[CR_GRAY].table
-                                           : ValueColor(ctx));
+                                           : ValueColor(ctx, part));
             }
             else if (name)
             {
@@ -1386,19 +1393,7 @@ static void InputDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
                                 ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f),
                                 gray ? xlat[CR_GRAY].table
                                      : xlat[CR_GREEN].table,
-                                gray ? NULL : ValueColor(ctx), name);
-            }
-        }
-
-        if (!pressed)
-        {
-            if (i == target)
-            {
-                MN_DrawFocusRect(x, ctx->y, seg_w, ctx->h, true, false);
-            }
-            else if (i == hover)
-            {
-                MN_DrawFocusRect(x, ctx->y, seg_w, ctx->h, false, false);
+                                gray ? NULL : ValueColor(ctx, part), name);
             }
         }
 
@@ -1462,7 +1457,7 @@ static boolean InputClick(mn_item_t *item, int x, int y)
     const int cell = InputCellTarget(item, x);
 
     item->gather_slot = cell;
-    item->press_cell = cell;
+    item->press_part = MN_PART_INPUT_BASE + cell;
     item->gathering = true;
     MN_ContainerBeginEdit(item);
     return true;
@@ -1472,13 +1467,16 @@ static const mn_item_ops_t title_ops = {TitleDraw, TitleRespond};
 static const mn_item_ops_t toggle_ops = {ToggleDraw, ToggleRespond};
 static const mn_item_ops_t number_ops = {NumberDraw, NumberRespond};
 static const mn_item_ops_t choice_ops = {ChoiceDrawCrosshair, ChoiceRespond,
-                                         .click = ChoiceClick};
+                                         .click = ChoiceClick,
+                                         .part_at = ChoicePartAt};
 static const mn_item_ops_t slider_ops = {SliderDraw, SliderRespond,
                                          .drag = OptionSliderSetFromMouse,
-                                         .click = SliderClick};
+                                         .click = SliderClick,
+                                         .part_at = SliderPartAt};
 static const mn_item_ops_t action_ops = {ActionDraw, ActionRespond};
 static const mn_item_ops_t input_ops = {InputDraw, InputRespond,
-                                        .click = InputClick};
+                                        .click = InputClick,
+                                        .part_at = InputPartAt};
 static const mn_item_ops_t text_ops = {TextDraw, TextRespond,
                                        .text = TextInput};
 
@@ -1486,7 +1484,7 @@ static void BindItem(mn_item_t *item)
 {
     item->gathering = false;
     item->gather_slot = -1;
-    item->press_cell = -1;
+    item->press_part = MN_PART_NONE;
     item->gather_count = 0;
     item->gather[0] = '\0';
     item->action_pending = false;
@@ -1819,8 +1817,6 @@ void MN_OptionsSetSoundModule(void)
 {
     if (!I_AllowReinitSound())
     {
-        warning_about_changes = MN_ITEM_WARN_PROGRAM;
-        print_warning_about_changes = 2;
         return;
     }
 
@@ -2277,6 +2273,9 @@ void MN_OptionsInit(void)
     mn_fnt_h = MN_StringHeight("A");
     mn_gray = V_GetNearestColor(PAL_GLOBAL, 108, 108, 108);
     mn_white = V_GetNearestColor(PAL_GLOBAL, 211, 211, 211);
+    mn_light_gray = V_GetNearestColor(PAL_GLOBAL, 128, 128, 128);
+    mn_dark_gray = V_GetNearestColor(PAL_GLOBAL, 64, 64, 64);
+    mn_darker_gray = V_GetNearestColor(PAL_GLOBAL, 32, 32, 32);
 
     resolution_scale = I_GetResolutionScaleIndex();
 }

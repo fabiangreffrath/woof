@@ -808,7 +808,6 @@ static mn_page_t save_page = {
 static mn_menu_t load_menu = {
     .title_patch = "M_LGTTL",
     .title_text = "Load Game",
-    .flags = MN_MENU_NO_FOCUS_OUTLINE,
     .layout = {.max_width = MN_PX(SAVE_LIST_WIDTH)},
     .pages = &load_page,
     .num_pages = 1,
@@ -817,7 +816,6 @@ static mn_menu_t load_menu = {
 static mn_menu_t save_menu = {
     .title_patch = "M_SGTTL",
     .title_text = "Save Game",
-    .flags = MN_MENU_NO_FOCUS_OUTLINE,
     .layout = {.max_width = MN_PX(SAVE_LIST_WIDTH)},
     .pages = &save_page,
     .num_pages = 1,
@@ -940,7 +938,7 @@ boolean MN_SaveLoadTextInput(const event_t *ev, menu_action_t action, int ch)
         editing = false;
         M_StringCopy(description, edit_old_string, SAVE_STRING_SIZE);
     }
-    else if (action & MENU_ENTER)
+    else if (ch == KEY_ENTER || (ch != ' ' && (action & MENU_ENTER)))
     {
         I_StopTextInput();
         editing = false;
