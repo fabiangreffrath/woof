@@ -39,6 +39,7 @@ void MN_CSMenuOpen(void);
 
 void MN_CSmenuSelectSkillLevel(void);
 void MN_CSMenuSelectLevel(void);
+void MN_CSMenuGetLevelLabel(mn_item_t *item);
 void MN_CSMenuStartGame(void);
 
 void MN_BindCSMenuVariables(void);

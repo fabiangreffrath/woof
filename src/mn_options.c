@@ -1205,11 +1205,10 @@ static void ActionDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     
     y += lroundf((item->height - mn_fnt_h) * 0.5f);
 
-    byte *cr = ctx->disabled                        ? cr_dark
-               : (ctx->press_part == MN_PART_LABEL)  ? xlat[CR_GRAY].table
+    byte *cr = ctx->disabled                           ? cr_dark
                : (ctx->selected
                   || ctx->hover_part == MN_PART_LABEL) ? xlat[CR_BRIGHT].table
-                                                        : xlat[CR_NONE].table;
+                                                       : xlat[CR_NONE].table;
 
     MN_DrawStringCR(x, y, cr, NULL, " . . .");
 }
@@ -1227,6 +1226,68 @@ static boolean ActionRespond(mn_item_t *item, menu_action_t action, int ch)
     }
 
     return false;
+}
+
+//---------------------------------------------------------------------------
+// Label Button Item
+//---------------------------------------------------------------------------
+
+static void LabelButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
+{
+    V_ShadeRect(video.deltaw + ctx->x + MN_PAD, ctx->y, ctx->w, ctx->h, 90);
+
+    const char *text = item->label_text ? item->label_text : item->label;
+
+    if (text)
+    {
+        char buffer[256];
+
+        M_snprintf(buffer, sizeof(buffer), "%s", text);
+        MN_TruncateText(buffer, ctx->w - 2 * MN_PAD);
+
+        byte *cr = ctx->disabled
+                       ? cr_dark
+                   : (ctx->active || ctx->press_part == MN_PART_LABEL)
+                       ? xlat[CR_GRAY].table
+                   : (ctx->selected || ctx->hover_part == MN_PART_LABEL)
+                       ? xlat[CR_BRIGHT].table
+                       : xlat[CR_NONE].table;
+
+        const int x = ctx->x + (ctx->w - MN_GetPixelWidth(buffer)) / 2;
+        const int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
+
+        MN_DrawStringCR(x, y, cr, NULL, buffer);
+    }
+
+    if (ctx->selected)
+    {
+        byte *cr_cursor = whichSkull ? xlat[CR_BRIGHT].table
+                                     : xlat[CR_NONE].table;
+        const int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
+
+        MN_DrawStringCR(ctx->x - 8, y, cr_cursor, NULL, ">");
+    }
+}
+
+static boolean LabelButtonRespond(mn_item_t *item, menu_action_t action, int ch)
+{
+    if (!(action & MENU_ENTER))
+    {
+        return false;
+    }
+
+    if (item->get_label)
+    {
+        item->get_label(item);
+    }
+
+    if (item->action)
+    {
+        item->action();
+    }
+
+    MN_ContainerEndEdit();
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -1472,6 +1533,8 @@ static const mn_item_ops_t slider_ops = {SliderDraw, SliderRespond,
                                          .click = SliderClick,
                                          .part_at = SliderPartAt};
 static const mn_item_ops_t action_ops = {ActionDraw, ActionRespond};
+static const mn_item_ops_t label_button_ops = {LabelButtonDraw,
+                                               LabelButtonRespond};
 static const mn_item_ops_t input_ops = {InputDraw, InputRespond,
                                         .click = InputClick,
                                         .part_at = InputPartAt};
@@ -1486,6 +1549,7 @@ static void BindItem(mn_item_t *item)
     item->gather_count = 0;
     item->gather[0] = '\0';
     item->action_pending = false;
+    item->label_text = item->label;
 
     switch (item->type)
     {
@@ -1507,6 +1571,9 @@ static void BindItem(mn_item_t *item)
         case ItemType_Action:
         case ItemType_SubMenu:
             item->ops = &action_ops;
+            break;
+        case ItemType_LabelButton:
+            item->ops = &label_button_ops;
             break;
         case ItemType_Input:
             item->ops = &input_ops;
@@ -1532,6 +1599,11 @@ static void BindItem(mn_item_t *item)
     if (item->get_choices)
     {
         item->get_choices(item);
+    }
+
+    if (item->get_label)
+    {
+        item->get_label(item);
     }
 }
 

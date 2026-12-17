@@ -26,6 +26,7 @@ void MN_BindMultiplayerVariables(void);
 void MN_MultiplayerInit(void);
 
 void MN_MultiplayerSelectLevel(void);
+void MN_MultiplayerGetLevelLabel(mn_item_t *item);
 
 // Copy the Create Game settings into the game globals.
 void MP_ApplyCreateSettings(void);

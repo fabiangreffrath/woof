@@ -224,10 +224,24 @@ static void SnapScroll(mn_page_t *page)
     page->scroll_anim_target = page->scroll_target;
 }
 
+static void RefreshPageLabels(mn_page_t *page)
+{
+    for (int i = 0; i < page->num_items; ++i)
+    {
+        mn_item_t *item = &page->items[i];
+
+        if (item->get_label)
+        {
+            item->get_label(item);
+        }
+    }
+}
+
 static void RevealPage(mn_menu_t *menu, int page_index)
 {
     mn_page_t *page = &menu->pages[page_index];
 
+    RefreshPageLabels(page);
     EnsureValidSelection(menu, page_index);
 
     if (page->selected >= 0 && page->selected < page->num_items)
@@ -264,7 +278,7 @@ static int ResolveValueColumn(const mn_menu_t *menu, int label_width)
 static int ItemLabelWidth(const mn_item_t *item)
 {
     if (!item->label || item->type == ItemType_Title
-        || item->type == ItemType_Skip)
+        || item->type == ItemType_Skip || item->type == ItemType_LabelButton)
     {
         return 0;
     }
@@ -1887,7 +1901,8 @@ static void DrawTabs(const mn_menu_t *menu)
 static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
                           int label_x)
 {
-    if (item->type == ItemType_Title || item->type == ItemType_Skip)
+    if (item->type == ItemType_Title || item->type == ItemType_Skip
+        || item->type == ItemType_LabelButton)
     {
         return;
     }
@@ -2401,6 +2416,7 @@ static void DrawFooter(mn_menu_t *menu)
 
             case ItemType_Action:
             case ItemType_SubMenu:
+            case ItemType_LabelButton:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
                 break;
 

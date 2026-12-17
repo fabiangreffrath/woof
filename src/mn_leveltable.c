@@ -22,10 +22,12 @@
 #include "mn_container.h"
 #include "mn_defs.h"
 #include "mn_options.h"
+#include "sounds.h"
 #include "w_wad.h"
 
 static mn_item_t *items;
 static level_t *levels;
+static const char **level_titles;
 
 static mn_page_t page;
 
@@ -50,6 +52,7 @@ static void SelectLevel(void)
     int i = MN_ContainerHighlightedIndex(&levels_menu);
     callback(levels[i].map, levels[i].episode);
     MN_ContainerPopMenu();
+    M_StartSound(sfx_mnuopn);
 }
 
 static void Init(void)
@@ -85,6 +88,8 @@ static void Init(void)
             array_push(items, item);
             level_t level = {0};
             array_push(levels, level);
+            const char *title = NULL;
+            array_push(level_titles, title);
         }
 
         const char *title = M_StringDuplicate(G_GetLevelTitle());
@@ -99,6 +104,7 @@ static void Init(void)
 
         level_t level = {gameepisode, gamemap};
         array_push(levels, level);
+        array_push(level_titles, title);
 
         G_GotoNextLevel(&gameepisode, &gamemap);
     }
@@ -115,7 +121,7 @@ void MN_LevelTableSetCallback(mn_leveltable_callback_t leveltable_callback)
     callback = leveltable_callback;
 }
 
-void MN_LevelTableOpen(void)
+static void EnsureInit(void)
 {
     static boolean init;
     if (!init)
@@ -124,6 +130,36 @@ void MN_LevelTableOpen(void)
         MN_BindMenu(&levels_menu);
         init = true;
     }
+}
 
+const char *MN_LevelTableLevelTitle(int episode, int map)
+{
+    EnsureInit();
+
+    if (!episode)
+    {
+        episode = 1;
+    }
+    if (!map)
+    {
+        map = 1;
+    }
+
+    for (int i = 0; i < array_size(levels); ++i)
+    {
+        if (levels[i].episode == episode && levels[i].map == map
+            && level_titles[i])
+        {
+            return level_titles[i];
+        }
+    }
+
+    return MapName(episode, map);
+}
+
+void MN_LevelTableOpen(void)
+{
+    EnsureInit();
     MN_ContainerPushMenu(&levels_menu);
+    M_StartSound(sfx_mnuact);
 }

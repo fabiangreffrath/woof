@@ -448,6 +448,15 @@ void MN_MultiplayerSelectLevel(void)
     MN_LevelTableOpen();
 }
 
+void MN_MultiplayerGetLevelLabel(mn_item_t *item)
+{
+    MN_LevelTableSetCallback(MultiplayerCallback);
+    static char level_label[128];
+    M_snprintf(level_label, sizeof(level_label), "%s",
+               MN_LevelTableLevelTitle(mp_episode, mp_map));
+    item->label_text = level_label;
+}
+
 //
 // Init
 //

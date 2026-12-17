@@ -14,6 +14,7 @@
 #include "doomtype.h"
 #include "g_skillinfo.h"
 #include "m_config.h"
+#include "m_misc.h"
 #include "mn_container.h"
 #include "mn_defs.h"
 #include "mn_leveltable.h"
@@ -80,6 +81,15 @@ void MN_CSMenuSelectLevel(void)
 {
     MN_LevelTableSetCallback(CSMenuCallback);
     MN_LevelTableOpen();
+}
+
+void MN_CSMenuGetLevelLabel(mn_item_t *item)
+{
+    MN_LevelTableSetCallback(CSMenuCallback);
+    static char level_label[128];
+    M_snprintf(level_label, sizeof(level_label), "%s",
+               MN_LevelTableLevelTitle(csmenu_episode, csmenu_map));
+    item->label_text = level_label;
 }
 
 void MN_BindCSMenuVariables(void)
