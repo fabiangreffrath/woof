@@ -220,7 +220,8 @@ static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
             continue;
         }
 
-        for (int id_index = 0; id_index < arrlen(sc55_clap_ids); id_index++)
+        int id_index;
+        for (id_index = 0; id_index < arrlen(sc55_clap_ids); id_index++)
         {
             if (strcmp(desc->id, sc55_clap_ids[id_index]) == 0)
             {
@@ -237,6 +238,23 @@ static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
                 array_push(clap_plugins, plugin);
                 break;
             }
+        }
+
+        // If no matching id was found, then this plugin is new. Include it
+        // anyway and use the default plugin name.
+        if (id_index == arrlen(sc55_clap_ids))
+        {
+            clap_plugins_t *plugin = malloc(sizeof(clap_plugins_t));
+
+            if (!plugin)
+            {
+                return true;
+            }
+
+            plugin->path = M_StringDuplicate(path);
+            plugin->name = M_StringDuplicate(desc->name);
+            plugin->index = plugin_index;
+            array_push(clap_plugins, plugin);
         }
     }
 
