@@ -401,7 +401,7 @@ static void LayoutMenu(mn_menu_t *menu)
 
     if (menu_hints && (menu->flags & MN_MENU_HINTS) && video.deltaw > 0)
     {
-        hint_w = 110;
+        hint_w = 118;
 
         // Check if items column would be too narrow
         const int items_min =
@@ -1867,7 +1867,8 @@ static void DrawTabs(const mn_menu_t *menu)
             MN_DrawString(x + 2 * MN_PAD, y + text_y, CR_GOLD,
                           menu->pages[i].tab);
 
-            V_FillRect(video.deltaw + rect->x, y + rect->h, rect->w, 1,
+            V_FillRect(video.deltaw + rect->x + 2 * MN_PAD, y + rect->h,
+                       rect->w - 4 * MN_PAD, 1,
                        xlat[CR_GOLD].table[playpal_global->white]);
         }
         else if (i == menu->highlight_tab && menu_input == mouse_mode)

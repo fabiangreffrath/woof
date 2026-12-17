@@ -57,7 +57,6 @@ extern byte mn_darker_gray;
      .items_min_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
      .items_max_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
      .value_column = MN_PX(118),                         \
-     .margin_left = MN_PX(8),                            \
      .item_spacing = 1}
 
 #define MN_TITLE(txt) {.label = (txt), .type = ItemType_Title}
