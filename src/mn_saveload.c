@@ -203,7 +203,7 @@ void MN_SetDefaultSaveName(char *name, const char *append)
     int maplumpnum = W_CheckNumForName(maplump);
 
     if (gamemapinfo && gamemapinfo->label
-        && !(gamemapinfo->flags & MI_LabelClear))
+        && !(gamemapinfo->flags & MapInfo_LabelClear))
     {
         maplump = gamemapinfo->label;
     }

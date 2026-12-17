@@ -67,7 +67,7 @@ void S_ParseMusInfo(const char *mapid)
     {
         if (SC_CheckToken(s, TK_Identifier))
         {
-            if (MI_LumpName(SC_GetString(s), NULL, NULL))
+            if (G_ValidateMapName(SC_GetString(s), NULL, NULL))
             {
                 break;
             }
