@@ -99,9 +99,16 @@ typedef struct
     int channels;
 } clap_stream_t;
 
+typedef struct
+{
+    char *path;
+    char *name;
+    uint32_t index;
+} clap_plugins_t;
+
 static clap_stream_t clap_stream = {0};
 static boolean clap_initialized = false;
-static const char **clap_plugins = NULL;
+static clap_plugins_t **clap_plugins = NULL;
 
 static clap_host_t clap_host;
 
@@ -141,7 +148,146 @@ static void InitClapHost(void)
     clap_host.request_callback = ClapHostRequestCallback;
 }
 
+static boolean ValidPlugin(const clap_plugin_descriptor_t *desc)
+{
+    if (!desc || !desc->id || !*desc->id || !desc->name || !*desc->name
+        || !desc->features)
+    {
+        return false;
+    }
+
+    boolean has_instrument = false;
+    boolean has_synthesizer = false;
+    boolean has_stereo = false;
+
+    for (const char *const *f = desc->features; *f; f++)
+    {
+        if (strcmp(*f, CLAP_PLUGIN_FEATURE_INSTRUMENT) == 0)
+        {
+            has_instrument = true;
+        }
+        else if (strcmp(*f, CLAP_PLUGIN_FEATURE_SYNTHESIZER) == 0)
+        {
+            has_synthesizer = true;
+        }
+        else if (strcmp(*f, CLAP_PLUGIN_FEATURE_STEREO) == 0)
+        {
+            has_stereo = true;
+        }
+    }
+
+    return (has_instrument && has_synthesizer && has_stereo);
+}
+
+static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
+                                    uint32_t plugin_count)
+{
+    const clap_plugin_descriptor_t *desc =
+        lib->factory->get_plugin_descriptor(lib->factory, 0);
+    const char *sc55_clap_id_base = "net.johnnovak.nuked_sc55_clap";
+
+    if (strncmp(desc->id, sc55_clap_id_base, strlen(sc55_clap_id_base)))
+    {
+        // This isn't Nuked-SC55-CLAP.
+        return false;
+    }
+
+    // These are the most relevant versions of the SC-55. Skip the rest.
+    const char *sc55_clap_ids[] = {
+        "net.johnnovak.nuked_sc55_clap.sc55_v1_21",
+        "net.johnnovak.nuked_sc55_clap.sc55mk2_v1_01",
+    };
+    // The original plugin names are very long and use special characters (—).
+    const char *sc55_short_names[] = {
+        "SC-55 v1.21",
+        "SC-55mkII v1.01",
+    };
+
+    for (uint32_t plugin_index = 0; plugin_index < plugin_count; plugin_index++)
+    {
+        desc = lib->factory->get_plugin_descriptor(lib->factory, plugin_index);
+
+        if (!ValidPlugin(desc))
+        {
+            continue;
+        }
+
+        for (int id_index = 0; id_index < arrlen(sc55_clap_ids); id_index++)
+        {
+            if (strcmp(desc->id, sc55_clap_ids[id_index]) == 0)
+            {
+                clap_plugins_t *plugin = malloc(sizeof(clap_plugins_t));
+
+                if (!plugin)
+                {
+                    return true;
+                }
+
+                plugin->path = M_StringDuplicate(path);
+                plugin->name = M_StringDuplicate(sc55_short_names[id_index]);
+                plugin->index = plugin_index;
+                array_push(clap_plugins, plugin);
+                break;
+            }
+        }
+    }
+
+    return true;
+}
+
+static void UnloadClapLibrary(clap_library_t *lib);
 static boolean LoadClapLibrary(clap_library_t *lib, const char *path);
+
+static void FindLibraryPlugins(const char *path)
+{
+    clap_library_t *lib = calloc(1, sizeof(clap_library_t));
+
+    if (!lib)
+    {
+        return;
+    }
+
+    if (!LoadClapLibrary(lib, path))
+    {
+        free(lib);
+        return;
+    }
+
+    uint32_t plugin_count = lib->factory->get_plugin_count(lib->factory);
+
+    if (plugin_count == 0 || FindNukedSC55Plugins(lib, path, plugin_count))
+    {
+        UnloadClapLibrary(lib);
+        free(lib);
+        return;
+    }
+
+    for (uint32_t plugin_index = 0; plugin_index < plugin_count; plugin_index++)
+    {
+        const clap_plugin_descriptor_t *desc =
+            lib->factory->get_plugin_descriptor(lib->factory, plugin_index);
+
+        if (!ValidPlugin(desc))
+        {
+            continue;
+        }
+
+        clap_plugins_t *plugin = malloc(sizeof(clap_plugins_t));
+
+        if (!plugin)
+        {
+            break;
+        }
+
+        plugin->path = M_StringDuplicate(path);
+        plugin->name = M_StringDuplicate(desc->name);
+        plugin->index = plugin_index;
+        array_push(clap_plugins, plugin);
+    }
+
+    UnloadClapLibrary(lib);
+    free(lib);
+}
 
 static void ScanPluginsDir(const char *dir)
 {
@@ -159,7 +305,7 @@ static void ScanPluginsDir(const char *dir)
             break;
         }
 
-        array_push(clap_plugins, M_StringDuplicate(filename));
+        FindLibraryPlugins(filename);
     }
 
     I_EndGlob(glob);
@@ -171,6 +317,8 @@ static void GetClapPlugins(void)
     {
         return;
     }
+
+    InitClapHost();
 
     const constructed_dir_t constructed_dirs[] = {
         {D_DoomPrefDir, "plugins", NULL, true},
@@ -666,8 +814,6 @@ static boolean I_CLAP_InitStream(int device)
         return true;
     }
 
-    InitClapHost();
-
     GetClapPlugins();
 
     if (device >= array_size(clap_plugins))
@@ -676,7 +822,7 @@ static boolean I_CLAP_InitStream(int device)
         return false;
     }
 
-    const char *plugin_path = clap_plugins[device];
+    const char *plugin_path = clap_plugins[device]->path;
 
     clap_library_t *lib = calloc(1, sizeof(clap_library_t));
     if (!lib)
@@ -690,55 +836,16 @@ static boolean I_CLAP_InitStream(int device)
         return false;
     }
 
-    uint32_t plugin_count = lib->factory->get_plugin_count(lib->factory);
-    boolean found = false;
+    const clap_plugin_descriptor_t *desc = lib->factory->get_plugin_descriptor(
+        lib->factory, clap_plugins[device]->index);
 
-    for (uint32_t i = 0; i < plugin_count; ++i)
+    clap_stream.plugin = CreatePluginInstance(lib, desc->id);
+    if (clap_stream.plugin)
     {
-        const clap_plugin_descriptor_t *desc =
-            lib->factory->get_plugin_descriptor(lib->factory, i);
-        if (!desc || !desc->id || !*desc->id || !desc->name || !*desc->name)
-        {
-            continue;
-        }
-
-        boolean has_instrument = false;
-        boolean has_synthesizer = false;
-        boolean has_stereo = false;
-
-        if (desc->features)
-        {
-            for (const char *const *f = desc->features; *f; ++f)
-            {
-                if (strcmp(*f, CLAP_PLUGIN_FEATURE_INSTRUMENT) == 0)
-                {
-                    has_instrument = true;
-                }
-                else if (strcmp(*f, CLAP_PLUGIN_FEATURE_SYNTHESIZER) == 0)
-                {
-                    has_synthesizer = true;
-                }
-                else if (strcmp(*f, CLAP_PLUGIN_FEATURE_STEREO) == 0)
-                {
-                    has_stereo = true;
-                }
-            }
-        }
-
-        if (has_instrument && has_synthesizer && has_stereo)
-        {
-            clap_stream.plugin = CreatePluginInstance(lib, desc->id);
-            if (clap_stream.plugin)
-            {
-                found = true;
-                I_Printf(VB_INFO, "CLAP: Using plugin '%s' (version %s)",
-                         desc->name, desc->version ? desc->version : "unknown");
-                break;
-            }
-        }
+        I_Printf(VB_INFO, "CLAP: Using plugin '%s' (version %s)", desc->name,
+                 desc->version ? desc->version : "unknown");
     }
-
-    if (!found)
+    else
     {
         I_Printf(VB_ERROR, "CLAP: No suitable instrument plugin found in '%s'", plugin_path);
         UnloadClapLibrary(lib);
@@ -801,7 +908,9 @@ static void I_CLAP_ShutdownStream(void)
     // Free the plugin list
     for (int i = 0; i < array_size(clap_plugins); ++i)
     {
-        free((char *)clap_plugins[i]);
+        free(clap_plugins[i]->path);
+        free(clap_plugins[i]->name);
+        free(clap_plugins[i]);
     }
     array_free(clap_plugins);
     clap_plugins = NULL;
@@ -1036,7 +1145,7 @@ static const char **I_CLAP_DeviceList(void)
 
     for (int i = 0; i < array_size(clap_plugins); ++i)
     {
-        char *name = M_StringDuplicate(M_BaseName(clap_plugins[i]));
+        char *name = M_StringDuplicate(clap_plugins[i]->name);
         array_push(devices, M_StringJoin("CLAP: ", name));
         free(name);
     }
