@@ -56,11 +56,10 @@ void R_InitSpritesRes(void);
 
 void R_NearbySprites(void);
 
-// Sector -> wide-sprite mobj index: R_ClearSectMobjs() resets it for the
-// coming tic, R_SortMobj() files one mobj into it. Both are driven from the
-// thinker pass (P_RunThinkers); R_AddSprites() reads the index.
-void R_ClearSectMobjs(void);
-void R_SortMobj(mobj_t *mobj);
+// Sector -> wide-sprite mobj index, rebuilt lazily by the renderer before the
+// contexts are dispatched; R_AddSprites() reads it.
+void R_InvalidateSectMobjs(void);
+void R_UpdateSectMobjs(void);
 
 boolean R_ThingRendered(const mobj_t *thing);
 void R_MarkThingRendered(mobj_t *thing);

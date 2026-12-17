@@ -33,6 +33,7 @@
 #include "p_tick.h"
 #include "p_user.h"
 #include "r_state.h"
+#include "r_things.h"
 #include "s_musinfo.h"
 #include "s_sound.h"
 #include "st_widgets.h"
@@ -602,6 +603,10 @@ void P_LoadKeyframe(const keyframe_t *keyframe)
     UnArchiveRNG();
     UnArchiveAutomap();
     P_MapEnd();
+
+    // The restored thinkers arena invalidates any index built from the
+    // diverged state.
+    R_InvalidateSectMobjs();
 
     G_SetDemoPointerOffset(read32());
 }
