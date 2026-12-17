@@ -192,14 +192,22 @@ static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
         return false;
     }
 
-    // These are the most relevant versions of the SC-55. Skip the rest.
+    // There are six plugins included with Nuked-SC55-CLAP.
     const char *sc55_clap_ids[] = {
+        "net.johnnovak.nuked_sc55_clap.sc55_v1_00",
+        "net.johnnovak.nuked_sc55_clap.sc55_v1_10",
+        "net.johnnovak.nuked_sc55_clap.sc55_v1_20",
         "net.johnnovak.nuked_sc55_clap.sc55_v1_21",
+        "net.johnnovak.nuked_sc55_clap.sc55_v2_00",
         "net.johnnovak.nuked_sc55_clap.sc55mk2_v1_01",
     };
     // The original plugin names are very long and use special characters (—).
     const char *sc55_short_names[] = {
+        "SC-55 v1.00",
+        "SC-55 v1.10",
+        "SC-55 v1.20",
         "SC-55 v1.21",
+        "SC-55 v2.00",
         "SC-55mkII v1.01",
     };
 
