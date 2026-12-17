@@ -148,13 +148,24 @@ static void InitClapHost(void)
     clap_host.request_callback = ClapHostRequestCallback;
 }
 
-static boolean ValidPlugin(const clap_plugin_descriptor_t *desc)
+static const clap_plugin_t *InitPlugin(clap_library_t *lib,
+                                       const char *plugin_id);
+
+static boolean ValidPlugin(clap_library_t *lib,
+                           const clap_plugin_descriptor_t *desc)
 {
     if (!desc || !desc->id || !*desc->id || !desc->name || !*desc->name
         || !desc->features)
     {
         return false;
     }
+
+    const clap_plugin_t *plugin = InitPlugin(lib, desc->id);
+    if (!plugin)
+    {
+        return false;
+    }
+    plugin->destroy(plugin);
 
     boolean has_instrument = false;
     boolean has_synthesizer = false;
@@ -215,7 +226,7 @@ static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
     {
         desc = lib->factory->get_plugin_descriptor(lib->factory, plugin_index);
 
-        if (!ValidPlugin(desc))
+        if (!ValidPlugin(lib, desc))
         {
             continue;
         }
@@ -293,7 +304,7 @@ static void FindLibraryPlugins(const char *path)
         const clap_plugin_descriptor_t *desc =
             lib->factory->get_plugin_descriptor(lib->factory, plugin_index);
 
-        if (!ValidPlugin(desc))
+        if (!ValidPlugin(lib, desc))
         {
             continue;
         }
@@ -555,14 +566,9 @@ static boolean ValidateAudioPorts(const clap_plugin_t *plugin,
     return true;
 }
 
-static clap_plugin_instance_t *CreatePluginInstance(clap_library_t *lib,
-                                                    const char *plugin_id)
+static const clap_plugin_t *InitPlugin(clap_library_t *lib,
+                                       const char *plugin_id)
 {
-    if (!lib->factory)
-    {
-        return NULL;
-    }
-
     const clap_plugin_t *plugin =
         lib->factory->create_plugin(lib->factory, &clap_host, plugin_id);
     if (!plugin)
@@ -577,6 +583,23 @@ static clap_plugin_instance_t *CreatePluginInstance(clap_library_t *lib,
         I_Printf(VB_DEBUG, "CLAP: Error initializing plugin with ID '%s'",
                  plugin_id);
         plugin->destroy(plugin);
+        return NULL;
+    }
+
+    return plugin;
+}
+
+static clap_plugin_instance_t *CreatePluginInstance(clap_library_t *lib,
+                                                    const char *plugin_id)
+{
+    if (!lib->factory)
+    {
+        return NULL;
+    }
+
+    const clap_plugin_t *plugin = InitPlugin(lib, plugin_id);
+    if (!plugin)
+    {
         return NULL;
     }
 
