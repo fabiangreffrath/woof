@@ -146,6 +146,12 @@ typedef struct end_finale_s
 
 static end_finale_t *endfinale;
 
+static boolean IsValidSfxNum(int num)
+{
+    return num > sfx_None
+           && (num <= sfx_MaxIncluded || (num >= sfx_fre000 && num < num_sfx));
+}
+
 static void ParseEndFinale_CastFrame(json_t *js_frame, cast_frame_t **frames,
                                      int *framecount, const char *lump)
 {
@@ -167,7 +173,16 @@ static void ParseEndFinale_CastFrame(json_t *js_frame, cast_frame_t **frames,
     M_CopyLumpName(cast_frame.xlat_lump, (xlat_lump ? xlat_lump : "\0"));
     cast_frame.flipped = JS_GetBooleanValue(js_frame, "flipped");
     cast_frame.duration = MAX(1, JS_GetNumberValue(js_frame, "duration") * TICRATE);
-    cast_frame.sound = DSDH_SoundTranslate(JS_GetIntegerValue(js_frame, "sound"));
+    int sound = JS_GetIntegerValue(js_frame, "sound");
+    int sound_translated = DSDH_SoundTranslate(sound);
+    if (IsValidSfxNum(sound_translated))
+    {
+        cast_frame.sound = sound_translated;
+    }
+    else if (sound)
+    {
+        I_Printf(VB_ERROR, "EndFinale: invalid sound number '%d'", sound);
+    }
 
     array_push(*frames, cast_frame);
     (*framecount)++;
@@ -178,7 +193,16 @@ static cast_anim_t ParseEndFinale_CastAnims(json_t *js_castanim_entry,
 {
     cast_anim_t out = {0};
     out.name = DEH_StringForMnemonic(JS_GetStringValue(js_castanim_entry, "name"));
-    out.alertsound = DSDH_SoundTranslate(JS_GetIntegerValue(js_castanim_entry, "alertsound"));
+    int alertsound = JS_GetIntegerValue(js_castanim_entry, "alertsound");
+    int alertsound_translated = DSDH_SoundTranslate(alertsound);
+    if (IsValidSfxNum(alertsound_translated))
+    {
+        out.alertsound = alertsound_translated;
+    }
+    else if (alertsound)
+    {
+        I_Printf(VB_ERROR, "EndFinale: invalid alertsound number '%d'", alertsound);
+    }
 
     json_t *js_alive_frame_list = JS_GetObject(js_castanim_entry, "aliveframes");
     json_t *js_alive_frame = NULL;
@@ -219,7 +243,17 @@ static void ParseEndFinale_Bunny(json_t *js_bunny, end_finale_t *out,
 {
     out->bunny_overlay = JS_GetIntegerValue(js_bunny, "overlay");
     out->bunny_overlaycount = JS_GetIntegerValue(js_bunny, "overlaycount");
-    out->bunny_overlaysound = DSDH_SoundTranslate(JS_GetIntegerValue(js_bunny, "overlaysound"));
+    int overlaysound = JS_GetIntegerValue(js_bunny, "overlaysound");
+    int overlaysound_translated = DSDH_SoundTranslate(overlaysound);
+    if (IsValidSfxNum(overlaysound_translated))
+    {
+        out->bunny_overlaysound = overlaysound_translated;
+    }
+    else if (overlaysound)
+    {
+        I_Printf(VB_ERROR, "EndFinale: invalid alertsound number '%d'", overlaysound);
+    }
+
     out->bunny_overlayx = JS_GetIntegerValue(js_bunny, "overlayx");
     out->bunny_overlayy = JS_GetIntegerValue(js_bunny, "overlayy");
     const char *bunny_lump = JS_GetStringValue(js_bunny, "stitchimage");
@@ -808,7 +842,7 @@ static void EndFinaleCast_CalleeAlive(cast_anim_t *callee)
 {
     ef_current_callee = callee;
     ef_current_alive = true;
-    if (ef_current_callee)
+    if (ef_current_callee->alertsound)
     {
         S_StartSound(NULL, ef_current_callee->alertsound);
     }
