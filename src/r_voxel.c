@@ -23,6 +23,7 @@
 #include "i_system.h"
 #include "i_video.h"
 #include "info.h"
+#include "m_config.h"
 #include "m_fixed.h"
 #include "m_misc.h"
 #include "m_swap.h"
@@ -41,7 +42,7 @@
 #include "z_zone.h"
 
 static boolean voxels_found;
-boolean voxels_rendering, default_voxels_rendering;
+static boolean voxels_rendering, default_voxels_rendering;
 
 struct Voxel
 {
@@ -56,6 +57,10 @@ struct Voxel
 	// [Alaux] How far the model can go behind the view plane
 	// before it's completely out of view
 	fixed_t  circumradius;
+
+	// bounding radius in three dimensions, used to pick the model/sprite
+	// switch distance (a tall model has a small circumradius)
+	fixed_t  lod_radius;
 
 	int  * offsets;
 	byte * data;
@@ -192,6 +197,10 @@ static struct Voxel * VX_Decode (byte * p, int length)
 			y_radius = MAX(v->y_pivot, y_size - v->y_pivot);
 
 		v->circumradius = sqrt((int64_t) x_radius * x_radius + (int64_t) y_radius * y_radius);
+
+		const fixed_t z_radius = MAX(v->z_pivot, IntToFixed(v->z_size) - v->z_pivot);
+
+		v->lod_radius = MAX(v->circumradius, z_radius);
 	}
 
 	// decode the offset values...
@@ -344,18 +353,112 @@ void VX_Init (void)
 //------------------------------------------------------------------------
 
 #define VX_MINZ         (   4 * FRACUNIT)
+
+// Upper bound of the model/sprite switch distance, in map units.
 #define VX_MAX_DIST     (2048 * FRACUNIT)
-#define VX_MIN_DIST     ( 512 * FRACUNIT)
-#define VX_DIST_STEP    ( 512 * FRACUNIT)
 
-static int vx_max_dist = VX_MAX_DIST;
+// A model stays a voxel while the camera is closer than this many times its
+// bounding radius, i.e. while its angular radius is above ~1/48 rad.
+#define VX_LOD_K        (  48 * FRACUNIT)
 
-void VX_SetMaxDistForHeight(int height, int max_height)
+// Distance at which a model is given up to the sprite path: proportional to
+// its bounding radius, capped by VX_MAX_DIST.
+static fixed_t VX_ModelMaxDist (const struct Voxel *v)
 {
-	const int steps = MAX(0, max_height - height) / (SCREENHEIGHT / 2);
+	const int64_t scaled = ((int64_t)v->lod_radius * VX_LOD_K) >> FRACBITS;
 
-	vx_max_dist = CLAMP(VX_MAX_DIST - steps * VX_DIST_STEP,
-	                    VX_MIN_DIST, VX_MAX_DIST);
+	return (fixed_t)MIN((int64_t)VX_MAX_DIST, scaled);
+}
+
+// Per-frame allowance for voxel rasterization, in model cells (a cell is one
+// model column of one voxel height).
+static int voxel_budget_cells = 1000; // * 1000
+
+// A model also costs a fixed amount of work per draw (projection, vissprite,
+// per-column setup), so every model is charged this many cell-equivalents.
+#define VX_BUDGET_MODEL_COST  64
+
+// Bucket width of the budget histogram. It doubles as the hysteresis: the cap
+// cannot move by less than one bucket.
+#define VX_BUDGET_STEP   (32 * FRACUNIT)
+#define VX_BUDGET_BUCKETS ((VX_MAX_DIST) / (VX_BUDGET_STEP))
+
+// However dense the scene, models closer than this stay voxels.
+#define VX_BUDGET_MIN_DIST (256 * FRACUNIT)
+
+static fixed_t vx_budget_dist = VX_MAX_DIST;
+
+// Projected voxel work charged by VX_ProjectVoxel, one row per render
+// context. The rows are merged on the main thread after R_JobsFlush().
+static int64_t vx_context_hist[MAX_RENDER_CONTEXTS][VX_BUDGET_BUCKETS];
+
+// Merges the per-context voxel histograms after the render contexts have
+// finished and picks the distance cap for the next frame. The one-frame lag is
+// damped by relaxing the cap only with headroom and by at most one bucket per
+// frame.
+void VX_UpdateBudget (int contexts)
+{
+	if (! STRICTMODE(voxels_rendering))
+	{
+		vx_budget_dist = VX_MAX_DIST;
+		return;
+	}
+
+	int64_t cost[VX_BUDGET_BUCKETS] = {0};
+	int64_t total_cost = 0;
+
+	if (contexts > MAX_RENDER_CONTEXTS)
+		contexts = MAX_RENDER_CONTEXTS;
+
+	for (int c = 0 ; c < contexts ; c++)
+	{
+		for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
+		{
+			cost[i] += vx_context_hist[c][i];
+		}
+	}
+
+	for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
+	{
+		total_cost += cost[i];
+	}
+
+	const int64_t budget_cells = voxel_budget_cells * 1000;
+
+	int64_t total = 0;
+	fixed_t desired = VX_MAX_DIST;
+
+	for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
+	{
+		if (total + cost[i] > budget_cells && cost[i] > 0)
+		{
+			// models of this bucket and farther ones become sprites
+			desired = i * VX_BUDGET_STEP;
+			break;
+		}
+
+		total += cost[i];
+	}
+
+	desired = MAX (desired, VX_BUDGET_MIN_DIST);
+
+	if (desired < vx_budget_dist)
+	{
+		// Tighten immediately when the last frame exceeded the budget.
+		vx_budget_dist = desired;
+	}
+	else if (desired > vx_budget_dist &&
+	         total_cost < budget_cells - budget_cells / 4)
+	{
+		// Relax only with headroom, one bucket per frame, so the cap does
+		// not oscillate around the budget boundary.
+		vx_budget_dist = MIN (desired, vx_budget_dist + VX_BUDGET_STEP);
+	}
+}
+
+boolean VX_Enabled (void)
+{
+	return voxels_rendering;
 }
 
 struct VisVoxel
@@ -397,6 +500,8 @@ void VX_ClearVoxels (void)
 {
 	r_context->rendered_voxels = num_visvoxels; // [MT] per-context stat
 	num_visvoxels = 0;
+	memset (vx_context_hist[r_context->index], 0,
+	        sizeof (vx_context_hist[0]));
 }
 
 
@@ -567,8 +672,10 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	fixed_t tran_x = gx - viewx;
 	fixed_t tran_y = gy - viewy;
 
-	// too far away?
-	if (abs (tran_x) > vx_max_dist || abs (tran_y) > vx_max_dist)
+	// too far away? the per-frame budget can only tighten this limit
+	const fixed_t max_dist = MIN (VX_ModelMaxDist (v), vx_budget_dist);
+
+	if (abs (tran_x) > max_dist || abs (tran_y) > max_dist)
 		return false;
 
 	fixed_t tx = FixedMul (tran_x, viewsin) - FixedMul (tran_y, viewcos);
@@ -677,6 +784,9 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	if (x1 < 0)           x1 = 0;
 	if (x2 > viewwidth-1) x2 = viewwidth-1;
 
+	const int full_x1 = x1;
+	const int full_x2 = x2;
+
 	// [MT] clip to this render context's column slab; adjacent contexts
 	// project the same voxel independently and draw their own slices.
 	if (x1 < r_context->startcol) x1 = r_context->startcol;
@@ -685,6 +795,24 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	// fully clipped?
 	if (x1 > x2)
 		return true;
+
+	// Charge the slice this context actually draws to the budget histogram.
+	// Summing the contexts after the frame flush approximates each projected
+	// model's full cost once, even when it spans several slabs.
+	if (full_x2 >= full_x1)
+	{
+		const int64_t model_cost =
+			(int64_t)v->x_size * v->y_size + VX_BUDGET_MODEL_COST;
+		const int full_width = full_x2 - full_x1 + 1;
+		const int slice_width = x2 - x1 + 1;
+		const int64_t charge =
+			(model_cost * slice_width + full_width - 1) / full_width;
+		const fixed_t dist = MAX (abs (tran_x), abs (tran_y));
+		const int bucket =
+			MIN (dist / VX_BUDGET_STEP, VX_BUDGET_BUCKETS - 1);
+
+		vx_context_hist[r_context->index][bucket] += charge;
+	}
 
 	// create the VisVoxel...
 	int voxel_index = VX_NewVisVoxel ();
@@ -1146,4 +1274,13 @@ void VX_DrawVoxel (vissprite_t * spr)
 	vx_eye_y = v->y_pivot + FixedMul (delta_x, s) - FixedMul (delta_y, c);
 
 	VX_RecursiveDraw (spr, 0, 0, v->x_size, v->y_size);
+}
+
+
+void VX_BindVoxelVariables (void)
+{
+	M_BindBool("voxels_rendering", &default_voxels_rendering, &voxels_rendering,
+               true, wad_no, "Allow voxel models");
+	BIND_NUM(voxel_budget_cells, 500, 100, 1000,
+			"Voxel cells budget, used for LOD calculation");
 }

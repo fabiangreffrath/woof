@@ -1529,6 +1529,10 @@ void R_RenderPlayerView(player_t *player)
 
     R_AggregateStats(contexts);
 
+    // The voxel budget is built from the voxels projected this frame and
+    // applied to the next one.
+    VX_UpdateBudget(contexts);
+
     // Check for new console commands.
     NetUpdate();
 }
@@ -1601,8 +1605,6 @@ void R_BindRenderVariables(void)
     BIND_NUM(sky_projection, SKYPROJ_VANILLA, SKYPROJ_VANILLA, NUM_SKYPROJS - 1,
              "Sky projection (0 = Vanilla; 1 = Linear; 2 = Cylindrical)");
     BIND_BOOL(r_swirl, false, "Swirling animated flats");
-    M_BindBool("voxels_rendering", &default_voxels_rendering, &voxels_rendering,
-               true, wad_no, "Allow voxel models");
     BIND_NUM(invul_mode, INVUL_MBF, INVUL_VANILLA, INVUL_GRAY,
              "Invulnerability effect (0 = Vanilla; 1 = MBF; 2 = Gray)");
     BIND_BOOL(flashing_hom, true, "Enable flashing of the HOM indicator");
