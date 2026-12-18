@@ -149,7 +149,6 @@ void MN_LevelTableInit(void)
         if (level->is_episode)
         {
             item = (mn_item_t)MN_TITLE(label);
-            array_push(items, item);
         }
         else
         {
