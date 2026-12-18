@@ -93,8 +93,8 @@ typedef struct
     int value_x;
     int mouse_x;
     int color;
-    mn_item_part_t hover_part;
-    mn_item_part_t press_part;
+    int hover_part;
+    int press_part;
     boolean selected;
     boolean active;
     boolean disabled;

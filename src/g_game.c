@@ -5460,7 +5460,7 @@ static inline const char * GetVanillaMapnameOverflow(int map)
 
 const char *G_GetLevelTitle(const mapentry_t *mapinfo, int episode, int map)
 {
-    const char *result = "";
+    const char *result;
 
     if (mapinfo && mapinfo->levelname)
     {

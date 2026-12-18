@@ -148,7 +148,7 @@ static void OptionSetValueF(mn_item_t *item, double value)
     MN_ContainerItemChanged(item);
 }
 
-static byte *ValueColor(const mn_draw_ctx_t *ctx, mn_item_part_t part)
+static byte *ValueColor(const mn_draw_ctx_t *ctx, int part)
 {
     if (ctx->disabled)
     {
