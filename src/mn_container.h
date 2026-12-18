@@ -50,7 +50,7 @@ typedef enum
     ItemType_SubMenu,
     ItemType_Skip,
     ItemType_SaveSlot,
-    ItemType_LabelButton,
+    ItemType_WideButton,
 } mn_item_type_t;
 
 typedef enum
@@ -120,7 +120,7 @@ struct mn_item_s
     const char *cfg;
     mn_item_type_t type;
     void (*get_choices)(mn_item_t *item);
-    void (*get_label)(mn_item_t *item);
+    void (*get_selection)(mn_item_t *item);
     const char **choices;
     int num_choices;
     union

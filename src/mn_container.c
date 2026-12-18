@@ -230,9 +230,9 @@ static void RefreshPageLabels(mn_page_t *page)
     {
         mn_item_t *item = &page->items[i];
 
-        if (item->get_label)
+        if (item->get_selection)
         {
-            item->get_label(item);
+            item->get_selection(item);
         }
     }
 }
@@ -278,7 +278,7 @@ static int ResolveValueColumn(const mn_menu_t *menu, int label_width)
 static int ItemLabelWidth(const mn_item_t *item)
 {
     if (!item->label || item->type == ItemType_Title
-        || item->type == ItemType_Skip || item->type == ItemType_LabelButton)
+        || item->type == ItemType_Skip)
     {
         return 0;
     }
@@ -320,12 +320,19 @@ static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
 
         if (item->height == 0)
         {
-            item->height = MN_SPC_ITEM;
-
-            if (item->type == ItemType_Choice
-                && (item->flags & MN_ITEM_TWO_LINES))
+            if (item->type == ItemType_WideButton)
             {
-                item->height += MN_SPC;
+                item->height = 2 * MN_SPC_ITEM;
+            }
+            else
+            {
+                item->height = MN_SPC_ITEM;
+
+                if (item->type == ItemType_Choice
+                    && (item->flags & MN_ITEM_TWO_LINES))
+                {
+                    item->height += MN_SPC;
+                }
             }
         }
 
@@ -1901,8 +1908,7 @@ static void DrawTabs(const mn_menu_t *menu)
 static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
                           int label_x)
 {
-    if (item->type == ItemType_Title || item->type == ItemType_Skip
-        || item->type == ItemType_LabelButton)
+    if (item->type == ItemType_Title || item->type == ItemType_Skip)
     {
         return;
     }
@@ -1936,7 +1942,9 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         {
             h = fon2_h;
         }
-        y += lroundf((item->height - h) * 0.5f);
+        const int row_h =
+            (item->type == ItemType_WideButton) ? MN_SPC_ITEM : item->height;
+        y += lroundf((row_h - h) * 0.5f);
     }
 
     if (fon2_h && (item->flags & MN_ITEM_BIG_FONT))
@@ -1948,7 +1956,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
     }
 
-    if (ctx->selected)
+    if (ctx->selected && item->type != ItemType_WideButton)
     {
         if (item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD))
         {
@@ -2416,7 +2424,7 @@ static void DrawFooter(mn_menu_t *menu)
 
             case ItemType_Action:
             case ItemType_SubMenu:
-            case ItemType_LabelButton:
+            case ItemType_WideButton:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
                 break;
 
