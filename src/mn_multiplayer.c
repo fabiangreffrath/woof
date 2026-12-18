@@ -436,6 +436,11 @@ void MP_CreateGame(void)
     MN_CloseMenu();
 }
 
+void MN_MultiplayerUpdateMonsters(void)
+{
+    MN_DisableItem(mp_nomonsters, "fastparm", "respawnparm");
+}
+
 static void MultiplayerCallback(int map, int episode)
 {
     mp_map = map;
@@ -476,4 +481,6 @@ void MN_MultiplayerInit(void)
     server_list_menu.pages = &server_page;
     server_list_menu.num_pages = 1;
     server_list_menu.ticker = ServerListTicker;
+
+    MN_MultiplayerUpdateMonsters();
 }

@@ -25,6 +25,7 @@ extern mn_menu_t multiplayer_menu;
 void MN_BindMultiplayerVariables(void);
 void MN_MultiplayerInit(void);
 
+void MN_MultiplayerUpdateMonsters(void);
 void MN_MultiplayerSelectLevel(void);
 void MN_MultiplayerGetLevelLabel(mn_item_t *item);
 
