@@ -33,7 +33,7 @@ void MN_CSMenuOpen(void)
     MN_ContainerOpen(&csmenu_menu);
 }
 
-void M_InitCustomSkill(void)
+void MN_CSMenuInit(void)
 {
     csmenu_skill = sk_medium;
     csmenu_map = 1;

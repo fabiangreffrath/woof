@@ -39,6 +39,7 @@
 #include "m_input.h"
 #include "m_misc.h"
 #include "mn_container.h"
+#include "mn_csmenu.h"
 #include "mn_defs.h"
 #include "mn_font.h"
 #include "mn_leveltable.h"
@@ -2337,9 +2338,11 @@ void MN_OptionsInit(void)
     MN_OptionsResetHudLayout();
     MN_OptionsUpdateStatsFormatItem();
     UpdateWeaponSlotItems();
+    MN_UpdateBackKeyString();
+
+    MN_CSMenuInit();
     MN_MultiplayerInit();
     MN_LevelTableInit();
-    MN_UpdateBackKeyString();
 
     MN_SetHUFontKerning();
     mn_fnt_h = MN_StringHeight("A");

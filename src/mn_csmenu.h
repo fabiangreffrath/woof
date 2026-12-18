@@ -35,6 +35,7 @@ typedef struct csmenu_s
 
 extern csmenu_t csmenu;
 
+void MN_CSMenuInit(void);
 void MN_CSMenuOpen(void);
 
 void MN_CSmenuSelectSkillLevel(void);

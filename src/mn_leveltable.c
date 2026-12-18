@@ -185,15 +185,6 @@ void MN_LevelTableOpen(void)
 
 const char *MN_LevelTableLevelTitle(int episode, int map)
 {
-    if (!episode)
-    {
-        episode = 1;
-    }
-    if (!map)
-    {
-        map = 1;
-    }
-
     array_foreach_type(level, levels, mn_level_t)
     {
         if (!level->is_episode && level->episode == episode
