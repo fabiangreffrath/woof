@@ -47,6 +47,7 @@
 #include "mn_multiplayer.h"
 #include "mn_options.h"
 #include "p_mobj.h"
+#include "r_defs.h"
 #include "r_main.h"
 #include "s_sound.h"
 #include "sounds.h"
@@ -1236,7 +1237,7 @@ static boolean ActionRespond(mn_item_t *item, menu_action_t action, int ch)
 
 static void LabelButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
-    V_ShadeRect(video.deltaw + ctx->x + MN_PAD, ctx->y, ctx->w, ctx->h, 90);
+    V_ShadeRect(video.deltaw + ctx->x, ctx->y, ctx->w, ctx->h, 90);
 
     const char *text = item->label_text ? item->label_text : item->label;
 
@@ -1255,10 +1256,18 @@ static void LabelButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
                        ? xlat[CR_BRIGHT].table
                        : xlat[CR_NONE].table;
 
-        const int x = ctx->x + (ctx->w - MN_GetPixelWidth(buffer)) / 2;
-        const int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
+        int x = ctx->x + 2 * MN_PAD;
+        int y = ctx->y + lroundf((ctx->h - mn_fnt_h) * 0.5f);
 
         MN_DrawStringCR(x, y, cr, NULL, buffer);
+
+        const patch_t *patch = V_CachePatchNum(
+            W_CheckNumForLongName("ui/menu/pop_up.png"), PU_CACHE);
+
+        x = ctx->x + ctx->w - SHORT(patch->width) - 2 * MN_PAD;
+        y = ctx->y + lroundf((ctx->h - SHORT(patch->height)) * 0.5f);
+
+        V_DrawPatchTranslatedTwice(x, y, patch, xlat[CR_GREEN].table, cr);
     }
 
     if (ctx->selected)

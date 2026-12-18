@@ -142,7 +142,7 @@ void MN_LevelTableInit(void)
         mn_item_t item = {0};
 
         char buf[256];
-        M_StringCopy(buf, level->name, sizeof(buf));
+        M_snprintf(buf, sizeof(buf), "%s", level->name);
         MN_TruncateText(buf, 300);
         const char *label = M_StringDuplicate(buf);
 
