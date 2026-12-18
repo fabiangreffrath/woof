@@ -111,8 +111,8 @@ static mn_item_t create_items[] = {
      .type = ItemType_Choice,
      .choices = game_type_strings,
      .num_choices = arrlen(game_type_strings),
-     .choice_size = 16,
-     .offset = 7 * 8,
+     .choice_size = MN_CHOICE_SIZE + 6,
+     .offset = 6 * 8,
      .description =
           "Game Type\n\nCo-operative: Play the level together.\n\n"
           "Deathmatch: Fight other players.\n\n"
@@ -122,8 +122,8 @@ static mn_item_t create_items[] = {
      .cfg = "skill",
      .type = ItemType_Choice,
      .get_choices = MP_GetSkillStrings,
-     .choice_size = 16,
-     .offset = 7 * 8,
+     .choice_size = MN_CHOICE_SIZE + 6,
+     .offset = 6 * 8,
      .description = "Skill level for the new game."                       },
     MN_NUM("Episode", "episode", NULL,
            "Episode to start on (ignored for DOOM II and its add-ons)."),
@@ -160,7 +160,6 @@ static mn_page_t multiplayer_pages[] = {
 };
 
 mn_menu_t multiplayer_menu = {
-    .title_patch = "",
     .title_text = "Multiplayer",
     .background = "FLOOR4_6",
     .flags = MN_MENU_HINTS | MN_MENU_CENTER_W | MN_MENU_BREAD_CRUMB_TITLE,

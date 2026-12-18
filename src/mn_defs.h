@@ -31,8 +31,6 @@ extern int maxscreenblocks;
 
 extern short whichSkull; // which skull to draw (he blinks)
 
-extern int warning_about_changes, print_warning_about_changes;
-
 extern const char *gamma_strings[];
 
 enum
@@ -41,9 +39,6 @@ enum
     MN_SPC = 9,
     MN_SPC_ITEM = (MN_SPC + 4),
 
-    // Room the outer focus outline needs above and below an item row.
-    MN_FOCUS_MARGIN = 1,
-
     MN_CHOICE_SIZE = 10,
     MN_SLIDER_SIZE = 8,
 };
@@ -51,15 +46,21 @@ enum
 extern int mn_fnt_h;
 extern byte mn_gray;
 extern byte mn_white;
+extern byte mn_light_gray;
+extern byte mn_dark_gray;
+extern byte mn_darker_gray;
 
-#define MN_LAYOUT                   \
-    {.max_width = MN_PX(400),       \
-     .items_min_width = MN_PX(250), \
-     .items_max_width = MN_PX(320), \
-     .value_column = MN_PX(118),    \
+#define MN_LAYOUT_ITEMS_WIDTH 260
+
+#define MN_LAYOUT                                        \
+    {.max_width = MN_PX(380),                            \
+     .items_min_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
+     .items_max_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
+     .value_column = MN_PX(118),                         \
+     .margin_left = MN_PX(10),                           \
+     .margin_right = MN_PX(10),                          \
      .item_spacing = 1}
 
-#define MN_GAP(gap)   {.type = ItemType_Skip, .height = (gap)}
 #define MN_TITLE(txt) {.label = (txt), .type = ItemType_Title}
 
 #define MN_TAB(tab_, items_) \
@@ -107,7 +108,7 @@ extern byte mn_white;
      .type = ItemType_SubMenu,    \
      .height = 15,                \
      .submenu = (menu),           \
-     .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE}
+     .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE | MN_ITEM_BIG_FONT}
 
 void M_ChooseSkill(int choice);
 

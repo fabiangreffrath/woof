@@ -391,6 +391,25 @@ static const char *exitpic, *enterpic;
 #define M_ARRAY_FREE(ptr) Z_Free((ptr))
 #include "m_array.h"
 
+typedef struct
+{
+    interlevelframe_t *frames;
+    int x_pos;
+    int y_pos;
+    int frame_index;
+    boolean frame_start;
+    int duration_left;
+} wi_animationstate_t;
+
+typedef struct
+{
+    interlevel_t *interlevel_exiting;
+    interlevel_t *interlevel_entering;
+
+    wi_animationstate_t *states;
+    char *background_lump;
+} wi_animation_t;
+
 static wi_animation_t *animation;
 
 //
@@ -444,7 +463,7 @@ static boolean CheckConditions(interlevelcond_t *conditions,
                 break;
 
             case AnimCondition_MapNotSecret:
-                conditionsmet &= !MI_IsSecretMap(episode, map);
+                conditionsmet &= !G_IsSecretMap(episode, map);
                 break;
 
             case AnimCondition_SecretVisited:
@@ -732,7 +751,7 @@ static void WI_drawLF(void)
 {
     int y = WI_TITLEY;
 
-    const MI_Entry_t *mapinfo = wbs->lastmapinfo;
+    const mapentry_t *mapinfo = wbs->lastmapinfo;
 
     // The level defines a new name but no texture for the name.
     if (mapinfo && mapinfo->levelname && !mapinfo->levelpic[0])
@@ -783,7 +802,7 @@ static void WI_drawEL(void)
     // draw "Entering"
     V_DrawPatch((SCREENWIDTH - SHORT(entering->width)) / 2, y, entering);
 
-    const MI_Entry_t *mapinfo = wbs->nextmapinfo;
+    const mapentry_t *mapinfo = wbs->nextmapinfo;
 
     // The level defines a new name but no texture for the name
     if (mapinfo && mapinfo->levelname && !mapinfo->levelpic[0])
@@ -1327,30 +1346,26 @@ static void WI_initShowNextLoc(void)
 {
   SetupMusic(true);
 
-  MI_ShowNext_t behavior = MI_ShowNextLoc();
-
-  if (behavior & WI_ShowNextDone)
+  if (gamemapinfo)
   {
-    G_WorldDone();
-    return;
+      if (gamemapinfo->flags & MapInfo_EndGame)
+      {
+          G_WorldDone();
+          return;
+      }
+
+      state = ShowNextLoc;
+
+      // episode change
+      if (wbs->epsd != wbs->nextep)
+      {
+          wbs->epsd = wbs->nextep;
+          wbs->last = wbs->next - 1;
+          WI_loadData();
+      }
   }
 
-  if (behavior & WI_ShowNextLoc)
-  {
-    state = ShowNextLoc;
-  }
-
-  if (behavior & WI_ShowNextEpisodal)
-  {
-    // episode change
-    if (wbs->epsd != wbs->nextep)
-    {
-      wbs->epsd = wbs->nextep;
-      wbs->last = wbs->next - 1;
-      WI_loadData();
-    }
-  }
-
+  state = ShowNextLoc;
   acceleratestage = 0;
   cnt = SHOWNEXTLOCDELAY * TICRATE;
 
@@ -1386,7 +1401,7 @@ static void WI_drawShowNextLoc(void)
   int   i;
   int   last;
 
-  if (MI_SkipShowNextLoc())
+  if (gamemapinfo && gamemapinfo->flags & MapInfo_EndGame)
   {
       return;
   }
@@ -2694,7 +2709,39 @@ void WI_Start(wbstartstruct_t* wbstartstruct)
   enterpic = NULL;
   animation = NULL;
 
-  MI_WI_Start(wbstartstruct, &exitpic, &enterpic, &animation);
+  if (wbs->lastmapinfo)
+  {
+      if (wbs->lastmapinfo->exitpic[0])
+      {
+          exitpic = wbs->lastmapinfo->exitpic;
+      }
+      if (wbs->lastmapinfo->exitanim[0])
+      {
+          if (!animation)
+          {
+              animation = Z_Calloc(1, sizeof(*animation), PU_LEVEL, NULL);
+          }
+          animation->interlevel_exiting =
+              WI_ParseInterlevel(wbs->lastmapinfo->exitanim);
+      }
+  }
+
+  if (wbs->nextmapinfo)
+  {
+      if (wbs->nextmapinfo->enterpic[0])
+      {
+          enterpic = wbs->nextmapinfo->enterpic;
+      }
+      if (wbs->nextmapinfo->enteranim[0])
+      {
+          if (!animation)
+          {
+              animation = Z_Calloc(1, sizeof(*animation), PU_LEVEL, NULL);
+          }
+          animation->interlevel_entering =
+              WI_ParseInterlevel(wbs->nextmapinfo->enteranim);
+      }
+  }
 
   WI_loadData();
 

@@ -899,6 +899,10 @@ static aspect_ratio_t CurrentAspectRatio(void)
     {
         return (aspect_ratio_t){.w = 36, .h = 10};
     }
+    else if (w < ASPECT_RATIO_MIN * h)
+    {
+        return (aspect_ratio_t){.w = 4, .h = 3};
+    }
 
     return (aspect_ratio_t){.w = w, .h = h};
 }
@@ -1399,23 +1403,6 @@ static void ResetResolution(int height)
         RoundEven((double)unscaled_actualheight * aspect_ratio.w
                   / aspect_ratio.h);
 
-    // Support internal aspect ratios below 16:10
-    if (video.unscaledw < SCREENWIDTH)
-    {
-        int adjusted_screenheight =
-            ceilf((float) (video.unscaledh * SCREENWIDTH) / video.unscaledw);
-
-        adjusted_screenheight = (adjusted_screenheight + 1) & ~1;
-
-        video.aspect_v_factor = video.aspect_v_factor * adjusted_screenheight / video.unscaledh;
-        unscaled_actualheight = unscaled_actualheight * adjusted_screenheight / video.unscaledh;
-
-        height = MIN(max_height_adjusted, height * adjusted_screenheight / video.unscaledh);
-
-        video.unscaledh = adjusted_screenheight;
-        video.unscaledw = SCREENWIDTH;
-    }
-
     const video_size_t size = I_CalcVideoSize(height);
 
     actualheight = size.actualheight;
@@ -1558,6 +1545,14 @@ static void InitVideoParms(void)
         {
             I_Error("The vertical resolution is too low; increase it or turn "
                     "off the aspect-ratio correction.");
+        }
+
+        if (max_video_width < ASPECT_RATIO_MIN * max_video_height)
+        {
+            I_Printf(VB_ERROR, "Aspect ratio not supported, falling back to "
+                               "current display mode.");
+            max_video_width = mode->w;
+            max_video_height = mode->h;
         }
 
         max_width = max_video_width;

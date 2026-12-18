@@ -140,15 +140,26 @@ void M_BindFloat(const char *name, double *location, double *current,
 void M_BindStr(char *name, const char **location, const char *default_val,
                wad_allowed_t wad, const char *help)
 {
-    default_t item = { name, {.s = (char **)location}, {0},
-                       {.string = default_val}, {0}, cfg_string, wad, help };
+    default_t item = {
+        .name = name,
+        .location = {.s = (char **)location},
+        .defaultvalue = {.string = default_val},
+        .type = cfg_string,
+        .wad_allowed = wad,
+        .help = help
+    };
     array_push(defaults, item);
 }
 
 void M_BindInput(const char *name, int input_id, const char *help)
 {
-    default_t item = { name, {0}, {0}, {0}, {UL,UL}, cfg_input, wad_no, help,
-                       input_id };
+    default_t item = {
+        .name = name,
+        .type = cfg_input,
+        .wad_allowed = wad_no,
+        .help = help,
+        .input_id = input_id
+    };
     array_push(defaults, item);
 }
 

@@ -203,7 +203,7 @@ void MN_SetDefaultSaveName(char *name, const char *append)
     int maplumpnum = W_CheckNumForName(maplump);
 
     if (gamemapinfo && gamemapinfo->label
-        && !(gamemapinfo->flags & MI_LabelClear))
+        && !(gamemapinfo->flags & MapInfo_LabelClear))
     {
         maplump = gamemapinfo->label;
     }
@@ -808,7 +808,6 @@ static mn_page_t save_page = {
 static mn_menu_t load_menu = {
     .title_patch = "M_LGTTL",
     .title_text = "Load Game",
-    .flags = MN_MENU_NO_FOCUS_OUTLINE,
     .layout = {.max_width = MN_PX(SAVE_LIST_WIDTH)},
     .pages = &load_page,
     .num_pages = 1,
@@ -817,7 +816,6 @@ static mn_menu_t load_menu = {
 static mn_menu_t save_menu = {
     .title_patch = "M_SGTTL",
     .title_text = "Save Game",
-    .flags = MN_MENU_NO_FOCUS_OUTLINE,
     .layout = {.max_width = MN_PX(SAVE_LIST_WIDTH)},
     .pages = &save_page,
     .num_pages = 1,
@@ -869,13 +867,20 @@ void MN_SaveLoadOpen(boolean save)
     delete_entry = -1;
 
     mn_menu_t *menu = save ? &save_menu : &load_menu;
-    int left = (video.unscaledw - SAVE_LIST_WIDTH) / 2;
 
-    // Shift the list right on widescreen displays to make room for the
-    // snapshot panel.
-    if (video.deltaw > 0 && left >= SAVE_LIST_WIDTH / 2)
+    // On 16:9 and wider screens the list keeps its 16:9 offset inside a
+    // centered 16:9 frame, so the panel and the list keep the 16:9 layout and
+    // only the margins grow.
+    const int frame_w = ACTUALHEIGHT * 16 / 9;
+    int left;
+
+    if (video.unscaledw >= frame_w)
     {
-        left = MAX(left, SAVE_PREVIEW_LIST_X);
+        left = SAVE_PREVIEW_LIST_X + (video.unscaledw - frame_w) / 2;
+    }
+    else
+    {
+        left = (video.unscaledw - SAVE_LIST_WIDTH) / 2;
     }
 
     menu->layout.margin_left = (mn_length_t)MN_PX(left);
@@ -933,7 +938,7 @@ boolean MN_SaveLoadTextInput(const event_t *ev, menu_action_t action, int ch)
         editing = false;
         M_StringCopy(description, edit_old_string, SAVE_STRING_SIZE);
     }
-    else if (action & MENU_ENTER)
+    else if (ch == KEY_ENTER || (ch != ' ' && (action & MENU_ENTER)))
     {
         I_StopTextInput();
         editing = false;
