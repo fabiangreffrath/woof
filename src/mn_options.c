@@ -41,6 +41,7 @@
 #include "mn_container.h"
 #include "mn_defs.h"
 #include "mn_font.h"
+#include "mn_leveltable.h"
 #include "mn_menu.h"
 #include "mn_multiplayer.h"
 #include "mn_options.h"
@@ -2337,6 +2338,7 @@ void MN_OptionsInit(void)
     MN_OptionsUpdateStatsFormatItem();
     UpdateWeaponSlotItems();
     MN_MultiplayerInit();
+    MN_LevelTableInit();
     MN_UpdateBackKeyString();
 
     MN_SetHUFontKerning();

@@ -12,7 +12,7 @@
 //  GNU General Public License for more details.
 
 #include "mn_leveltable.h"
-#include "doomdef.h"
+
 #include "doomstat.h"
 #include "doomtype.h"
 #include "g_game.h"
@@ -26,10 +26,18 @@
 #include "w_wad.h"
 
 static mn_item_t *items;
-static level_t *levels;
-static const char **level_titles;
 
 static mn_page_t page;
+
+typedef struct
+{
+    const char *name;
+    boolean is_episode;
+    int episode;
+    int map;
+} mn_level_t;
+
+static mn_level_t *levels;
 
 static mn_menu_t levels_menu = {
     .title_text = "Levels",
@@ -40,73 +48,120 @@ static mn_menu_t levels_menu = {
 
 static mn_leveltable_callback_t callback;
 
-static void LoadLevel(void)
-{
-    int i = MN_ContainerHighlightedIndex(&levels_menu);
-    G_DeferedInitNew(gameskill, levels[i].episode, levels[i].map);
-    MN_CloseMenu();
-}
-
 static void SelectLevel(void)
 {
-    int i = MN_ContainerHighlightedIndex(&levels_menu);
-    callback(levels[i].map, levels[i].episode);
-    MN_ContainerPopMenu();
-    M_StartSound(sfx_mnuopn);
+    const int i = MN_ContainerHighlightedIndex(&levels_menu);
+
+    if (callback)
+    {
+        callback(levels[i].map, levels[i].episode);
+        MN_ContainerPopMenu();
+        M_StartSound(sfx_mnuopn);
+    }
+    else
+    {
+        G_DeferedInitNew(gameskill, levels[i].episode, levels[i].map);
+        MN_CloseMenu();
+    }
 }
 
-static void Init(void)
+static int LevelCompare(const void *a, const void *b)
 {
-    const int curgamemap = gamemap;
-    const int curgameepisode = gameepisode;
-    const gamestate_t curgamestate = gamestate;
-    mapentry_t *curgamemapinfo = gamemapinfo;
+    const mn_level_t *lvl1 = (const mn_level_t *)a;
+    const mn_level_t *lvl2 = (const mn_level_t *)b;
 
-    gamemap = 1;
-    gameepisode = 1;
-    gamestate = GS_LEVEL;
+    return (lvl1->episode == lvl2->episode)
+               ? (lvl1->map == lvl2->map)
+                     ? lvl2->is_episode - lvl1->is_episode
+                     : lvl1->map - lvl2->map
+               : lvl1->episode - lvl2->episode;
+}
 
-    for (;;)
+static void BuildLevelTable(void)
+{
+    boolean any_pwad = false;
+
+    for (int i = numlumps - 1; i > 0; --i)
     {
-        gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
-        const char *name = MapName(gameepisode, gamemap);
-
-        if (gamemap == -1 || W_CheckNumForName(name) == -1)
+        if (lumpinfo[i].size)
         {
-            gamemap = curgamemap;
-            gameepisode = curgameepisode;
-            gamestate = curgamestate;
-            gamemapinfo = curgamemapinfo;
+            continue;
+        }
+
+        int map, episode;
+        char mapname[9] = {0};
+        M_CopyLumpName(mapname, lumpinfo[i].name);
+        if (!G_ValidateMapName(mapname, &episode, &map))
+        {
+            continue;
+        }
+
+        if (!any_pwad && lumpinfo[i].wad_file != wadfiles[0])
+        {
+            any_pwad = true;
+        }
+
+        if (any_pwad && lumpinfo[i].wad_file == wadfiles[0])
+        {
             break;
         }
 
-        gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
+        const mapentry_t *mapinfo = G_LookupMapinfo(episode, map);
 
-        if (gamemapinfo && gamemapinfo->episodename)
+        if (mapinfo && mapinfo->episodename)
         {
-            const mn_item_t item = MN_TITLE(gamemapinfo->episodename);
-            array_push(items, item);
-            level_t level = {0};
+            mn_level_t level = {
+                .name = mapinfo->episodename,
+                .is_episode = true,
+                .episode = episode,
+                .map = map,
+            };
             array_push(levels, level);
-            const char *title = NULL;
-            array_push(level_titles, title);
         }
 
-        const char *title = M_StringDuplicate(G_GetLevelTitle());
+        const char *title =
+            M_StringDuplicate(G_GetLevelTitle(mapinfo, episode, map));
 
-        const mn_item_t item = {
-            .label = title,
-            .type = ItemType_Action,
-            .flags = MN_ITEM_HIDE_VALUE,
-            .action = callback ? SelectLevel : LoadLevel,
+        mn_level_t level = {
+            .name = title,
+            .episode = episode,
+            .map = map,
         };
-        array_push(items, item);
-
-        level_t level = {gameepisode, gamemap};
         array_push(levels, level);
-        array_push(level_titles, title);
+    }
 
-        G_GotoNextLevel(&gameepisode, &gamemap);
+    qsort(levels, array_size(levels), sizeof(mn_level_t), LevelCompare);
+}
+
+void MN_LevelTableInit(void)
+{
+    BuildLevelTable();
+
+    array_foreach_type(level, levels, mn_level_t)
+    {
+        mn_item_t item = {0};
+
+        char buf[256];
+        M_StringCopy(buf, level->name, sizeof(buf));
+        MN_TruncateText(buf, 300);
+        const char *label = M_StringDuplicate(buf);
+
+        if (level->is_episode)
+        {
+            item = (mn_item_t)MN_TITLE(label);
+            array_push(items, item);
+        }
+        else
+        {
+            item = (mn_item_t){
+                .label = label,
+                .type = ItemType_Action,
+                .flags = MN_ITEM_HIDE_VALUE,
+                .action = SelectLevel
+            };
+        }
+
+        array_push(items, item);
     }
 
     page.items = items;
@@ -114,6 +169,8 @@ static void Init(void)
 
     levels_menu.pages = &page;
     levels_menu.num_pages = 1;
+
+    MN_BindMenu(&levels_menu);
 }
 
 void MN_LevelTableSetCallback(mn_leveltable_callback_t leveltable_callback)
@@ -121,21 +178,14 @@ void MN_LevelTableSetCallback(mn_leveltable_callback_t leveltable_callback)
     callback = leveltable_callback;
 }
 
-static void EnsureInit(void)
+void MN_LevelTableOpen(void)
 {
-    static boolean init;
-    if (!init)
-    {
-        Init();
-        MN_BindMenu(&levels_menu);
-        init = true;
-    }
+    MN_ContainerPushMenu(&levels_menu);
+    M_StartSound(sfx_mnuact);
 }
 
 const char *MN_LevelTableLevelTitle(int episode, int map)
 {
-    EnsureInit();
-
     if (!episode)
     {
         episode = 1;
@@ -145,21 +195,14 @@ const char *MN_LevelTableLevelTitle(int episode, int map)
         map = 1;
     }
 
-    for (int i = 0; i < array_size(levels); ++i)
+    array_foreach_type(level, levels, mn_level_t)
     {
-        if (levels[i].episode == episode && levels[i].map == map
-            && level_titles[i])
+        if (!level->is_episode && level->episode == episode
+            && level->map == map)
         {
-            return level_titles[i];
+            return level->name;
         }
     }
 
     return MapName(episode, map);
-}
-
-void MN_LevelTableOpen(void)
-{
-    EnsureInit();
-    MN_ContainerPushMenu(&levels_menu);
-    M_StartSound(sfx_mnuact);
 }

@@ -14,6 +14,8 @@
 #ifndef MN_LEVELTABLE_H
 #define MN_LEVELTABLE_H
 
+void MN_LevelTableInit(void);
+
 void MN_LevelTableOpen(void);
 
 const char *MN_LevelTableLevelTitle(int episode, int map);
