@@ -84,6 +84,7 @@ void I_MessageBox(const char *message, ...) PRINTF_ATTR(1, 2);
 void I_ErrorMsg(void);
 
 void *I_Realloc(void *ptr, size_t size);
+#define I_Malloc(size) I_Realloc(NULL, size)
 
 boolean I_GetMemoryValue(unsigned int offset, void *value, int size);
 

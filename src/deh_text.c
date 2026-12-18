@@ -31,6 +31,7 @@
 #include "doomstat.h"
 #include "doomtype.h"
 #include "i_printf.h"
+#include "i_system.h"
 #include "m_misc.h"
 
 // Strings for dehacked replacements of the startup banner
@@ -126,7 +127,8 @@ static int DEH_TextStart(deh_context_t *context, char *line)
 {
     int from_len, to_len;
 
-    if (sscanf(line, "Text %i %i", &from_len, &to_len) != 2)
+    if (sscanf(line, "Text %i %i", &from_len, &to_len) != 2
+        || from_len < 0 || to_len < 0)
     {
         DEH_Warning(context, "Parse error on section start");
         return 0;
@@ -146,8 +148,8 @@ static int DEH_TextStart(deh_context_t *context, char *line)
         return 0;
     }
 
-    char *from_text = malloc(from_len + 1);
-    char *to_text = malloc(to_len + 1);
+    char *from_text = I_Malloc(from_len + 1);
+    char *to_text = I_Malloc(to_len + 1);
 
     // read in the "from" text
     for (int i = 0; i < from_len; ++i)
