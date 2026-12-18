@@ -21,6 +21,7 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_game.h"
 #include "g_skillinfo.h"
 #include "g_umapinfo.h"
 #include "hu_chat.h"
