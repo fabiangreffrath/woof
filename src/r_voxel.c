@@ -65,6 +65,18 @@ struct Voxel
 
 static struct Voxel *** all_voxels;
 
+// Widest circumradius of any voxel frame of a sprite, for wide-sprite sector
+// association in r_things.c.
+static fixed_t * voxel_maxradius;
+
+fixed_t VX_SpriteRadius (int sprite)
+{
+	if (voxel_maxradius == NULL || (unsigned)sprite >= (unsigned)num_sprites)
+		return 0;
+
+	return voxel_maxradius[sprite];
+}
+
 #define VX_ITEM_ROTATION_ANGLE (4 * ANG1)
 
 static int vx_rotate_items = 1;
@@ -276,6 +288,9 @@ static boolean VX_Load (int spr, int frame)
 	if (v != NULL)
 		voxels_found = true;
 
+	if (v != NULL && v->circumradius > voxel_maxradius[spr])
+		voxel_maxradius[spr] = v->circumradius;
+
 	all_voxels[spr][frame] = v;
 
 	Z_Free (buf);
@@ -289,6 +304,8 @@ void VX_Init (void)
 	int spr, frame;
 
 	all_voxels = Z_Malloc(num_sprites * sizeof(*all_voxels), PU_STATIC, NULL);
+	voxel_maxradius = Z_Calloc(num_sprites, sizeof(*voxel_maxradius),
+	                           PU_STATIC, NULL);
 	for (spr = 0 ; spr < num_sprites ; spr++)
 	{
 		all_voxels[spr] = Z_Malloc (MAX_FRAMES * sizeof(**all_voxels),

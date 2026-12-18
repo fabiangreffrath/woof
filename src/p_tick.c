@@ -319,21 +319,11 @@ void P_SetTarget(mobj_t **mop, mobj_t *targ)
 
 static void P_RunThinkers (void)
 {
-  // [MT] Reset the sector -> wide-sprite mobj index for this tic and file each
-  // mobj into it right after its thinker ran.
-  R_ClearSectMobjs();
-
   for (currentthinker = thinkercap.next;
        currentthinker != &thinkercap;
        currentthinker = currentthinker->next)
     if (currentthinker->function.p1)
-      {
-        currentthinker->function.p1((mobj_t *)currentthinker);
-
-        // [MT] the thinker may have removed itself; only file live mobjs.
-        if (currentthinker->function.p1 == P_MobjThinker)
-          R_SortMobj((mobj_t *)currentthinker);
-      }
+      currentthinker->function.p1((mobj_t *)currentthinker);
 
   // [crispy] support MUSINFO lump (dynamic music changing)
   T_MusInfo();
@@ -377,43 +367,53 @@ static void P_FrozenTicker (void)
 // P_Ticker
 //
 
-void P_Ticker (void)
+void P_Ticker(void)
 {
-  int i;
+    // pause if in menu and at least one tic has been run
+    //
+    // killough 9/29/98: note that this ties in with basetic,
+    // since G_Ticker does the pausing during recording or
+    // playback, and compensates by incrementing basetic.
+    //
+    // All of this complicated mess is used to preserve demo sync.
 
-  // pause if in menu and at least one tic has been run
-  //
-  // killough 9/29/98: note that this ties in with basetic,
-  // since G_Ticker does the pausing during recording or
-  // playback, and compensates by incrementing basetic.
-  //
-  // All of this complicated mess is used to preserve demo sync.
+    if (paused
+        || (menuactive && (!demoplayback || menu_pause_demos) && !netgame
+            && players[consoleplayer].viewz != 1))
+    {
+        return;
+    }
 
-  if (paused || (menuactive && (!demoplayback || menu_pause_demos) && !netgame &&
-		 players[consoleplayer].viewz != 1))
-    return;
+    if (frozen_mode)
+    {
+        P_FrozenTicker();
+    }
+    else
+    {
+        P_MapStart();
 
-  if (frozen_mode)
-  {
-    P_FrozenTicker();
-  }
-  else
-  {
-  P_MapStart();
-  if (gamestate == GS_LEVEL)
-  {
-  for (i=0; i<MAXPLAYERS; i++)
-    if (playeringame[i])
-      P_PlayerThink(&players[i]);
-  }
+        if (gamestate == GS_LEVEL)
+        {
+            for (int i = 0; i < MAXPLAYERS; i++)
+            {
+                if (playeringame[i])
+                {
+                    P_PlayerThink(&players[i]);
+                }
+            }
+        }
 
-  P_RunThinkers();
-  P_UpdateSpecials();
-  P_RespawnSpecials();
-  P_MapEnd();
-  }
+        P_RunThinkers();
+        P_UpdateSpecials();
+        P_RespawnSpecials();
+        P_MapEnd();
+    }
 
-  leveltime++;                       // for par times
+    // [MT] A tic changed the world; the renderer rebuilds the wide-sprite
+    // sector index lazily before drawing the next frame.
+    R_InvalidateSectMobjs();
+
+    leveltime++; // for par times
 }
 
 //----------------------------------------------------------------------------

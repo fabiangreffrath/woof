@@ -1495,6 +1495,10 @@ void R_RenderPlayerView(player_t *player)
 
     R_EnsureContextStamps(contexts);
 
+    // [MT] Rebuild the wide-sprite sector index once for the finalized tic,
+    // on the main thread, before the worker contexts read it.
+    R_UpdateSectMobjs();
+
     if (contexts > 1)
     {
         if (render_loadbalancing)

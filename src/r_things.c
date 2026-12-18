@@ -991,13 +991,15 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
 // radius (p_map.c: P_CreateSecNodeList), far smaller than the sprite itself.
 //
 // The index must therefore file a mobj under every sector whose area its
-// sprite bounding box overlaps (radius = sprite maxradius). The sectors are
-// collected with a BSP bounding-box query, not by walking linedefs.
+// visual bounding box overlaps (radius = max(sprite maxradius, voxel
+// circumradius)). The sectors are collected with a BSP bounding-box query,
+// not by walking linedefs.
 //
-// We cache the overlapping sectors per mobj and rebuild a per-frame
-// sector -> mobj index on the main thread before the contexts are dispatched.
-// The cache is keyed by (x, y, sprite) - a pure function of the mobj's
-// position, its sprite and the level's geometry.
+// We cache the overlapping sectors per mobj and rebuild the sector -> mobj
+// index lazily in the renderer, after the simulation has finalized the tic
+// and before the contexts are dispatched. The cache is keyed by the mobj's
+// position (including the interpolation start), its sprite and the level's
+// geometry.
 //
 
 typedef struct
@@ -1006,18 +1008,20 @@ typedef struct
     int alloc;
     int *secs;
     fixed_t box_x, box_y;
+    fixed_t box_fromx, box_fromy;
     int box_sprite;
 } mobj_overlap_t;
 
 static mobj_overlap_t *overlap_cache = NULL;
 static int overlap_cache_size;
 
-// Sector -> wide-mobj index, rebuilt once per tic from the thinker pass.
+// Sector -> wide-mobj index, rebuilt on demand by R_UpdateSectMobjs().
 static int *sectmobj_head = NULL;      // [numsectors], -1 = empty
 static int sectmobj_head_alloc;
 static mobj_t **sectmobj_thing = NULL; // link pool
 static int *sectmobj_next = NULL;
 static int sectmobj_count, sectmobj_alloc;
+static boolean sectmobj_dirty = true;
 
 // The cache holds sector numbers of the current level; drop it whenever the
 // level (and with it the arena the indices belong to) is replaced.
@@ -1032,6 +1036,12 @@ void R_ResetOverlapCache(void)
     free(overlap_cache);
     overlap_cache = NULL;
     overlap_cache_size = 0;
+
+    free(sectmobj_head);
+    sectmobj_head = NULL;
+    sectmobj_head_alloc = 0;
+    sectmobj_count = 0;
+    sectmobj_dirty = true;
 }
 
 static mobj_overlap_t *OverlapOf(mobj_t *mobj)
@@ -1107,15 +1117,25 @@ static void R_AddOverlap(sector_t *sec)
 }
 
 //
-// File every sector whose area intersects the sprite bounding box. The BSP
-// query cannot miss a sector the way a linedef walk could: the node bounding
-// boxes are conservative, and every subsector the box reaches contributes its
-// sector. Duplicates and over-inclusive hits only cost a projection attempt,
-// which the per-context mobj stamp and the drawseg clipping take care of.
+// File every sector whose area intersects the visual bounding box swept from
+// the interpolation start to the current position. The BSP query cannot miss
+// a sector the way a linedef walk could: the node bounding boxes are
+// conservative, and every subsector the box reaches contributes its sector.
+// Duplicates and over-inclusive hits only cost a projection attempt, which the
+// per-context mobj stamp and the drawseg clipping take care of.
 //
-static void R_CollectOverlaps(mobj_t *mobj, mobj_overlap_t *entry)
+static fixed_t VisualRadius(int sprite)
 {
-    const fixed_t radius = sprites[mobj->sprite].maxradius;
+    const fixed_t sprite_radius = sprites[sprite].maxradius;
+    const fixed_t voxel_radius = VX_SpriteRadius(sprite);
+
+    return MAX(sprite_radius, voxel_radius);
+}
+
+static void R_CollectOverlaps(mobj_t *mobj, mobj_overlap_t *entry,
+                              fixed_t fromx, fixed_t fromy)
+{
+    const fixed_t radius = VisualRadius(mobj->sprite);
 
     entry->count = 0;
     overlap_entry = entry;
@@ -1129,10 +1149,10 @@ static void R_CollectOverlaps(mobj_t *mobj, mobj_overlap_t *entry)
         return;
     }
 
-    overlap_bbox[BOXTOP] = mobj->y + radius;
-    overlap_bbox[BOXBOTTOM] = mobj->y - radius;
-    overlap_bbox[BOXRIGHT] = mobj->x + radius;
-    overlap_bbox[BOXLEFT] = mobj->x - radius;
+    overlap_bbox[BOXTOP] = MAX(mobj->y, fromy) + radius;
+    overlap_bbox[BOXBOTTOM] = MIN(mobj->y, fromy) - radius;
+    overlap_bbox[BOXRIGHT] = MAX(mobj->x, fromx) + radius;
+    overlap_bbox[BOXLEFT] = MIN(mobj->x, fromx) - radius;
 
     overlap_stack_count = 0;
     R_PushOverlapNode(numnodes - 1);
@@ -1163,12 +1183,17 @@ static void R_CollectOverlaps(mobj_t *mobj, mobj_overlap_t *entry)
 }
 
 //
-// [MT] Sector -> wide-mobj index. Rebuilt once per tic from the thinker pass.
+// [MT] Sector -> wide-mobj index, rebuilt on demand by the renderer.
 //
 
-// Reset the index for the coming tic. Called from P_RunThinkers().
-void R_ClearSectMobjs(void)
+static void R_ClearSectMobjs(void)
 {
+    if (numsectors <= 0)
+    {
+        sectmobj_count = 0;
+        return;
+    }
+
     if (sectmobj_head_alloc < numsectors)
     {
         sectmobj_head = I_Realloc(sectmobj_head,
@@ -1180,10 +1205,10 @@ void R_ClearSectMobjs(void)
     sectmobj_count = 0;
 }
 
-// [MT] File one mobj under the sectors its sprite bounding box overlaps, so a
-// wide sprite is still projected in a slab whose BSP traversal never reaches
-// its own subsector.
-void R_SortMobj(mobj_t *mobj)
+// File one mobj under the sectors its visual bounding box overlaps, so a
+// wide sprite/voxel is still projected in a slab whose BSP traversal never
+// reaches its own subsector.
+static void R_SortMobj(mobj_t *mobj)
 {
     if ((unsigned)mobj->sprite >= (unsigned)num_sprites)
     {
@@ -1197,15 +1222,26 @@ void R_SortMobj(mobj_t *mobj)
         return;
     }
 
-    // Only sprites wider than the mobj's physical radius need this; the rest
-    // are already covered by sec->thinglist + sec->touching_thinglist.
-    if (sprites[mobj->sprite].maxradius <= mobj->radius)
+    // Only things whose visual extent exceeds the mobj's physical radius need
+    // this; the rest are already covered by sec->thinglist +
+    // sec->touching_thinglist.
+    if (VisualRadius(mobj->sprite) <= mobj->radius)
     {
         return;
     }
 
+    // R_ProjectSprite() interpolates from oldx/oldy while a tic is in
+    // progress; cover the whole swept bounding box.
+    fixed_t fromx = mobj->x;
+    fixed_t fromy = mobj->y;
+    if (uncapped && mobj->interp == true && leveltime > oldleveltime)
+    {
+        fromx = mobj->oldx;
+        fromy = mobj->oldy;
+    }
+
     // Recollect only when the mobj moved or changed sprite: the sector list
-    // is a pure function of (x, y, sprite) and the level's geometry.
+    // is a pure function of the swept box, the sprite and the level geometry.
     mobj_overlap_t *entry = OverlapOf(mobj);
 
     if (entry == NULL)
@@ -1214,12 +1250,15 @@ void R_SortMobj(mobj_t *mobj)
     }
 
     if (entry->count == 0 || entry->box_sprite != mobj->sprite
-        || entry->box_x != mobj->x || entry->box_y != mobj->y)
+        || entry->box_x != mobj->x || entry->box_y != mobj->y
+        || entry->box_fromx != fromx || entry->box_fromy != fromy)
     {
-        R_CollectOverlaps(mobj, entry);
+        R_CollectOverlaps(mobj, entry, fromx, fromy);
         entry->box_sprite = mobj->sprite;
         entry->box_x = mobj->x;
         entry->box_y = mobj->y;
+        entry->box_fromx = fromx;
+        entry->box_fromy = fromy;
     }
 
     for (int k = 0; k < entry->count; k++)
@@ -1238,6 +1277,42 @@ void R_SortMobj(mobj_t *mobj)
         sectmobj_thing[sectmobj_count] = mobj;
         sectmobj_next[sectmobj_count] = sectmobj_head[sec];
         sectmobj_head[sec] = sectmobj_count++;
+    }
+}
+
+// Mark the sector -> wide-mobj index stale. Called after a simulated tic and
+// whenever the thinkers arena is restored or replaced.
+void R_InvalidateSectMobjs(void)
+{
+    sectmobj_dirty = true;
+}
+
+// Rebuild the index once per finalized tic, on the main thread before the
+// render contexts are dispatched. Going through the thinker list here keeps
+// renderer state out of P_RunThinkers() and reads the final positions of the
+// pass, including mobjs moved or spawned after their own thinker ran.
+void R_UpdateSectMobjs(void)
+{
+    if (!sectmobj_dirty)
+    {
+        return;
+    }
+
+    sectmobj_dirty = false;
+
+    R_ClearSectMobjs();
+
+    if (numsectors <= 0)
+    {
+        return;
+    }
+
+    for (thinker_t *th = thinkercap.next; th != &thinkercap; th = th->next)
+    {
+        if (th->function.p1 == P_MobjThinker)
+        {
+            R_SortMobj((mobj_t *)th);
+        }
     }
 }
 

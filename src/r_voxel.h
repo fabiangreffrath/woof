@@ -16,10 +16,14 @@
 #define __R_VOXEL__
 
 #include "doomtype.h"
+#include "m_fixed.h"
 
 void VX_Init (void);
 
 void VX_ClearVoxels (void);
+
+// Widest circumradius of a sprite's voxel frames, or 0 when it has none.
+fixed_t VX_SpriteRadius (int sprite);
 
 struct mobj_s;
 boolean VX_ProjectVoxel(struct mobj_s *thing, int lightlevel_override);
