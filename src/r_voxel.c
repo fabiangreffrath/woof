@@ -381,6 +381,12 @@ static int64_t vx_context_hist[MAX_RENDER_CONTEXTS][VX_BUDGET_BUCKETS];
 // frame.
 void VX_UpdateBudget (int contexts)
 {
+	if (! STRICTMODE(voxels_rendering))
+	{
+		vx_budget_dist = VX_MAX_DIST;
+		return;
+	}
+
 	int64_t cost[VX_BUDGET_BUCKETS] = {0};
 	int64_t total_cost = 0;
 
@@ -398,12 +404,6 @@ void VX_UpdateBudget (int contexts)
 	for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
 	{
 		total_cost += cost[i];
-	}
-
-	if (! STRICTMODE(voxels_rendering))
-	{
-		vx_budget_dist = VX_MAX_DIST;
-		return;
 	}
 
 	const int64_t budget_cells = voxel_budget_cells * 1000;
