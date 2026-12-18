@@ -607,9 +607,7 @@ static void UpdateRate(sbe_widget_t *widget, player_t *player)
     if (VX_Enabled())
     {
         static char line2[80];
-        M_snprintf(line2, sizeof(line2), "%s Voxels %4d  %dK dist %d",
-                   xlat[CR_GRAY].str, rendered_voxels,
-                   (int)(VX_GetBudgetCost() / 1000), VX_GetBudgetDist());
+        M_snprintf(line2, sizeof(line2), GRAY_S " Voxels %4d", rendered_voxels);
         ST_AddLine(widget, line2);
     }
 }

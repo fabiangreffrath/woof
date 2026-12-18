@@ -371,8 +371,6 @@ static int voxel_budget_cells = 1000; // * 1000
 
 static fixed_t vx_budget_dist = VX_MAX_DIST;
 
-static int64_t vx_budget_cost;
-
 // Projected voxel work charged by VX_ProjectVoxel, one row per render
 // context. The rows are merged on the main thread after R_JobsFlush().
 static int64_t vx_context_hist[MAX_RENDER_CONTEXTS][VX_BUDGET_BUCKETS];
@@ -402,12 +400,9 @@ void VX_UpdateBudget (int contexts)
 		total_cost += cost[i];
 	}
 
-	vx_budget_cost = total_cost;
-
 	if (! STRICTMODE(voxels_rendering))
 	{
 		vx_budget_dist = VX_MAX_DIST;
-		vx_budget_cost = 0;
 		return;
 	}
 
@@ -442,16 +437,6 @@ void VX_UpdateBudget (int contexts)
 		// not oscillate around the budget boundary.
 		vx_budget_dist = MIN (desired, vx_budget_dist + VX_BUDGET_STEP);
 	}
-}
-
-int VX_GetBudgetDist (void)
-{
-	return vx_budget_dist >> FRACBITS;
-}
-
-int64_t VX_GetBudgetCost (void)
-{
-	return vx_budget_cost;
 }
 
 boolean VX_Enabled (void)

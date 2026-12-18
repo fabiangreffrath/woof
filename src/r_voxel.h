@@ -30,9 +30,6 @@ void VX_DrawVoxel (struct vissprite_s * vis);
 void VX_UpdateBudget (int contexts);
 
 boolean VX_Enabled (void);
-// Diagnostics of the last VX_UpdateBudget(), for the render stats widget.
-int VX_GetBudgetDist (void);
-int64_t VX_GetBudgetCost (void);
 
 void VX_BindVoxelVariables (void);
 
