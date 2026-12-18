@@ -20,7 +20,7 @@ void MN_LevelTableOpen(void);
 
 const char *MN_LevelTableLevelTitle(int episode, int map);
 
-typedef void (*mn_leveltable_callback_t)(int map, int episode);
+typedef void (*mn_leveltable_callback_t)(int episode, int map);
 
 void MN_LevelTableSetCallback(mn_leveltable_callback_t leveltable_callback);
 

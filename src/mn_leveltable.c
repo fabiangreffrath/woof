@@ -50,17 +50,18 @@ static mn_leveltable_callback_t callback;
 
 static void SelectLevel(void)
 {
-    const int i = MN_ContainerHighlightedIndex(&levels_menu);
+    const mn_level_t *level =
+        &levels[MN_ContainerHighlightedIndex(&levels_menu)];
 
     if (callback)
     {
-        callback(levels[i].map, levels[i].episode);
+        callback(level->episode, level->map);
         MN_ContainerPopMenu();
         M_StartSound(sfx_mnuopn);
     }
     else
     {
-        G_DeferedInitNew(gameskill, levels[i].episode, levels[i].map);
+        G_DeferedInitNew(gameskill, level->episode, level->map);
         MN_CloseMenu();
     }
 }
@@ -143,7 +144,7 @@ void MN_LevelTableInit(void)
 
         char buf[256];
         M_snprintf(buf, sizeof(buf), "%s", level->name);
-        MN_TruncateText(buf, 300);
+        MN_TruncateText(buf, 250);
         const char *label = M_StringDuplicate(buf);
 
         if (level->is_episode)

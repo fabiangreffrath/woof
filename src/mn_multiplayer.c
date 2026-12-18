@@ -441,10 +441,10 @@ void MN_MultiplayerUpdateMonsters(void)
     MN_DisableItem(mp_nomonsters, "fastparm", "respawnparm");
 }
 
-static void MultiplayerCallback(int map, int episode)
+static void MultiplayerCallback(int episode, int map)
 {
-    mp_map = map;
     mp_episode = episode;
+    mp_map = map;
 }
 
 void MN_MultiplayerSelectLevel(void)

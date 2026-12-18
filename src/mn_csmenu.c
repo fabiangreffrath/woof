@@ -71,10 +71,10 @@ void MN_CSMenuStartGame(void)
     M_ChooseSkill(num_og_skills, csmenu_map, csmenu_episode);
 }
 
-static void CSMenuCallback(int map, int episode)
+static void CSMenuCallback(int episode, int map)
 {
-    csmenu_map = map;
     csmenu_episode = episode;
+    csmenu_map = map;
 }
 
 void MN_CSMenuSelectLevel(void)
