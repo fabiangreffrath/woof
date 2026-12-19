@@ -1235,6 +1235,29 @@ static boolean ActionRespond(mn_item_t *item, menu_action_t action, int ch)
 // Wide Button Item
 //---------------------------------------------------------------------------
 
+static mn_item_part_t WideButtonPartAt(const mn_item_t *item, int mouse_x,
+                                       int mouse_y)
+{
+    const mn_menu_t *menu = MN_ContainerCurrentMenu();
+    const mn_page_t *page = &menu->pages[menu->page];
+    const int top = menu->viewport.y + item->rect.y - page->scroll;
+
+    if (mouse_y < top + MN_SPC_ITEM)
+    {
+        return MN_PART_LABEL;
+    }
+
+    const int offset = MN_GetPixelWidth("  ") + 2 * MN_PAD;
+    const int value_x = menu->viewport.x + offset;
+
+    if (mouse_x - video.deltaw < value_x)
+    {
+        return MN_PART_LABEL;
+    }
+
+    return MN_PART_VALUE;
+}
+
 static void WideButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
     const int value_y = ctx->y + MN_SPC_ITEM;
@@ -1260,7 +1283,9 @@ static void WideButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
         MN_TruncateText(buffer, text_w);
 
         byte *cr = ctx->disabled ? cr_dark
-                   : (ctx->selected || ctx->hover_part == MN_PART_LABEL)
+                   : (ctx->active || ctx->press_part == MN_PART_VALUE)
+                       ? xlat[CR_GRAY].table
+                   : (ctx->selected || ctx->hover_part == MN_PART_VALUE)
                        ? xlat[CR_BRIGHT].table
                        : NULL;
 
@@ -1276,15 +1301,6 @@ static void WideButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
         V_DrawPatchTranslatedTwice(icon_x, icon_y, patch,
                                    xlat[CR_GREEN].table, cr);
-    }
-
-    if (ctx->selected)
-    {
-        byte *cr_cursor = whichSkull ? xlat[CR_BRIGHT].table
-                                     : xlat[CR_NONE].table;
-        const int y = value_y + lroundf((MN_SPC_ITEM - mn_fnt_h) * 0.5f);
-
-        MN_DrawStringCR(ctx->x - 8, y, cr_cursor, NULL, ">");
     }
 }
 
@@ -1552,7 +1568,9 @@ static const mn_item_ops_t slider_ops = {SliderDraw, SliderRespond,
                                          .click = SliderClick,
                                          .part_at = SliderPartAt};
 static const mn_item_ops_t action_ops = {ActionDraw, ActionRespond};
-static const mn_item_ops_t wide_button_ops = {WideButtonDraw, WideButtonRespond};
+static const mn_item_ops_t wide_button_ops = {WideButtonDraw,
+                                              WideButtonRespond,
+                                              .part_at = WideButtonPartAt};
 static const mn_item_ops_t input_ops = {InputDraw, InputRespond,
                                         .click = InputClick,
                                         .part_at = InputPartAt};
@@ -2356,10 +2374,6 @@ void MN_OptionsInit(void)
     UpdateWeaponSlotItems();
     MN_UpdateBackKeyString();
 
-    MN_CSMenuInit();
-    MN_MultiplayerInit();
-    MN_LevelTableInit();
-
     MN_SetHUFontKerning();
     mn_fnt_h = MN_StringHeight("A");
     mn_gray = V_GetNearestColor(PAL_GLOBAL, 108, 108, 108);
@@ -2369,6 +2383,10 @@ void MN_OptionsInit(void)
     mn_darker_gray = V_GetNearestColor(PAL_GLOBAL, 32, 32, 32);
 
     resolution_scale = I_GetResolutionScaleIndex();
+
+    MN_CSMenuInit();
+    MN_MultiplayerInit();
+    MN_LevelTableInit();
 }
 
 //---------------------------------------------------------------------------

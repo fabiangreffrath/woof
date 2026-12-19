@@ -21,7 +21,7 @@ static const char *skill_strings[] = {
 };
 
 static mn_item_t csmenu_items[] = {
-    {.label = "Skill Level",
+    {.label = "Skill",
      .cfg = "csmenu_skill",
      .type = ItemType_Choice,
      .choices = skill_strings,
@@ -29,6 +29,10 @@ static mn_item_t csmenu_items[] = {
      .choice_size = MN_CHOICE_SIZE + 6,
      .offset = 6 * 8,
      .action = MN_CSmenuSelectSkillLevel},
+    {.label = "Level Select",
+     .type = ItemType_WideButton,
+     .get_selection = MN_CSMenuGetLevelLabel,
+     .action = MN_CSMenuSelectLevel},
     MN_TOGGLE("Half damage", "csmenu.halfplayerdamage", NULL),
     MN_TOGGLE("Double ammo", "csmenu.doubleammo", NULL),
     MN_TOGGLE("Fast monsters", "csmenu.fastparm", NULL),
@@ -37,10 +41,6 @@ static mn_item_t csmenu_items[] = {
     MN_TOGGLE("No monsters", "csmenu.nomonsters", NULL),
     MN_TOGGLE("Co-op spawns", "csmenu.coopspawns", NULL),
     MN_TOGGLE("Pistol start", "csmenu.pistolstart", NULL),
-    {.label = "Select Level",
-     .type = ItemType_WideButton,
-     .get_selection = MN_CSMenuGetLevelLabel,
-     .action = MN_CSMenuSelectLevel},
     {.label = "Start Game",
      .type = ItemType_Action,
      .flags = MN_ITEM_CENTER | MN_ITEM_HIDE_VALUE,

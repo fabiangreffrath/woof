@@ -40,7 +40,7 @@ typedef struct
 static mn_level_t *levels;
 
 static mn_menu_t levels_menu = {
-    .title_text = "Levels",
+    .title_text = "Level Select",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W | MN_MENU_CENTER_H,
     .layout = MN_LAYOUT,
@@ -57,7 +57,7 @@ static void SelectLevel(void)
     {
         callback(level->episode, level->map);
         MN_ContainerPopMenu();
-        M_StartSound(sfx_mnuopn);
+        M_StartSound(sfx_mnuact);
     }
     else
     {

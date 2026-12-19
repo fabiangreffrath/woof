@@ -400,7 +400,7 @@ static void LayoutTabs(mn_menu_t *menu)
 static void LayoutMenu(mn_menu_t *menu)
 {
     const int top = 28;
-    const int height = SCREENHEIGHT - top - 18;
+    const int height = SCREENHEIGHT - top - 20;
 
     // Coordinates are logical: the whole widescreen width is available,
     // with the non-widescreen part centered by video.deltaw.
@@ -1745,9 +1745,13 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         const int label_edge =
             item->draw_value_x - (item->type == ItemType_Slider ? MN_PAD : 0);
 
-        if (!item->gathering && HasValueColumn(item)
-            && !item->offset
-            && last_mouse_x < label_edge + video.deltaw)
+        const boolean label_click =
+            item->type == ItemType_WideButton
+                ? menu->hover_part == MN_PART_LABEL
+                : (HasValueColumn(item) && !item->offset
+                   && last_mouse_x < label_edge + video.deltaw);
+
+        if (!item->gathering && label_click)
         {
             CancelActiveItem(menu);
             return MN_CONTAINER_HANDLED;
@@ -1956,7 +1960,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
     }
 
-    if (ctx->selected && item->type != ItemType_WideButton)
+    if (ctx->selected && item->type)
     {
         if (item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD))
         {
