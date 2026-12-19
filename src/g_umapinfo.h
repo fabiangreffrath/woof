@@ -47,6 +47,7 @@ typedef struct
 typedef struct mapentry_s
 {
     char *mapname;
+    char *episodename;
     char *levelname;
     char *label;
     char *intertext;

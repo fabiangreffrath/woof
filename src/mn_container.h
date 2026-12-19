@@ -50,6 +50,7 @@ typedef enum
     ItemType_SubMenu,
     ItemType_Skip,
     ItemType_SaveSlot,
+    ItemType_WideButton,
 } mn_item_type_t;
 
 typedef enum
@@ -92,8 +93,8 @@ typedef struct
     int value_x;
     int mouse_x;
     int color;
-    mn_item_part_t hover_part;
-    mn_item_part_t press_part;
+    int hover_part;
+    int press_part;
     boolean selected;
     boolean active;
     boolean disabled;
@@ -119,6 +120,7 @@ struct mn_item_s
     const char *cfg;
     mn_item_type_t type;
     void (*get_choices)(mn_item_t *item);
+    void (*get_selection)(mn_item_t *item);
     const char **choices;
     int num_choices;
     union
@@ -146,6 +148,7 @@ struct mn_item_s
 
     // Runtime part.
     struct default_s *def;
+    const char *label_text;
     const mn_item_ops_t *ops;
     mrect_t rect;
     int height;
@@ -328,7 +331,6 @@ void MN_ContainerRelayout(void);
 
 void MN_ContainerConfirm(const char *text, void (*action)(void));
 void MN_ContainerEnsureVisible(mn_item_t *item);
-void MN_ContainerRefresh(void);
 void MN_ContainerEndEdit(void);
 void MN_ContainerBeginEdit(mn_item_t *item);
 

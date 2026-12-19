@@ -14,8 +14,10 @@
 #include "doomtype.h"
 #include "g_skillinfo.h"
 #include "m_config.h"
+#include "m_misc.h"
 #include "mn_container.h"
 #include "mn_defs.h"
+#include "mn_leveltable.h"
 #include "mn_options.h"
 #include "mn_csmenu.h"
 
@@ -23,15 +25,19 @@ boolean csmenu_skill;
 
 csmenu_t csmenu;
 
+static int csmenu_map, csmenu_episode;
+
 void MN_CSMenuOpen(void)
 {
     MN_BindMenu(&csmenu_menu);
     MN_ContainerOpen(&csmenu_menu);
 }
 
-void M_InitCustomSkill(void)
+void MN_CSMenuInit(void)
 {
     csmenu_skill = sk_medium;
+    csmenu_map = 1;
+    csmenu_episode = 1;
 }
 
 void MN_CSmenuSelectSkillLevel(void)
@@ -62,7 +68,28 @@ void MN_CSmenuSelectSkillLevel(void)
 void MN_CSMenuStartGame(void)
 {
     G_UpdateCustomSkill(num_og_skills);
-    M_ChooseSkill(num_og_skills);
+    M_ChooseSkill(num_og_skills, csmenu_map, csmenu_episode);
+}
+
+static void CSMenuCallback(int episode, int map)
+{
+    csmenu_episode = episode;
+    csmenu_map = map;
+}
+
+void MN_CSMenuSelectLevel(void)
+{
+    MN_LevelTableSetCallback(CSMenuCallback);
+    MN_LevelTableOpen();
+}
+
+void MN_CSMenuGetLevelLabel(mn_item_t *item)
+{
+    MN_LevelTableSetCallback(CSMenuCallback);
+    static char level_label[128];
+    M_snprintf(level_label, sizeof(level_label), "%s",
+               MN_LevelTableLevelTitle(csmenu_episode, csmenu_map));
+    item->label_text = level_label;
 }
 
 void MN_BindCSMenuVariables(void)

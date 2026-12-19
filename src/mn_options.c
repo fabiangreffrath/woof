@@ -39,12 +39,15 @@
 #include "m_input.h"
 #include "m_misc.h"
 #include "mn_container.h"
+#include "mn_csmenu.h"
 #include "mn_defs.h"
 #include "mn_font.h"
+#include "mn_leveltable.h"
 #include "mn_menu.h"
 #include "mn_multiplayer.h"
 #include "mn_options.h"
 #include "p_mobj.h"
+#include "r_defs.h"
 #include "r_main.h"
 #include "s_sound.h"
 #include "sounds.h"
@@ -147,7 +150,7 @@ static void OptionSetValueF(mn_item_t *item, double value)
     MN_ContainerItemChanged(item);
 }
 
-static byte *ValueColor(const mn_draw_ctx_t *ctx, mn_item_part_t part)
+static byte *ValueColor(const mn_draw_ctx_t *ctx, int part)
 {
     if (ctx->disabled)
     {
@@ -1055,8 +1058,6 @@ static void DrawThermo(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const double min = is_float ? ItemMinF(item) : ItemMin(item);
     const double max = is_float ? ItemMaxF(item) : ItemMax(item);
     byte *cr = ctx->disabled ? cr_dark
-               : (ctx->press_part == MN_PART_SLIDER_BAR)
-                   ? xlat[CR_GRAY].table
                : (ctx->selected || ctx->active
                   || ctx->hover_part == MN_PART_SLIDER_BAR)
                    ? xlat[CR_BRIGHT].table
@@ -1207,11 +1208,10 @@ static void ActionDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     
     y += lroundf((item->height - mn_fnt_h) * 0.5f);
 
-    byte *cr = ctx->disabled                        ? cr_dark
-               : (ctx->press_part == MN_PART_LABEL)  ? xlat[CR_GRAY].table
+    byte *cr = ctx->disabled                           ? cr_dark
                : (ctx->selected
                   || ctx->hover_part == MN_PART_LABEL) ? xlat[CR_BRIGHT].table
-                                                        : xlat[CR_NONE].table;
+                                                       : xlat[CR_NONE].table;
 
     MN_DrawStringCR(x, y, cr, NULL, " . . .");
 }
@@ -1229,6 +1229,100 @@ static boolean ActionRespond(mn_item_t *item, menu_action_t action, int ch)
     }
 
     return false;
+}
+
+//---------------------------------------------------------------------------
+// Wide Button Item
+//---------------------------------------------------------------------------
+
+static mn_item_part_t WideButtonPartAt(const mn_item_t *item, int mouse_x,
+                                       int mouse_y)
+{
+    const mn_menu_t *menu = MN_ContainerCurrentMenu();
+    const mn_page_t *page = &menu->pages[menu->page];
+    const int top = menu->viewport.y + item->rect.y - page->scroll;
+
+    if (mouse_y < top + MN_SPC_ITEM)
+    {
+        return MN_PART_LABEL;
+    }
+
+    const int offset = MN_GetPixelWidth("  ") + 2 * MN_PAD;
+    const int value_x = menu->viewport.x + offset;
+
+    if (mouse_x - video.deltaw < value_x)
+    {
+        return MN_PART_LABEL;
+    }
+
+    return MN_PART_VALUE;
+}
+
+static void WideButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
+{
+    const int value_y = ctx->y + MN_SPC_ITEM;
+    const int offset = MN_GetPixelWidth("  ") + 2 * MN_PAD;
+    const int value_w = ctx->w - offset;
+    const int value_x = ctx->x + offset;
+
+    V_ShadeRect(video.deltaw + value_x, value_y, value_w, MN_SPC_ITEM, 90);
+
+    const char *text = item->label_text ? item->label_text : item->label;
+
+    if (text)
+    {
+        const patch_t *patch = V_CachePatchNum(
+            W_CheckNumForLongName("ui/menu/pop_up.png"), PU_CACHE);
+        const int icon_w = SHORT(patch->width);
+
+        char buffer[256];
+
+        M_snprintf(buffer, sizeof(buffer), "%s", text);
+
+        const int text_w = value_w - icon_w - 4 * MN_PAD;
+        MN_TruncateText(buffer, text_w);
+
+        byte *cr = ctx->disabled ? cr_dark
+                   : (ctx->active || ctx->press_part == MN_PART_VALUE)
+                       ? xlat[CR_GRAY].table
+                   : (ctx->selected || ctx->hover_part == MN_PART_VALUE)
+                       ? xlat[CR_BRIGHT].table
+                       : NULL;
+
+        const int x =
+            value_x + 2 * MN_PAD + (text_w - MN_GetPixelWidth(buffer)) / 2;
+        const int y = value_y + lroundf((MN_SPC_ITEM - mn_fnt_h) * 0.5f);
+
+        MN_DrawStringCR(x, y, xlat[CR_GREEN].table, cr, buffer);
+
+        const int icon_x = ctx->x + ctx->w - icon_w - 2 * MN_PAD;
+        const int icon_y =
+            value_y + lroundf((MN_SPC_ITEM - SHORT(patch->height)) * 0.5f);
+
+        V_DrawPatchTranslatedTwice(icon_x, icon_y, patch,
+                                   xlat[CR_GREEN].table, cr);
+    }
+}
+
+static boolean WideButtonRespond(mn_item_t *item, menu_action_t action, int ch)
+{
+    if (!(action & MENU_ENTER))
+    {
+        return false;
+    }
+
+    if (item->get_selection)
+    {
+        item->get_selection(item);
+    }
+
+    if (item->action)
+    {
+        item->action();
+    }
+
+    MN_ContainerEndEdit();
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -1474,6 +1568,9 @@ static const mn_item_ops_t slider_ops = {SliderDraw, SliderRespond,
                                          .click = SliderClick,
                                          .part_at = SliderPartAt};
 static const mn_item_ops_t action_ops = {ActionDraw, ActionRespond};
+static const mn_item_ops_t wide_button_ops = {WideButtonDraw,
+                                              WideButtonRespond,
+                                              .part_at = WideButtonPartAt};
 static const mn_item_ops_t input_ops = {InputDraw, InputRespond,
                                         .click = InputClick,
                                         .part_at = InputPartAt};
@@ -1488,6 +1585,7 @@ static void BindItem(mn_item_t *item)
     item->gather_count = 0;
     item->gather[0] = '\0';
     item->action_pending = false;
+    item->label_text = item->label;
 
     switch (item->type)
     {
@@ -1509,6 +1607,9 @@ static void BindItem(mn_item_t *item)
         case ItemType_Action:
         case ItemType_SubMenu:
             item->ops = &action_ops;
+            break;
+        case ItemType_WideButton:
+            item->ops = &wide_button_ops;
             break;
         case ItemType_Input:
             item->ops = &input_ops;
@@ -1534,6 +1635,11 @@ static void BindItem(mn_item_t *item)
     if (item->get_choices)
     {
         item->get_choices(item);
+    }
+
+    if (item->get_selection)
+    {
+        item->get_selection(item);
     }
 }
 
@@ -2266,7 +2372,6 @@ void MN_OptionsInit(void)
     MN_OptionsResetHudLayout();
     MN_OptionsUpdateStatsFormatItem();
     UpdateWeaponSlotItems();
-    MN_MultiplayerInit();
     MN_UpdateBackKeyString();
 
     MN_SetHUFontKerning();
@@ -2278,6 +2383,10 @@ void MN_OptionsInit(void)
     mn_darker_gray = V_GetNearestColor(PAL_GLOBAL, 32, 32, 32);
 
     resolution_scale = I_GetResolutionScaleIndex();
+
+    MN_CSMenuInit();
+    MN_MultiplayerInit();
+    MN_LevelTableInit();
 }
 
 //---------------------------------------------------------------------------

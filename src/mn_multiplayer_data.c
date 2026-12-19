@@ -34,14 +34,25 @@
 
 static const char *onoff_strings[] = {"On", "Off"};
 
-#define MN_TOGGLE_INV(lbl, key, desc) \
-    {.label = (lbl),                  \
-     .cfg = (key),                    \
-     .type = ItemType_Choice,         \
-     .choices = onoff_strings,        \
+#define MN_TOGGLE_INV(lbl, key, desc)      \
+    {.label = (lbl),                       \
+     .cfg = (key),                         \
+     .type = ItemType_Choice,              \
+     .choices = onoff_strings,             \
      .num_choices = arrlen(onoff_strings), \
-     .choice_size = MN_CHOICE_SIZE,   \
-     .flags = MN_ITEM_INVERTED,       \
+     .choice_size = MN_CHOICE_SIZE,        \
+     .flags = MN_ITEM_INVERTED,            \
+     .description = (desc)}
+
+#define MN_TOGGLE_INV_ACT(lbl, key, act, desc) \
+    {.label = (lbl),                           \
+     .cfg = (key),                             \
+     .type = ItemType_Choice,                  \
+     .choices = onoff_strings,                 \
+     .num_choices = arrlen(onoff_strings),     \
+     .choice_size = MN_CHOICE_SIZE,            \
+     .flags = MN_ITEM_INVERTED,                \
+     .action = (act),                          \
      .description = (desc)}
 
 // The skill names follow the current IWAD, as the setup tool does.
@@ -125,26 +136,35 @@ static mn_item_t create_items[] = {
      .choice_size = MN_CHOICE_SIZE + 6,
      .offset = 6 * 8,
      .description = "Skill level for the new game."                       },
-    MN_NUM("Episode", "episode", NULL,
-           "Episode to start on (ignored for DOOM II and its add-ons)."),
-    MN_NUM("Level Warp", "map", NULL, "Map to start on."),
+    {.label = "Level Select",
+     .type = ItemType_WideButton,
+     .get_selection = MN_MultiplayerGetLevelLabel,
+     .action = MN_MultiplayerSelectLevel,
+     .description = "Level to start on."},
     MN_TITLE("Rules"),
-    MN_NUM("Time Limit", "timelimit", "min",
-           "Levels will end after this many minutes (0 = No limit)."),
-    MN_TOGGLE_INV("Monsters Enabled", "nomonsters",
-                  "Monsters Enabled\n\nSpawn monsters in the level."),
-    MN_TOGGLE("  Fast Monsters", "fastparm",
-              "Fast Monsters\n\nMonsters move and attack faster."),
-    MN_TOGGLE("  Respawning Monsters", "respawnparm",
-              "Respawning Monsters\n\nKilled monsters come back to life."),
+    MN_NUM(
+        "Time Limit", "timelimit", "min",
+        "Levels will end after this many minutes (0 = No limit)."),
+    MN_TOGGLE_INV_ACT(
+        "Monsters Enabled", "nomonsters", MN_MultiplayerUpdateMonsters,
+        "Monsters Enabled\n\nSpawn monsters in the level."),
+    MN_TOGGLE(
+        "  Fast", "fastparm",
+        "Fast Monsters\n\nMonsters move and attack faster."),
+    MN_TOGGLE(
+        "  Respawning", "respawnparm",
+        "Respawning Monsters\n\nKilled monsters come back to life."),
     MN_TITLE("Server"),
-    MN_TEXT("Server Name", "servername", MAXPLAYERNAME - 1,
-            "Server Name\n\nName shown in server lists."),
-    MN_TOGGLE_INV("Register", "privateserver",
-              "Register with Master Server\n\n"
-              "Make the server publicly visible on the Internet."),
-    MN_ACTION("Start Game", MP_CreateGame,
-              "Start a server with the currently loaded WADs."),
+    MN_TEXT(
+        "Server Name", "servername", MAXPLAYERNAME - 1,
+        "Server Name\n\nName shown in server lists."),
+    MN_TOGGLE_INV(
+        "Register", "privateserver",
+        "Register with Master Server\n\n"
+        "Make the server publicly visible on the Internet."),
+    MN_ACTION(
+        "Start Game", MP_CreateGame,
+        "Start a server with the currently loaded WADs."),
 };
 
 static mn_item_t join_items[] = {

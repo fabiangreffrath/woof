@@ -244,6 +244,8 @@ set(BASE_SOURCES
     ui/input_icons/mouse/wheel_right.png
     ui/input_icons/mouse/wheel_up.png
 
+    ui/menu/pop_up.png
+
     animated.lmp
     amapdef.json
     chexdeh.lmp

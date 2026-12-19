@@ -224,10 +224,24 @@ static void SnapScroll(mn_page_t *page)
     page->scroll_anim_target = page->scroll_target;
 }
 
+static void RefreshPageLabels(mn_page_t *page)
+{
+    for (int i = 0; i < page->num_items; ++i)
+    {
+        mn_item_t *item = &page->items[i];
+
+        if (item->get_selection)
+        {
+            item->get_selection(item);
+        }
+    }
+}
+
 static void RevealPage(mn_menu_t *menu, int page_index)
 {
     mn_page_t *page = &menu->pages[page_index];
 
+    RefreshPageLabels(page);
     EnsureValidSelection(menu, page_index);
 
     if (page->selected >= 0 && page->selected < page->num_items)
@@ -306,12 +320,19 @@ static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
 
         if (item->height == 0)
         {
-            item->height = MN_SPC_ITEM;
-
-            if (item->type == ItemType_Choice
-                && (item->flags & MN_ITEM_TWO_LINES))
+            if (item->type == ItemType_WideButton)
             {
-                item->height += MN_SPC;
+                item->height = 2 * MN_SPC_ITEM;
+            }
+            else
+            {
+                item->height = MN_SPC_ITEM;
+
+                if (item->type == ItemType_Choice
+                    && (item->flags & MN_ITEM_TWO_LINES))
+                {
+                    item->height += MN_SPC;
+                }
             }
         }
 
@@ -379,7 +400,7 @@ static void LayoutTabs(mn_menu_t *menu)
 static void LayoutMenu(mn_menu_t *menu)
 {
     const int top = 28;
-    const int height = SCREENHEIGHT - top - 32;
+    const int height = SCREENHEIGHT - top - 20;
 
     // Coordinates are logical: the whole widescreen width is available,
     // with the non-widescreen part centered by video.deltaw.
@@ -1724,9 +1745,13 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         const int label_edge =
             item->draw_value_x - (item->type == ItemType_Slider ? MN_PAD : 0);
 
-        if (!item->gathering && HasValueColumn(item)
-            && !item->offset
-            && last_mouse_x < label_edge + video.deltaw)
+        const boolean label_click =
+            item->type == ItemType_WideButton
+                ? menu->hover_part == MN_PART_LABEL
+                : (HasValueColumn(item) && !item->offset
+                   && last_mouse_x < label_edge + video.deltaw);
+
+        if (!item->gathering && label_click)
         {
             CancelActiveItem(menu);
             return MN_CONTAINER_HANDLED;
@@ -1921,7 +1946,9 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         {
             h = fon2_h;
         }
-        y += lroundf((item->height - h) * 0.5f);
+        const int row_h =
+            (item->type == ItemType_WideButton) ? MN_SPC_ITEM : item->height;
+        y += lroundf((row_h - h) * 0.5f);
     }
 
     if (fon2_h && (item->flags & MN_ITEM_BIG_FONT))
@@ -1933,7 +1960,7 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
         MN_DrawStringCR(label_x + 2 * MN_PAD, y, cr, NULL, item->label);
     }
 
-    if (ctx->selected)
+    if (ctx->selected && item->type)
     {
         if (item->flags & (MN_ITEM_SKULL | MN_ITEM_SKULL_SAVELOAD))
         {
@@ -2401,6 +2428,7 @@ static void DrawFooter(mn_menu_t *menu)
 
             case ItemType_Action:
             case ItemType_SubMenu:
+            case ItemType_WideButton:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
                 break;
 
@@ -2436,7 +2464,7 @@ static void DrawFooter(mn_menu_t *menu)
         menu->press_help = -1;
     }
 
-    const int y = SCREENHEIGHT - 18;
+    const int y = video.unscaledh - 14;
 
     if (text)
     {

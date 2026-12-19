@@ -88,7 +88,9 @@ const char *G_GetCurrentComplevelName(void);
 int G_GotoNextLevel(int *pEpi, int *pMap);
 int G_GotoPrevLevel(void);
 
-const char *G_GetLevelTitle(void);
+const char *G_GetLevelTitle(const struct mapentry_s *mapinfo,
+                            int episode, int map);
+const char *G_GetGameLevelTitle(void);
 
 void G_BindGameInputVariables(void);
 void G_BindGameVariables(void);
