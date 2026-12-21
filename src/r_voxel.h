@@ -41,6 +41,7 @@ struct vissprite_s;
 void VX_DrawVoxel (struct vissprite_s * vis);
 
 extern boolean voxels_rendering, default_voxels_rendering;
+extern boolean voxel_mipmapping;
 
 void VX_SetMaxDistForHeight(int height, int max_height);
 
