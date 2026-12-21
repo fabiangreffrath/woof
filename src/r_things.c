@@ -691,10 +691,6 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   fixed_t tr_x, tr_y, gxt, gyt, tz;
   fixed_t interpx, interpy, interpz, interpangle;
 
-  // andrewj: voxel support
-  if (VX_ProjectVoxel(thing, lightlevel_override))
-      return;
-
   // [AM] Interpolate between current and last position,
   //      if prudent.
   if (uncapped &&
@@ -720,6 +716,14 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   // transform the origin point
   tr_x = interpx - viewx;
   tr_y = interpy - viewy;
+
+  // andrewj: voxel support
+  if (STRICTMODE(voxels_rendering) &&
+      VX_ProjectVoxel(thing, lightlevel_override,
+                      interpx, interpy, interpz, interpangle, tr_x, tr_y))
+  {
+    return;
+  }
 
   gxt = FixedMul(tr_x,viewcos);
   gyt = -FixedMul(tr_y,viewsin);
