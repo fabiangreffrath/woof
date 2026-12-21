@@ -641,13 +641,9 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	fixed_t BR_x = BL_x + (xs * c);
 	fixed_t BR_y = BL_y + (xs * s);
 
-	// is it outside the view frustum?
-	if (! VX_CheckFrustum (TL_x, TL_y, BL_x, BL_y, BR_x, BR_y, TR_x, TR_y))
-		return true;
-
 	// compute minimum and maximum X coord
-	int x1 = viewwidth-1;
-	int x2 = 0;
+	int x1 = viewwidth;
+	int x2 = -1;
 
 	int i;
 	for (i = 0 ; i < 4 ; i++)
@@ -656,15 +652,19 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 		fixed_t cy = (i == 0) ? BL_y : (i == 1) ? BR_y : (i == 2) ? TL_y : TR_y;
 
 		// when any corner is behind the viewplane, expand to whole screen
-		if (cy < VX_MINZ)
+		if (cy < FRACUNIT)
 		{
+			// is it outside the view frustum?
+			if (! VX_CheckFrustum (TL_x, TL_y, BL_x, BL_y, BR_x, BR_y, TR_x, TR_y))
+				return true;
+
 			x1 = 0;
 			x2 = viewwidth - 1;
 			break;
 		}
 		else
 		{
-			fixed_t sx = centerxfrac + FixedMul (cx, FixedDiv (projection, cy));
+			int64_t sx = centerxfrac + FixedMul64 (cx, FixedDiv (projection, cy));
 
 			int isx = sx >> FRACBITS;
 
