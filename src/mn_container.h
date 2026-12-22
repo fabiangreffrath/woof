@@ -58,13 +58,12 @@ typedef enum
 {
     MN_ITEM_CENTER = (1u << 0),
     MN_ITEM_DEFER_ACTION = (1u << 1),
-    MN_ITEM_TWO_LINES = (1u << 2),
-    MN_ITEM_DRAW_CROSSHAIR = (1u << 3),
-    MN_ITEM_HIDE_VALUE = (1u << 4),
-    MN_ITEM_INVERTED = (1u << 5),
-    MN_ITEM_SKULL = (1u << 6),
-    MN_ITEM_SKULL_SAVELOAD = (1u << 7),
-    MN_ITEM_BIG_FONT = (1u << 8),
+    MN_ITEM_DRAW_CROSSHAIR = (1u << 2),
+    MN_ITEM_HIDE_VALUE = (1u << 3),
+    MN_ITEM_INVERTED = (1u << 4),
+    MN_ITEM_SKULL = (1u << 5),
+    MN_ITEM_SKULL_SAVELOAD = (1u << 6),
+    MN_ITEM_BIG_FONT = (1u << 7),
 } mn_item_flags_t;
 
 typedef struct mn_item_ops_s mn_item_ops_t;

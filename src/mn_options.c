@@ -611,10 +611,10 @@ static boolean TextInput(mn_item_t *item, const struct event_s *ev,
 enum
 {
     CHOICE_ARROW_BG_W = 16,
-    CHOICE_PADDING = 2,
+    CHOICE_PADDING = 4,
     // Arrow hit area: the arrow background plus the padding on its inner side.
     CHOICE_ARROW_HIT_W = CHOICE_ARROW_BG_W + CHOICE_PADDING,
-    CHOICE_SEG_W = 4,
+    CHOICE_SEG_W = 2,
     CHOICE_SEG_MAX_W = 24,
     CHOICE_SEG_GAP = 2,
     CHOICE_MIN_VISIBLE = 2,
@@ -629,7 +629,6 @@ typedef struct
     int bar_x;
     int bar_w;
     int seg_w;
-    int seg_extra;
     int visible;
     int min;
 } choice_layout_t;
@@ -649,8 +648,8 @@ static choice_layout_t ChoiceLayoutWith(const mn_item_t *item, int x,
     l.text_w = text_w;
     l.visible = CLAMP(num_choices, 1, CHOICE_MAX_VISIBLE);
 
-    // Fill the whole text area with segments, keeping each at least
-    // CHOICE_SEG_W wide. Shrink the number of segments.
+    // Fill the text area with equal-width segments (at least
+    // CHOICE_SEG_W wide). Shrink the number of segments until they fit.
     while (l.visible > 1
            && l.visible * CHOICE_SEG_W + (l.visible - 1) * CHOICE_SEG_GAP
                   > l.text_w)
@@ -663,8 +662,7 @@ static choice_layout_t ChoiceLayoutWith(const mn_item_t *item, int x,
                              l.visible * CHOICE_SEG_MAX_W);
 
     l.seg_w = usable / l.visible;
-    l.seg_extra = usable % l.visible;
-    l.bar_w = usable + gaps;
+    l.bar_w = l.seg_w * l.visible + gaps;
 
     l.x = x;
     l.text_x = l.x + CHOICE_ARROW_HIT_W;
@@ -759,53 +757,14 @@ static void ChoiceDrawText(const mn_item_t *item, const choice_layout_t *l,
                            int y, const char *text, byte *cr)
 {
     char buffer[256];
-
     M_snprintf(buffer, sizeof(buffer), "%s", text);
+    MN_TruncateText(buffer, l->text_w);
 
-    if (!(item->flags & MN_ITEM_TWO_LINES))
-    {
-        MN_TruncateText(buffer, l->text_w);
-        const int single_y = lroundf((item->height - MN_PAD - mn_fnt_h) * 0.5f);
-        y += MAX(0, single_y);
-        MN_DrawStringCR(
-            l->text_x + (l->text_w - MN_GetPixelWidth(buffer)) / 2, y,
-            xlat[CR_GREEN].table, cr, buffer);
-        return;
-    }
-
-    const int num_lines = MN_WrapText(buffer, l->text_w);
-    const int draw_lines = MIN(num_lines, 2);
-    int start = 0;
-
-    const int multiple_y =
-        lroundf((item->height - MN_PAD - draw_lines * mn_fnt_h) * 0.5f);
-    y += MAX(0, multiple_y);
-
-    for (int i = 0; i < draw_lines && buffer[start]; ++i)
-    {
-        int end = start;
-
-        while (buffer[end] && buffer[end] != '\n')
-        {
-            end++;
-        }
-
-        const char saved = buffer[end];
-        buffer[end] = '\0';
-        MN_TruncateText(buffer + start, l->text_w);
-        MN_DrawStringCR(
-            l->text_x + (l->text_w - MN_GetPixelWidth(buffer + start)) / 2, y,
-            xlat[CR_GREEN].table, cr, buffer + start);
-        buffer[end] = saved;
-
-        if (!saved)
-        {
-            break;
-        }
-
-        y += MN_SPC;
-        start = end + 1;
-    }
+    const int single_y = lroundf((item->height - MN_PAD - mn_fnt_h) * 0.5f);
+    y += MAX(0, single_y);
+    MN_DrawStringCR(
+        l->text_x + (l->text_w - MN_GetPixelWidth(buffer)) / 2, y,
+        xlat[CR_GREEN].table, cr, buffer);
 }
 
 static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
@@ -818,8 +777,7 @@ static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
 
     if (shade_bg)
     {
-        V_ShadeRect(video.deltaw + bg_x + 1, bg_y, CHOICE_ARROW_BG_W - 2, bg_h,
-                    90);
+        V_ShadeRect(video.deltaw + bg_x, bg_y, CHOICE_ARROW_BG_W - 2, bg_h, 90);
     }
 
     const int arrow_x = bg_x + (CHOICE_ARROW_BG_W - 5) / 2;
@@ -855,10 +813,8 @@ static void ChoiceDrawSegments(const choice_layout_t *l, int value, int bar_y,
             ctx->disabled ? mn_darker_gray
                           : (current ? active_color : mn_dark_gray);
 
-        const int seg_w = l->seg_w + (i < l->seg_extra ? 1 : 0);
-
-        V_FillRect(seg_x + video.deltaw, bar_y, seg_w, 1, seg_color);
-        seg_x += seg_w + CHOICE_SEG_GAP;
+        V_FillRect(seg_x + video.deltaw, bar_y, l->seg_w, 1, seg_color);
+        seg_x += l->seg_w + CHOICE_SEG_GAP;
     }
 }
 
