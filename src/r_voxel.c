@@ -521,11 +521,17 @@ static boolean VX_CheckFrustum (fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2,
 }
 
 
-boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
+boolean VX_ProjectVoxel(
+	mobj_t *thing,
+	int lightlevel_override,
+	fixed_t gx,
+	fixed_t gy,
+	fixed_t gz,
+	angle_t angle,
+	fixed_t tran_x,
+	fixed_t tran_y
+)
 {
-	if (!STRICTMODE(voxels_rendering))
-		return false;
-
 	// skip the player thing we are viewing from
 	if (thing == viewplayer->mo)
 		return true;
@@ -537,35 +543,6 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	struct Voxel * v = all_voxels[spr][frame];
 	if (v == NULL)
 		return false;
-
-	fixed_t gx, gy, gz;
-	angle_t angle;
-
-	// [AM] Interpolate between current and last position,
-	//      if prudent.
-	if (uncapped &&
-	    // Don't interpolate if the mobj did something
-	    // that would necessitate turning it off for a tic.
-	    thing->interp == true &&
-	    // Don't interpolate during a paused state.
-	    leveltime > oldleveltime)
-	{
-		gx = LerpFixed (thing->oldx, thing->x);
-		gy = LerpFixed (thing->oldy, thing->y);
-		gz = LerpFixed (thing->oldz, thing->z);
-		angle = LerpAngle (thing->oldangle, thing->angle);
-	}
-	else
-	{
-		gx = thing->x;
-		gy = thing->y;
-		gz = thing->z;
-		angle = thing->angle;
-	}
-
-	// transform the origin point
-	fixed_t tran_x = gx - viewx;
-	fixed_t tran_y = gy - viewy;
 
 	// too far away?
 	if (abs (tran_x) > vx_max_dist || abs (tran_y) > vx_max_dist)
@@ -641,13 +618,9 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 	fixed_t BR_x = BL_x + (xs * c);
 	fixed_t BR_y = BL_y + (xs * s);
 
-	// is it outside the view frustum?
-	if (! VX_CheckFrustum (TL_x, TL_y, BL_x, BL_y, BR_x, BR_y, TR_x, TR_y))
-		return true;
-
 	// compute minimum and maximum X coord
-	int x1 = viewwidth-1;
-	int x2 = 0;
+	int x1 = viewwidth;
+	int x2 = -1;
 
 	int i;
 	for (i = 0 ; i < 4 ; i++)
@@ -656,15 +629,19 @@ boolean VX_ProjectVoxel(mobj_t *thing, int lightlevel_override)
 		fixed_t cy = (i == 0) ? BL_y : (i == 1) ? BR_y : (i == 2) ? TL_y : TR_y;
 
 		// when any corner is behind the viewplane, expand to whole screen
-		if (cy < VX_MINZ)
+		if (cy < FRACUNIT)
 		{
+			// is it outside the view frustum?
+			if (! VX_CheckFrustum (TL_x, TL_y, BL_x, BL_y, BR_x, BR_y, TR_x, TR_y))
+				return true;
+
 			x1 = 0;
 			x2 = viewwidth - 1;
 			break;
 		}
 		else
 		{
-			fixed_t sx = centerxfrac + FixedMul (cx, FixedDiv (projection, cy));
+			int64_t sx = centerxfrac + FixedMul64 (cx, FixedDiv (projection, cy));
 
 			int isx = sx >> FRACBITS;
 
