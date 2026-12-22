@@ -766,13 +766,14 @@ static const char *I_SND_MusicFormat(void)
 
 stream_module_t stream_snd_module =
 {
-    I_SND_InitStream,
-    I_SND_OpenStream,
-    I_SND_FillStream,
-    I_SND_PlayStream,
-    I_SND_CloseStream,
-    I_SND_ShutdownStream,
-    I_SND_DeviceList,
-    I_SND_BindVariables,
-    I_SND_MusicFormat,
+    .module_name      = "sndfile",
+    .I_InitStream     = I_SND_InitStream,
+    .I_OpenStream     = I_SND_OpenStream,
+    .I_FillStream     = I_SND_FillStream,
+    .I_PlayStream     = I_SND_PlayStream,
+    .I_CloseStream    = I_SND_CloseStream,
+    .I_ShutdownStream = I_SND_ShutdownStream,
+    .I_DeviceList     = I_SND_DeviceList,
+    .I_BindVariables  = I_SND_BindVariables,
+    .I_MusicFormat    = I_SND_MusicFormat,
 };

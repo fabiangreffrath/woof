@@ -31,7 +31,6 @@
 #include "i_rumble.h"
 #include "m_array.h"
 #include "m_misc.h"
-#include "mn_menu.h"
 #include "mn_options.h"
 #include "p_mobj.h"
 #include "s_sound.h"
@@ -627,60 +626,63 @@ void I_SetSoundModule(void)
     MN_OptionsUpdateAdvancedSoundItems(snd_module != SND_MODULE_3D);
 }
 
-void I_SetMidiPlayer(void)
+void I_SetMidiPlayer(const char *module_name, int device)
 {
     if (nomusicparm)
     {
         return;
     }
 
-    const int device = midi_player_menu;
-
     if (midi_module)
     {
         midi_module->I_ShutdownMusic();
     }
 
-    int count_devices = 0;
-
-    for (int i = 0; i < arrlen(music_modules); ++i)
+    if (module_name)
     {
-        const char **strings = music_modules[i]->I_DeviceList();
-
-        if (device >= count_devices
-            && device < count_devices + array_size(strings))
+        for (int i = 0; i < arrlen(music_modules); ++i)
         {
-            if (music_modules[i]->I_InitMusic(device - count_devices))
+            mn_midi_module_t *modules = music_modules[i]->I_ModuleList();
+
+            array_foreach_type(module, modules, mn_midi_module_t)
             {
-                midi_module = music_modules[i];
-                midi_player_string = strings[device - count_devices];
-                return;
+                if (!strcasecmp(module->module_name, module_name)
+                    && device >= 0 && device < array_size(module->devices))
+                {
+                    if (music_modules[i]->I_InitMusic(module_name, device))
+                    {
+                        midi_module = music_modules[i];
+                        midi_player_string = module->devices[device];
+                        return;
+                    }
+                }
             }
         }
-
-        count_devices += array_size(strings);
     }
 
     // Fall back the the first module that initializes, device 0.
 
-    count_devices = 0;
-
     for (int i = 0; i < arrlen(music_modules); ++i)
     {
-        const char **strings = music_modules[i]->I_DeviceList();
+        mn_midi_module_t *modules = music_modules[i]->I_ModuleList();
 
-        if (music_modules[i]->I_InitMusic(0))
+        array_foreach_type(module, modules, mn_midi_module_t)
         {
-            midi_module = music_modules[i];
-            midi_player_menu = count_devices;
-            midi_player_string = strings[0];
-            return;
+            if (music_modules[i]->I_InitMusic(module->module_name, 0))
+            {
+                midi_module = music_modules[i];
+                midi_player_string = module->devices[0];
+                return;
+            }
         }
-
-        count_devices += array_size(strings);
     }
 
     I_Error("No music module could be initialized");
+}
+
+const char *I_GetMidiPlayer(void)
+{
+    return midi_player_string;
 }
 
 boolean I_InitMusic(void)
@@ -697,17 +699,20 @@ boolean I_InitMusic(void)
 
     I_AtExit(I_ShutdownMusic, true);
 
-    const char **strings = I_DeviceList();
-    for (int i = 0; i < array_size(strings); ++i)
+    mn_midi_module_t *modules = I_ModuleList();
+    array_foreach_type(module, modules, mn_midi_module_t)
     {
-        if (!strcasecmp(strings[i], midi_player_string))
+        for (int i = 0; i < array_size(module->devices); ++i)
         {
-            midi_player_menu = i;
-            break;
+            if (!strcasecmp(module->devices[i], midi_player_string))
+            {
+                I_SetMidiPlayer(module->module_name, i);
+                return true;
+            }
         }
     }
 
-    I_SetMidiPlayer();
+    I_SetMidiPlayer(NULL, 0);
 
     return true;
 }
@@ -799,26 +804,26 @@ void I_UnRegisterSong(void *handle)
     }
 }
 
-const char **I_DeviceList(void)
+mn_midi_module_t *I_ModuleList(void)
 {
-    static const char **devices = NULL;
+    static mn_midi_module_t *modules = NULL;
 
-    if (array_size(devices))
+    if (array_size(modules))
     {
-        return devices;
+        return modules;
     }
 
     for (int i = 0; i < arrlen(music_modules); ++i)
     {
-        const char **strings = music_modules[i]->I_DeviceList();
+        mn_midi_module_t *ml = music_modules[i]->I_ModuleList();
 
-        for (int k = 0; k < array_size(strings); ++k)
+        for (int k = 0; k < array_size(ml); ++k)
         {
-            array_push(devices, strings[k]);
+            array_push(modules, ml[k]);
         }
     }
 
-    return devices;
+    return modules;
 }
 
 const char *I_MusicFormat(void)
@@ -855,7 +860,6 @@ void I_BindSoundVariables(void)
             sound_modules[i]->BindVariables();
         }
     }
-    BIND_NUM_MENU(midi_player_menu, 0, UL);
     M_BindStr("midi_player_string", &midi_player_string, "", wad_no,
               "MIDI Player string");
     for (int i = 0; i < arrlen(music_modules); ++i)

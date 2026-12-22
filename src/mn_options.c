@@ -44,6 +44,7 @@
 #include "mn_font.h"
 #include "mn_leveltable.h"
 #include "mn_menu.h"
+#include "mn_midiplayer.h"
 #include "mn_multiplayer.h"
 #include "mn_options.h"
 #include "p_mobj.h"
@@ -1942,18 +1943,13 @@ void MN_OptionsRestartMusic(void)
     S_RestartMusic();
 }
 
-void MN_GetMidiPlayerStrings(mn_item_t *item)
+void MN_GetMidiPlayerLabel(mn_item_t *item)
 {
-    item->choices = I_DeviceList();
-    item->num_choices = array_size(item->choices);
-}
-
-void MN_OptionsSetMidiPlayer(void)
-{
-    S_StopMusic();
-    I_SetMidiPlayer();
-    S_SetMusicVolume(snd_MusicVolume);
-    S_RestartMusic();
+    static char midi_player[128];
+    M_snprintf(midi_player, sizeof(midi_player), "%s",
+               I_GetMidiPlayer());
+    MN_TruncateText(midi_player, 250);
+    item->label_text = midi_player;
 }
 
 void MN_OptionsEqualizerPreset(void)
@@ -2387,6 +2383,7 @@ void MN_OptionsInit(void)
     MN_CSMenuInit();
     MN_MultiplayerInit();
     MN_LevelTableInit();
+    MN_MidiPlayerInit();
 }
 
 //---------------------------------------------------------------------------

@@ -31,6 +31,7 @@
 #include "mn_container.h"
 #include "mn_defs.h"
 #include "mn_options.h"
+#include "mn_midiplayer.h"
 #include "nw_defs.h"
 #include "r_data.h"
 #include "r_draw.h"
@@ -252,17 +253,13 @@ static mn_item_t audio_general_items[] = {
     MN_CHOICE_ACT("Extra Soundtrack", "extra_music", extra_music_strings,
                   MN_OptionsRestartMusic, NULL),
     {.label = "MIDI Player",
-     .cfg = "midi_player_menu",
-     .type = ItemType_Choice,
-     .get_choices = MN_GetMidiPlayerStrings,
-     .choice_size = MN_CHOICE_SIZE + 7,
-     .offset = 7 * 8,
-     .action = MN_OptionsSetMidiPlayer,
+     .type = ItemType_WideButton,
+     .get_selection = MN_GetMidiPlayerLabel,
+     .action = MN_MidiPlayerOpen,
      .flags = MN_ITEM_DEFER_ACTION | MN_ITEM_TWO_LINES},
 };
 
 static const char *resampler_strings[] = {"Nearest", "Linear", "Spline"};
-static const char *native_midi_reset_strings[] = {"No SysEx", "GM", "GS", "XG"};
 
 static mn_item_t audio_advanced_items[] = {
     MN_TITLE("Sound"),
@@ -294,11 +291,6 @@ static mn_item_t audio_advanced_items[] = {
     MN_SLIDER_ACT_SUFFIX(
         "  OPL3 Gain", "opl_gain", MN_OptionsUpdateMusicVolume, "dB",
         "OPL3 Gain\n\nAdjusts OPL3 FM synthesis volume in decibels."),
-    MN_CHOICE_ACT_DEFER(
-        "MIDI Reset Type", "midi_reset_type", native_midi_reset_strings,
-        MN_OptionsSetMidiPlayer,
-        "MIDI Reset Type\n\nNo SysEx: No reset sent.\n\n"
-        "GM: General MIDI reset.\n\nGS: Roland GS reset.\n\nXG: Yamaha XG reset."),
 };
 
 static mn_page_t video_pages[] = {

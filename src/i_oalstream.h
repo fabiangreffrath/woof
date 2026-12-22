@@ -24,6 +24,7 @@
 
 typedef struct
 {
+    const char *module_name;
     boolean (*I_InitStream)(int device);
     boolean (*I_OpenStream)(void *data, ALsizei size, ALenum *format,
                             ALsizei *freq, ALsizei *frame_size);
@@ -32,7 +33,7 @@ typedef struct
     void (*I_CloseStream)(void);
     void (*I_ShutdownStream)(void);
     const char **(*I_DeviceList)(void);
-    void (*BindVariables)(void);
+    void (*I_BindVariables)(void);
     const char *(*I_MusicFormat)(void);
 } stream_module_t;
 

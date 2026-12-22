@@ -68,7 +68,7 @@ void MN_CSmenuSelectSkillLevel(void)
 void MN_CSMenuStartGame(void)
 {
     G_UpdateCustomSkill(num_og_skills);
-    M_ChooseSkill(num_og_skills, csmenu_map, csmenu_episode);
+    M_ChooseSkill(num_og_skills, csmenu_episode, csmenu_map);
 }
 
 static void CSMenuCallback(int episode, int map)

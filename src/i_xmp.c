@@ -178,13 +178,14 @@ static const char *I_XMP_MusicFormat(void)
 
 stream_module_t stream_xmp_module =
 {
-    I_XMP_InitStream,
-    I_XMP_OpenStream,
-    I_XMP_FillStream,
-    I_XMP_PlayStream,
-    I_XMP_CloseStream,
-    I_XMP_ShutdownStream,
-    I_XMP_DeviceList,
-    I_XMP_BindVariables,
-    I_XMP_MusicFormat,
+    .module_name      = "XMP",
+    .I_InitStream     = I_XMP_InitStream,
+    .I_OpenStream     = I_XMP_OpenStream,
+    .I_FillStream     = I_XMP_FillStream,
+    .I_PlayStream     = I_XMP_PlayStream,
+    .I_CloseStream    = I_XMP_CloseStream,
+    .I_ShutdownStream = I_XMP_ShutdownStream,
+    .I_DeviceList     = I_XMP_DeviceList,
+    .I_BindVariables  = I_XMP_BindVariables,
+    .I_MusicFormat    = I_XMP_MusicFormat,
 };

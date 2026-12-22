@@ -166,7 +166,14 @@ extern boolean auto_gain;
 
 typedef struct
 {
-    boolean (*I_InitMusic)(int device);
+    const char *module_name;
+    const char **devices;
+} mn_midi_module_t;
+
+typedef struct
+{
+    const char *module_name;
+    boolean (*I_InitMusic)(const char *module_name, int device);
     void (*I_ShutdownMusic)(void);
     void (*I_SetMusicVolume)(int volume);
     void (*I_PauseSong)(void *handle);
@@ -175,7 +182,7 @@ typedef struct
     void (*I_PlaySong)(void *handle, boolean looping);
     void (*I_StopSong)(void *handle);
     void (*I_UnRegisterSong)(void *handle);
-    const char **(*I_DeviceList)(void);
+    mn_midi_module_t *(*I_ModuleList)(void);
     void (*I_BindVariables)(void);
     const char *(*I_MusicFormat)(void);
 } music_module_t;
@@ -186,7 +193,8 @@ extern music_module_t music_native_module;
 boolean I_InitMusic(void);
 void I_ShutdownMusic(void);
 
-void I_SetMidiPlayer(void);
+void I_SetMidiPlayer(const char *module_name, int device);
+const char *I_GetMidiPlayer(void);
 
 // Volume.
 void I_SetMusicVolume(int volume);
@@ -210,7 +218,7 @@ void I_StopSong(void *handle);
 // See above (register), then think backwards
 void I_UnRegisterSong(void *handle);
 
-const char **I_DeviceList(void);
+mn_midi_module_t *I_ModuleList(void);
 
 // Determine whether memory block is a .mid file
 boolean IsMid(byte *mem, int len);

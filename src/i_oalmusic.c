@@ -433,21 +433,17 @@ void I_OAL_ShutdownStream(void)
     music_initialized = false;
 }
 
-static boolean I_OAL_InitMusic(int device)
+static boolean I_OAL_InitMusic(const char *module_name, int device)
 {
-    int count_devices = 0;
-
     for (int i = 0; i < arrlen(midi_modules); ++i)
     {
         const char **strings = midi_modules[i]->I_DeviceList();
 
-        if (device >= count_devices
-            && device < count_devices + array_size(strings))
+        if (!strcasecmp(module_name, midi_modules[i]->module_name)
+            && device >= 0 && device < array_size(strings))
         {
-            return midi_modules[i]->I_InitStream(device - count_devices);
+            return midi_modules[i]->I_InitStream(device);
         }
-
-        count_devices += array_size(strings);
     }
 
     return false;
@@ -612,26 +608,25 @@ static void *I_OAL_RegisterSong(void *data, int len)
     return NULL;
 }
 
-static const char **I_OAL_DeviceList(void)
+static mn_midi_module_t *I_OAL_ModuleList(void)
 {
-    static const char **devices = NULL;
+    static mn_midi_module_t *modules = NULL;
 
-    if (array_size(devices))
+    if (array_size(modules))
     {
-        return devices;
+        return modules;
     }
 
     for (int i = 0; i < arrlen(midi_modules); ++i)
     {
-        const char **strings = midi_modules[i]->I_DeviceList();
-
-        for (int k = 0; k < array_size(strings); ++k)
-        {
-            array_push(devices, strings[k]);
-        }
+        mn_midi_module_t module = {
+            .module_name = midi_modules[i]->module_name,
+            .devices = midi_modules[i]->I_DeviceList()
+        };
+        array_push(modules, module);
     }
 
-    return devices;
+    return modules;
 }
 
 static void I_OAL_BindVariables(void)
@@ -643,7 +638,7 @@ static void I_OAL_BindVariables(void)
     BIND_NUM(opl_gain, 0, -20, 20, "[OPL3 Emulation] Gain [dB]");
     for (int i = 0; i < arrlen(midi_modules); ++i)
     {
-        midi_modules[i]->BindVariables();
+        midi_modules[i]->I_BindVariables();
     }
 }
 
@@ -658,16 +653,17 @@ static const char *I_OAL_MusicFormat(void)
 
 music_module_t music_oal_module =
 {
-    I_OAL_InitMusic,
-    I_OAL_ShutdownMusic,
-    I_OAL_SetMusicVolume,
-    I_OAL_PauseSong,
-    I_OAL_ResumeSong,
-    I_OAL_RegisterSong,
-    I_OAL_PlaySong,
-    I_OAL_StopSong,
-    I_OAL_UnRegisterSong,
-    I_OAL_DeviceList,
-    I_OAL_BindVariables,
-    I_OAL_MusicFormat,
+    .module_name      = "OpenAL Music Stream",
+    .I_InitMusic      = I_OAL_InitMusic,
+    .I_ShutdownMusic  = I_OAL_ShutdownMusic,
+    .I_SetMusicVolume = I_OAL_SetMusicVolume,
+    .I_PauseSong      = I_OAL_PauseSong,
+    .I_ResumeSong     = I_OAL_ResumeSong,
+    .I_RegisterSong   = I_OAL_RegisterSong,
+    .I_PlaySong       = I_OAL_PlaySong,
+    .I_StopSong       = I_OAL_StopSong,
+    .I_UnRegisterSong = I_OAL_UnRegisterSong,
+    .I_ModuleList     = I_OAL_ModuleList,
+    .I_BindVariables  = I_OAL_BindVariables,
+    .I_MusicFormat    = I_OAL_MusicFormat,
 };
