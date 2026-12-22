@@ -49,12 +49,19 @@ static void SelectMidiPlayer(void)
     const mn_midiplayer_t *mp =
         &midiplayers[MN_ContainerHighlightedIndex(&midiplayers_menu)];
     S_StopMusic();
-    if (!I_SetMidiPlayer(mp->module_name, mp->device))
+    boolean result = I_SetMidiPlayer(mp->module_name, mp->device);
+    S_SetMusicVolume(snd_MusicVolume);
+    S_RestartMusic();
+
+    if (!result)
     {
         MN_ContainerConfirm("Failed to set MIDI Player", NULL);
     }
-    S_SetMusicVolume(snd_MusicVolume);
-    S_RestartMusic();
+    else
+    {
+        MN_ContainerPopMenu();
+        M_StartSound(sfx_mnuact);
+    }
 }
 
 void MN_MidiPlayerReset(mn_item_t *item)
