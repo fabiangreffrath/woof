@@ -88,6 +88,7 @@
 * The `Enemies` > `Helper Dogs` menu option now works again.
 * Fixed data corruption when using WINUM font in SBARDEF.
 * Fixed `DOSY` BEX string missing from DeHackEd parser.
+* Fix vanilla demo desync on sectors with Boom sector types
 
 ## Miscellaneous
 
