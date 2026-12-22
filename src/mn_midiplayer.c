@@ -11,12 +11,16 @@
 //  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 //  GNU General Public License for more details.
 
+#include "mn_midiplayer.h"
+
+#include "d_englsh.h"
 #include "doomstat.h"
 #include "m_array.h"
 #include "i_sound.h"
 #include "m_misc.h"
 #include "mn_container.h"
 #include "mn_defs.h"
+#include "mn_menu.h"
 #include "mn_options.h"
 #include "s_sound.h"
 #include "sounds.h"
@@ -45,7 +49,10 @@ static void SelectMidiPlayer(void)
     const mn_midiplayer_t *mp =
         &midiplayers[MN_ContainerHighlightedIndex(&midiplayers_menu)];
     S_StopMusic();
-    I_SetMidiPlayer(mp->module_name, mp->device);
+    if (!I_SetMidiPlayer(mp->module_name, mp->device))
+    {
+        MN_ContainerConfirm("Failed to set MIDI Player", NULL);
+    }
     S_SetMusicVolume(snd_MusicVolume);
     S_RestartMusic();
 }

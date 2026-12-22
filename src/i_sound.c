@@ -626,11 +626,11 @@ void I_SetSoundModule(void)
     MN_OptionsUpdateAdvancedSoundItems(snd_module != SND_MODULE_3D);
 }
 
-void I_SetMidiPlayer(const char *module_name, int device)
+boolean I_SetMidiPlayer(const char *module_name, int device)
 {
     if (nomusicparm)
     {
-        return;
+        return true;
     }
 
     if (midi_module)
@@ -647,14 +647,12 @@ void I_SetMidiPlayer(const char *module_name, int device)
             array_foreach_type(module, modules, mn_midi_module_t)
             {
                 if (!strcasecmp(module->module_name, module_name)
-                    && device >= 0 && device < array_size(module->devices))
+                    && device >= 0 && device < array_size(module->devices)
+                    && music_modules[i]->I_InitMusic(module_name, device))
                 {
-                    if (music_modules[i]->I_InitMusic(module_name, device))
-                    {
-                        midi_module = music_modules[i];
-                        midi_player_string = module->devices[device];
-                        return;
-                    }
+                    midi_module = music_modules[i];
+                    midi_player_string = module->devices[device];
+                    return true;
                 }
             }
         }
@@ -672,7 +670,7 @@ void I_SetMidiPlayer(const char *module_name, int device)
             {
                 midi_module = music_modules[i];
                 midi_player_string = module->devices[0];
-                return;
+                return false;
             }
         }
     }

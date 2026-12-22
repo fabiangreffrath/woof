@@ -193,7 +193,7 @@ extern music_module_t music_native_module;
 boolean I_InitMusic(void);
 void I_ShutdownMusic(void);
 
-void I_SetMidiPlayer(const char *module_name, int device);
+boolean I_SetMidiPlayer(const char *module_name, int device);
 const char *I_GetMidiPlayer(void);
 
 // Volume.
