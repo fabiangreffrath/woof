@@ -64,17 +64,6 @@
      .action = (act),                                   \
      .description = (desc)}
 
-#define MN_CHOICE_ACT_DEFER(lbl, key, strs, act, desc) \
-    {.label = (lbl),                                   \
-     .cfg = (key),                                     \
-     .type = ItemType_Choice,                          \
-     .choices = (strs),                                \
-     .num_choices = arrlen(strs),                      \
-     .choice_size = MN_CHOICE_SIZE,                    \
-     .action = (act),                                  \
-     .flags = MN_ITEM_DEFER_ACTION,                    \
-     .description = (desc)}
-
 #define MN_SLIDER_INTERNAL(label_, cfg_, get_choices_, choices_, num_choices_, \
                            flags_, action_, suffix_, step_, desc_)             \
     {.label = (label_),                                                        \
@@ -256,8 +245,7 @@ static mn_item_t audio_general_items[] = {
      .type = ItemType_WideButton,
      .get_selection = MN_GetMidiPlayerLabel,
      .reset = MN_MidiPlayerReset,
-     .action = MN_MidiPlayerOpen,
-     .flags = MN_ITEM_DEFER_ACTION | MN_ITEM_TWO_LINES},
+     .action = MN_MidiPlayerOpen},
 };
 
 static const char *resampler_strings[] = {"Nearest", "Linear", "Spline"};

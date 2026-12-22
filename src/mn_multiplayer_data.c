@@ -25,13 +25,6 @@
      .action = (act),             \
      .description = (desc)}
 
-#define MN_NUM(lbl, key, sfx, desc)   \
-    {.label = (lbl),                  \
-     .cfg = (key),                    \
-     .type = ItemType_Number,         \
-     .suffix = (sfx),                 \
-     .description = (desc)}
-
 static const char *onoff_strings[] = {"On", "Off"};
 
 #define MN_TOGGLE_INV(lbl, key, desc)      \
@@ -139,9 +132,11 @@ static mn_item_t create_items[] = {
      .action = MN_MultiplayerSelectLevel,
      .description = "Level to start on."},
     MN_TITLE("Rules"),
-    MN_NUM(
-        "Time Limit", "timelimit", "min",
-        "Levels will end after this many minutes (0 = No limit)."),
+    {.label = "Time Limit",
+     .cfg = "timelimit",
+     .type = ItemType_Slider,
+     .suffix = "min",
+     .description = "Levels will end after this many minutes (0 = No limit)."},
     MN_TOGGLE_INV_ACT(
         "Monsters Enabled", "nomonsters", MN_MultiplayerUpdateMonsters,
         "Monsters Enabled\n\nSpawn monsters in the level."),

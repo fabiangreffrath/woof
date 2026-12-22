@@ -13,7 +13,6 @@
 
 #include "mn_midiplayer.h"
 
-#include "d_englsh.h"
 #include "doomstat.h"
 #include "m_array.h"
 #include "i_sound.h"
