@@ -885,7 +885,7 @@ void G_BuildTiccmd(ticcmd_t* cmd)
         G_NextWeaponReset(newweapon);
     }
 
-    WS_UpdateStateTic();
+    WS_ClearSlot();
 
   // [FG] double click acts as "use"
   if (dclick)
@@ -1382,8 +1382,6 @@ boolean G_MovementResponder(event_t *ev)
 
 boolean G_Responder(event_t* ev)
 {
-  WS_UpdateState(ev);
-
   // killough 9/29/98: reformatted
   if (gamestate == GS_LEVEL
       && (ST_Responder(ev) || // status window ate it

@@ -912,6 +912,10 @@ void M_BindInputVariables(void)
     BIND_INPUT(input_weapon9, "Switch to weapon 9 (Super Shotgun)");
     BIND_INPUT(input_weapontoggle, "Switch between the two most-preferred weapons with ammo");
     BIND_INPUT(input_lastweapon, "Switch to last used weapon");
+    BIND_INPUT(input_weapon_group1, "Weapon group 1");
+    BIND_INPUT(input_weapon_group2, "Weapon group 2");
+    BIND_INPUT(input_weapon_group3, "Weapon group 3");
+    BIND_INPUT(input_weapon_group4, "Weapon group 4");
 
     BIND_INPUT(input_rewind, "Rewind");
     BIND_INPUT(input_menu_reloadlevel, "Restart current level/demo");

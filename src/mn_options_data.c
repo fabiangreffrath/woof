@@ -37,6 +37,7 @@
 #include "r_draw.h"
 #include "r_plane.h"
 #include "r_sky.h"
+#include "ws_stuff.h"
 
 #define MN_INPUT(lbl, id, grp) \
     {.label = (lbl),           \
@@ -347,6 +348,11 @@ static mn_item_t input_bindings_weapon_items[] = {
     MN_INPUT("SSG", input_weapon9, m_scrn),
     MN_INPUT("Best", input_weapontoggle, m_scrn),
     MN_INPUT("Last", input_lastweapon, m_scrn),
+    MN_TITLE("Weapon Groups"),
+    MN_INPUT("Group 1", input_weapon_group1, m_scrn),
+    MN_INPUT("Group 2", input_weapon_group2, m_scrn),
+    MN_INPUT("Group 3", input_weapon_group3, m_scrn),
+    MN_INPUT("Group 4", input_weapon_group4, m_scrn),
 };
 
 static mn_item_t input_bindings_misc_items[] = {
@@ -581,41 +587,31 @@ static mn_item_t gyro_items[] = {
         "Gyro Smoothing\n\nAverages input under this threshold to reduce jitter."),
 };
 
-#define MN_WEAPON_SLOT(i, key)               \
-    {.label = slot_labels[i],                \
+#define MN_WEAPON_SLOT(slot_label, key)      \
+    {.label = (slot_label),                  \
      .cfg = (key),                           \
      .type = ItemType_Choice,                \
      .get_choices = MN_GetWeaponSlotStrings, \
      .choice_size = MN_CHOICE_SIZE,          \
-     .action = MN_OptionsUpdateWeaponSlots}
-
-static const char *weapon_slots_selection_strings[] = {
-    "D-Pad", "Face Buttons", "1-4 Keys"
-};
+     .action = WS_Init}
 
 static mn_item_t slots_items[] = {
-    MN_CHOICE_ACT(
-        "Select Slots", "weapon_slots_selection",
-        weapon_slots_selection_strings, MN_OptionsUpdateWeaponSlotSelection,
-        "Select Slots\n\nD-Pad: Use D-Pad for slot selection.\n\n"
-        "Face Buttons: Use face buttons.\n\n"
-        "1-4 Keys: Use number keys 1-4."),
-    MN_TITLE("Group 1"),
-    MN_WEAPON_SLOT(0, "weapon_slots_1_1"),
-    MN_WEAPON_SLOT(1, "weapon_slots_1_2"),
-    MN_WEAPON_SLOT(2, "weapon_slots_1_3"),
-    MN_TITLE("Group 2"),
-    MN_WEAPON_SLOT(3, "weapon_slots_2_1"),
-    MN_WEAPON_SLOT(4, "weapon_slots_2_2"),
-    MN_WEAPON_SLOT(5, "weapon_slots_2_3"),
-    MN_TITLE("Group 3"),
-    MN_WEAPON_SLOT(6, "weapon_slots_3_1"),
-    MN_WEAPON_SLOT(7, "weapon_slots_3_2"),
-    MN_WEAPON_SLOT(8, "weapon_slots_3_3"),
-    MN_TITLE("Group 4"),
-    MN_WEAPON_SLOT(9, "weapon_slots_4_1"),
-    MN_WEAPON_SLOT(10, "weapon_slots_4_2"),
-    MN_WEAPON_SLOT(11, "weapon_slots_4_3"),
+    MN_TITLE("Weapon Group 1"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_slots_1_1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_slots_1_2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_slots_1_3"),
+    MN_TITLE("Weapon Group 2"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_slots_2_1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_slots_2_2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_slots_2_3"),
+    MN_TITLE("Weapon Group 3"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_slots_3_1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_slots_3_2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_slots_3_3"),
+    MN_TITLE("Weapon Group 4"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_slots_4_1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_slots_4_2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_slots_4_3"),
 };
 
 static mn_page_t controls_pages[] = {

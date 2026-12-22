@@ -26,6 +26,9 @@
 #include "r_main.h"
 #include "ws_stuff.h"
 
+#define NUM_WS_SLOTS 4
+#define NUM_WS_WEAPS 3
+
 typedef enum
 {
     WS_TYPE_NONE,
@@ -41,7 +44,6 @@ typedef enum
     NUM_WS_TYPES
 } weapon_slots_type_t;
 
-static weapon_slots_selection_t weapon_slots_selection;
 static weapon_slots_type_t weapon_slots_1_1;
 static weapon_slots_type_t weapon_slots_1_2;
 static weapon_slots_type_t weapon_slots_1_3;
@@ -59,80 +61,26 @@ typedef struct
 {
     weapontype_t weapons[NUM_WS_WEAPS]; // Weapons for this slot.
     int num_weapons;                    // Number of weapons in this slot.
-    int input_key;                      // Key that selects slot (doomkeys.h).
 } weapon_slot_t;
 
 typedef struct
 {
-    boolean enabled;       // State initially updated in WS_UpdateState.
-    boolean key_match;     // Event input key matches any slot's input key?
-    int index;             // Index of the slot that matches the event.
-
-    boolean selected;  // Selected a weapon slot?
-    int input_key;     // Input key for selected slot, tracked separately.
+    boolean selected; // Selected a weapon slot?
+    int index;        // Index of the slot that matches the event.
     const weapon_slot_t *current_slot; // Slot selected.
 } weapon_slots_state_t;
 
 static weapon_slot_t slots[NUM_WS_SLOTS]; // Parameters for each slot.
 static weapon_slots_state_t state;        // Weapon slots state.
 
-static void ResetState(void)
-{
-    state.enabled = false;
-    state.key_match = false;
-    state.index = -1;
-
-    state.selected = false;
-    state.input_key = -1;
-    state.current_slot = NULL;
-}
-
 //
 // WS_Reset
 //
 void WS_Reset(void)
 {
-    ResetState();
-}
-
-//
-// WS_Selection
-//
-weapon_slots_selection_t WS_Selection(void)
-{
-    return weapon_slots_selection;
-}
-
-//
-// WS_UpdateSelection
-//
-void WS_UpdateSelection(void)
-{
-    const int translate[] = SCANCODE_TO_KEYS_ARRAY;
-
-    switch (weapon_slots_selection)
-    {
-        case WS_SELECT_DPAD:
-            slots[0].input_key = GAMEPAD_DPAD_UP;
-            slots[1].input_key = GAMEPAD_DPAD_DOWN;
-            slots[2].input_key = GAMEPAD_DPAD_LEFT;
-            slots[3].input_key = GAMEPAD_DPAD_RIGHT;
-            break;
-
-        case WS_SELECT_FACE_BUTTONS:
-            slots[0].input_key = GAMEPAD_NORTH;
-            slots[1].input_key = GAMEPAD_SOUTH;
-            slots[2].input_key = GAMEPAD_WEST;
-            slots[3].input_key = GAMEPAD_EAST;
-            break;
-
-        default: // WS_SELECT_1234
-            slots[0].input_key = translate[SDL_SCANCODE_1];
-            slots[1].input_key = translate[SDL_SCANCODE_2];
-            slots[2].input_key = translate[SDL_SCANCODE_3];
-            slots[3].input_key = translate[SDL_SCANCODE_4];
-            break;
-    }
+    state.selected = false;
+    state.index = -1;
+    state.current_slot = NULL;
 }
 
 //
@@ -176,120 +124,8 @@ void WS_UpdateSlots(void)
 //
 void WS_Init(void)
 {
-    WS_UpdateSelection();
     WS_UpdateSlots();
     WS_Reset();
-    MN_OptionsUpdateWeaponSlotLabels();
-}
-
-//
-// Weapon slots responder functions.
-//
-
-static boolean SearchSlotMatch(const event_t *ev, int *index)
-{
-    for (int i = 0; i < NUM_WS_SLOTS; i++)
-    {
-        if (ev->data1.i == slots[i].input_key)
-        {
-            *index = i;
-            return true;
-        }
-    }
-
-    *index = -1;
-    return false;
-}
-
-static boolean InputKeyMatch(const event_t *ev, int *index)
-{
-    switch (ev->type)
-    {
-        case ev_joyb_down:
-        case ev_joyb_up:
-            if (weapon_slots_selection != WS_SELECT_1234)
-            {
-                return SearchSlotMatch(ev, index);
-            }
-            break;
-
-        case ev_keydown:
-        case ev_keyup:
-            if (weapon_slots_selection == WS_SELECT_1234)
-            {
-                return SearchSlotMatch(ev, index);
-            }
-            break;
-
-        default:
-            break;
-    }
-
-    *index = -1;
-    return false;
-}
-
-//
-// WS_UpdateState
-//
-void WS_UpdateState(const event_t *ev)
-{
-    if (// If using gamepad weapon slots, then also using a gamepad.
-        (weapon_slots_selection == WS_SELECT_1234 || I_UseGamepad())
-        // Playing the game.
-        && (!menuactive && !demoplayback && gamestate == GS_LEVEL && !paused))
-    {
-        state.enabled = true;
-        state.key_match = (InputKeyMatch(ev, &state.index)
-                           && slots[state.index].num_weapons > 0);
-    }
-    else if (state.enabled)
-    {
-        WS_Reset();
-    }
-}
-
-//
-// WS_UpdateStateTic
-//
-void WS_UpdateStateTic(void)
-{
-    state.current_slot = NULL;
-}
-
-static boolean UpdateSelection(const event_t *ev)
-{
-    if (!state.key_match)
-    {
-        return false;
-    }
-
-    switch (ev->type)
-    {
-        case ev_joyb_down:
-        case ev_keydown:
-            if (!state.selected)
-            {
-                state.selected = true;
-                state.input_key = ev->data1.i;
-                state.current_slot = &slots[state.index];
-            }
-            break;
-
-        case ev_joyb_up:
-        case ev_keyup:
-            if (state.selected && ev->data1.i == state.input_key)
-            {
-                state.selected = false;
-                state.input_key = -1;
-            }
-            break;
-
-        default:
-            break;
-    }
-
-    return true;
 }
 
 //
@@ -297,7 +133,57 @@ static boolean UpdateSelection(const event_t *ev)
 //
 boolean WS_Responder(const event_t *ev)
 {
-    return UpdateSelection(ev);
+    if (menuactive || demoplayback || paused)
+    {
+        return false;
+    }
+
+    boolean result = false;
+
+    static const input_id_t ids[NUM_WS_SLOTS] = {
+        input_weapon_group1,
+        input_weapon_group2,
+        input_weapon_group3,
+        input_weapon_group4,
+    };
+
+    switch (ev->type)
+    {
+        case ev_keydown:
+        case ev_mouseb_down:
+        case ev_joyb_down:
+            if (!state.selected)
+            {
+                for (int i = 0; i < NUM_WS_SLOTS; i++)
+                {
+                    if (M_InputActivated(ids[i]) && slots[i].num_weapons > 0)
+                    {
+                        state.selected = true;
+                        state.index = i;
+                        state.current_slot = &slots[i];
+                        result = true;
+                        break;
+                    }
+                }
+            }
+            break;
+
+        case ev_keyup:
+        case ev_mouseb_up:
+        case ev_joyb_up:
+            if (state.selected && M_InputDeactivated(ids[state.index]))
+            {
+                state.selected = false;
+                state.index = -1;
+                result = true;
+            }
+            break;
+
+        default:
+            break;
+    }
+
+    return result;
 }
 
 //
@@ -551,32 +437,36 @@ weapontype_t WS_SlotWeapon(void)
 }
 
 //
+// WS_ClearSlot
+//
+void WS_ClearSlot(void)
+{
+    state.current_slot = NULL;
+}
+
+//
 // WS_BindVariables
 //
 
 void WS_BindVariables(void)
 {
-    BIND_NUM(weapon_slots_selection,
-        WS_SELECT_DPAD, WS_SELECT_DPAD, NUM_WS_SELECT - 1,
-        "Weapon slots selection (0 = D-Pad; 1 = Face Buttons; 2 = 1-4 Keys)");
-
 #define BIND_SLOT(name, v, help) \
     BIND_NUM(name, (v), WS_TYPE_NONE, NUM_WS_TYPES - 1, help)
 
-    BIND_SLOT(weapon_slots_1_1, WS_TYPE_SSG,      "Slot 1, weapon 1");
-    BIND_SLOT(weapon_slots_1_2, WS_TYPE_SHOTGUN,  "Slot 1, weapon 2");
-    BIND_SLOT(weapon_slots_1_3, WS_TYPE_NONE,     "Slot 1, weapon 3");
+    BIND_SLOT(weapon_slots_1_1, WS_TYPE_SSG,      "Weapon group 1, slot 1");
+    BIND_SLOT(weapon_slots_1_2, WS_TYPE_SHOTGUN,  "Weapon group 1, slot 2");
+    BIND_SLOT(weapon_slots_1_3, WS_TYPE_NONE,     "Weapon group 1, slot 3");
 
-    BIND_SLOT(weapon_slots_2_1, WS_TYPE_ROCKET,   "Slot 2, weapon 1");
-    BIND_SLOT(weapon_slots_2_2, WS_TYPE_CHAINSAW, "Slot 2, weapon 2");
-    BIND_SLOT(weapon_slots_2_3, WS_TYPE_FIST,     "Slot 2, weapon 3");
+    BIND_SLOT(weapon_slots_2_1, WS_TYPE_ROCKET,   "Weapon group 2, slot 1");
+    BIND_SLOT(weapon_slots_2_2, WS_TYPE_CHAINSAW, "Weapon group 2, slot 2");
+    BIND_SLOT(weapon_slots_2_3, WS_TYPE_FIST,     "Weapon group 2, slot 3");
 
-    BIND_SLOT(weapon_slots_3_1, WS_TYPE_PLASMA,   "Slot 3, weapon 1");
-    BIND_SLOT(weapon_slots_3_2, WS_TYPE_BFG,      "Slot 3, weapon 2");
-    BIND_SLOT(weapon_slots_3_3, WS_TYPE_NONE,     "Slot 3, weapon 3");
+    BIND_SLOT(weapon_slots_3_1, WS_TYPE_PLASMA,   "Weapon group 3, slot 1");
+    BIND_SLOT(weapon_slots_3_2, WS_TYPE_BFG,      "Weapon group 3, slot 2");
+    BIND_SLOT(weapon_slots_3_3, WS_TYPE_NONE,     "Weapon group 3, slot 3");
 
-    BIND_SLOT(weapon_slots_4_1, WS_TYPE_CHAINGUN, "Slot 4, weapon 1");
-    BIND_SLOT(weapon_slots_4_2, WS_TYPE_PISTOL,   "Slot 4, weapon 2");
-    BIND_SLOT(weapon_slots_4_3, WS_TYPE_NONE,     "Slot 4, weapon 3");
+    BIND_SLOT(weapon_slots_4_1, WS_TYPE_CHAINGUN, "Weapon group 4, slot 1");
+    BIND_SLOT(weapon_slots_4_2, WS_TYPE_PISTOL,   "Weapon group 4, slot 2");
+    BIND_SLOT(weapon_slots_4_3, WS_TYPE_NONE,     "Weapon group 4, slot 3");
 #undef BIND_SLOT
 }
