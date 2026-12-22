@@ -96,11 +96,13 @@ void M_BindNum(const char *name, void *location, void *current,
     array_push(defaults, item);
 }
 
-void M_BindMenuNum(const char *name, void *location, int min_val, int max_val)
+void M_BindMenuNum(const char *name, void *location, int default_val,
+                   int min_val, int max_val)
 {
     default_t item = {
         .name = name,
         .location = {.i = location},
+        .defaultvalue = {.number = default_val},
         .limit = {min_val, max_val},
         .type = cfg_menu,
         .wad_allowed = wad_no
@@ -110,7 +112,7 @@ void M_BindMenuNum(const char *name, void *location, int min_val, int max_val)
 
 void M_BindMenuBool(const char *name, boolean *location)
 {
-    M_BindMenuNum(name, location, 0, 1);
+    M_BindMenuNum(name, location, 0, 0, 1);
 }
 
 void M_BindBool(const char *name, boolean *location, boolean *current,

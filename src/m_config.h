@@ -119,9 +119,10 @@ void M_BindStr(char *name, const char **location, const char *default_val,
 
 void M_BindInput(const char *name, int input_id, const char *help);
 
-void M_BindMenuNum(const char *name, void *location, int min_val, int max_val);
+void M_BindMenuNum(const char *name, void *location, int default_val,
+                   int min_val, int max_val);
 
-#define BIND_NUM_MENU(name, a, b) M_BindMenuNum(#name, &name, a, b)
+#define BIND_NUM_MENU(name, v, a, b) M_BindMenuNum(#name, &name, (v), (a), (b))
 
 void M_BindMenuBool(const char *name, boolean *current);
 

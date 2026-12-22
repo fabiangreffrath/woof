@@ -2478,13 +2478,13 @@ void MN_OptionsInit(void)
 
 void MN_BindOptionsVariables(void)
 {
-    BIND_NUM_MENU(resolution_scale, 0, UL);
-    BIND_NUM_MENU(freelook_mode, FREELOOK_OFF, FREELOOK_DIRECT_AIM);
-    BIND_NUM_MENU(hud_layout, 0, UL);
-    BIND_NUM_MENU(hud_screenblocks, 3, 10);
-    BIND_NUM_MENU(fpslimit_idx, 0, UL);
-    BIND_NUM_MENU(fpstarget_idx, 0, UL);
-    BIND_NUM_MENU(window_size_idx, 0, UL);
+    BIND_NUM_MENU(resolution_scale, 0, 0, UL);
+    BIND_NUM_MENU(freelook_mode, FREELOOK_OFF, FREELOOK_OFF, FREELOOK_DIRECT_AIM);
+    BIND_NUM_MENU(hud_layout, 0, 0, UL);
+    BIND_NUM_MENU(hud_screenblocks, 10, 3, 10);
+    BIND_NUM_MENU(fpslimit_idx, 0, 0, UL);
+    BIND_NUM_MENU(fpstarget_idx, 0, 0, UL);
+    BIND_NUM_MENU(window_size_idx, 0, 0, UL);
 
     BIND_BOOL(menu_pause_demos, false,
         "Pause demo loop while menu is open");

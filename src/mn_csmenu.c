@@ -94,7 +94,7 @@ void MN_CSMenuGetLevelLabel(mn_item_t *item)
 
 void MN_BindCSMenuVariables(void)
 {
-    BIND_NUM_MENU(csmenu_skill, sk_baby, sk_nightmare);
+    BIND_NUM_MENU(csmenu_skill, sk_medium, sk_baby, sk_nightmare);
     BIND_BOOL_MENU(csmenu.nomonsters);
     BIND_BOOL_MENU(csmenu.fastparm);
     BIND_BOOL_MENU(csmenu.respawnparm);
