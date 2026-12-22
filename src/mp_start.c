@@ -143,6 +143,11 @@ static void MP_BackToTitleScreen(boolean wait)
 static void MP_BackToTitle(void)
 {
     MP_BackToTitleScreen(false);
+
+    // Restore the local-game baseline (playeringame, localplayer, rollback
+    // state) that the startup check skipped while the wait screen was active,
+    // or that belonged to the netgame just left.
+    D_CheckNetGame();
 }
 
 // Static background for a pending netgame launch: no title demo.
