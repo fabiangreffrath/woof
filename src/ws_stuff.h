@@ -35,7 +35,6 @@ typedef enum
 } weapon_slots_selection_t;
 
 void WS_Reset(void);
-boolean WS_Enabled(void);
 weapon_slots_selection_t WS_Selection(void);
 void WS_UpdateSelection(void);
 void WS_UpdateSlots(void);

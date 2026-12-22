@@ -28,14 +28,6 @@
 
 typedef enum
 {
-    WS_OFF,
-    WS_HOLD_LAST,
-    WS_ALWAYS_ON,
-    NUM_WS_ACTIVATION
-} weapon_slots_activation_t;
-
-typedef enum
-{
     WS_TYPE_NONE,
     WS_TYPE_FIST,
     WS_TYPE_PISTOL,
@@ -49,7 +41,6 @@ typedef enum
     NUM_WS_TYPES
 } weapon_slots_type_t;
 
-static weapon_slots_activation_t weapon_slots_activation;
 static weapon_slots_selection_t weapon_slots_selection;
 static weapon_slots_type_t weapon_slots_1_1;
 static weapon_slots_type_t weapon_slots_1_2;
@@ -66,14 +57,6 @@ static weapon_slots_type_t weapon_slots_4_3;
 
 typedef struct
 {
-    int time;         // Time when activator was pressed (tics).
-    int input_key;    // Key that triggered this event (doomkeys.h).
-    boolean *state;   // Pointer to input key's on/off state.
-    boolean restored; // Was this event restored?
-} shared_event_t;
-
-typedef struct
-{
     weapontype_t weapons[NUM_WS_WEAPS]; // Weapons for this slot.
     int num_weapons;                    // Number of weapons in this slot.
     int input_key;                      // Key that selects slot (doomkeys.h).
@@ -85,14 +68,11 @@ typedef struct
     boolean key_match;     // Event input key matches any slot's input key?
     int index;             // Index of the slot that matches the event.
 
-    boolean activated; // Activated weapon slots?
-    boolean pressed;   // Pressed a weapon slot while activated?
-    boolean selected;  // Selected a weapon slot while activated?
+    boolean selected;  // Selected a weapon slot?
     int input_key;     // Input key for selected slot, tracked separately.
-    const weapon_slot_t *current_slot; // Slot selected while activated.
+    const weapon_slot_t *current_slot; // Slot selected.
 } weapon_slots_state_t;
 
-static shared_event_t shared_event;       // Event shared with activator.
 static weapon_slot_t slots[NUM_WS_SLOTS]; // Parameters for each slot.
 static weapon_slots_state_t state;        // Weapon slots state.
 
@@ -102,24 +82,9 @@ static void ResetState(void)
     state.key_match = false;
     state.index = -1;
 
-    state.activated = false;
-    state.pressed = false;
     state.selected = false;
     state.input_key = -1;
     state.current_slot = NULL;
-}
-
-static void ResetSharedEvent(void)
-{
-    if (shared_event.state != NULL)
-    {
-        *shared_event.state = false;
-        shared_event.state = NULL;
-    }
-
-    shared_event.time = 0;
-    shared_event.input_key = -1;
-    shared_event.restored = false;
 }
 
 //
@@ -127,16 +92,7 @@ static void ResetSharedEvent(void)
 //
 void WS_Reset(void)
 {
-    ResetSharedEvent();
     ResetState();
-}
-
-//
-// WS_Enabled
-//
-boolean WS_Enabled(void)
-{
-    return (weapon_slots_activation != WS_OFF);
 }
 
 //
@@ -278,9 +234,8 @@ static boolean InputKeyMatch(const event_t *ev, int *index)
 //
 void WS_UpdateState(const event_t *ev)
 {
-    if (WS_Enabled()
-        // If using gamepad weapon slots, then also using a gamepad.
-        && (weapon_slots_selection == WS_SELECT_1234 || I_UseGamepad())
+    if (// If using gamepad weapon slots, then also using a gamepad.
+        (weapon_slots_selection == WS_SELECT_1234 || I_UseGamepad())
         // Playing the game.
         && (!menuactive && !demoplayback && gamestate == GS_LEVEL && !paused))
     {
@@ -299,70 +254,7 @@ void WS_UpdateState(const event_t *ev)
 //
 void WS_UpdateStateTic(void)
 {
-    if (shared_event.restored)
-    {
-        ResetSharedEvent();
-    }
-
     state.current_slot = NULL;
-}
-
-static void RestoreSharedEvent(void)
-{
-// Restore the shared event if the activator was pressed and then quickly
-// released without pressing a weapon slot.
-#define MAX_RESTORE_TICS 21 // 600 ms
-
-    if ((state.activated && !state.pressed)
-        && (!shared_event.restored && shared_event.state != NULL)
-        && (I_GetTime() - shared_event.time <= MAX_RESTORE_TICS))
-    {
-        shared_event.time = 0;
-        shared_event.input_key = -1;
-        *shared_event.state = true;
-        shared_event.restored = true;
-    }
-    else
-    {
-        ResetSharedEvent();
-    }
-}
-
-static void SetSharedEvent(const event_t *ev, boolean *buttons, int32_t size)
-{
-    if (ev->data1.i >= 0 && ev->data1.i < size)
-    {
-        shared_event.time = I_GetTime();
-        shared_event.input_key = ev->data1.i;
-        shared_event.state = &buttons[ev->data1.i];
-        shared_event.restored = false;
-    }
-    else
-    {
-        ResetSharedEvent();
-    }
-}
-
-static void BackupSharedEvent(const event_t *ev)
-{
-    switch (ev->type)
-    {
-        case ev_joyb_down:
-            SetSharedEvent(ev, joybuttons, NUM_GAMEPAD_BUTTONS);
-            break;
-
-        case ev_keydown:
-            SetSharedEvent(ev, gamekeydown, NUMKEYS);
-            break;
-
-        case ev_mouseb_down:
-            SetSharedEvent(ev, mousebuttons, NUM_MOUSE_BUTTONS);
-            break;
-
-        default:
-            ResetSharedEvent();
-            break;
-    }
 }
 
 static boolean UpdateSelection(const event_t *ev)
@@ -378,7 +270,6 @@ static boolean UpdateSelection(const event_t *ev)
         case ev_keydown:
             if (!state.selected)
             {
-                state.pressed = true;
                 state.selected = true;
                 state.input_key = ev->data1.i;
                 state.current_slot = &slots[state.index];
@@ -406,48 +297,7 @@ static boolean UpdateSelection(const event_t *ev)
 //
 boolean WS_Responder(const event_t *ev)
 {
-    if (!state.enabled)
-    {
-        return false;
-    }
-
-    switch (weapon_slots_activation)
-    {
-        case WS_ALWAYS_ON:
-            return UpdateSelection(ev);
-
-        case WS_HOLD_LAST:
-            if (M_InputActivated(input_lastweapon))
-            {
-                if (!state.activated)
-                {
-                    BackupSharedEvent(ev);
-                    ResetState();
-                    state.activated = true;
-                }
-                return true;
-            }
-            else if (M_InputDeactivated(input_lastweapon))
-            {
-                if (state.activated && ev->data1.i == shared_event.input_key)
-                {
-                    RestoreSharedEvent();
-                    ResetState();
-                    return true;
-                }
-                return false;
-            }
-            else if (state.activated)
-            {
-                return UpdateSelection(ev);
-            }
-            break;
-
-        default:
-            break;
-    }
-
-    return false;
+    return UpdateSelection(ev);
 }
 
 //
@@ -706,10 +556,6 @@ weapontype_t WS_SlotWeapon(void)
 
 void WS_BindVariables(void)
 {
-    BIND_NUM(weapon_slots_activation,
-        WS_OFF, WS_OFF, NUM_WS_ACTIVATION - 1,
-        "Weapon slots activation (0 = Off; 1 = Hold \"Last\"; 2 = Always On)");
-
     BIND_NUM(weapon_slots_selection,
         WS_SELECT_DPAD, WS_SELECT_DPAD, NUM_WS_SELECT - 1,
         "Weapon slots selection (0 = D-Pad; 1 = Face Buttons; 2 = 1-4 Keys)");

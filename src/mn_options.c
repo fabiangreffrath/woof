@@ -2249,23 +2249,6 @@ void MN_OptionsUpdateWeaponSlotLabels(void)
     }
 }
 
-static void UpdateWeaponSlotItems(void)
-{
-    const boolean condition = !WS_Enabled();
-
-    MN_DisableItem(condition, "weapon_slots_selection",
-        "weapon_slots_1_1", "weapon_slots_1_2", "weapon_slots_1_3",
-        "weapon_slots_2_1", "weapon_slots_2_2", "weapon_slots_2_3",
-        "weapon_slots_3_1", "weapon_slots_3_2", "weapon_slots_3_3",
-        "weapon_slots_4_1", "weapon_slots_4_2", "weapon_slots_4_3");
-}
-
-void MN_OptionsUpdateWeaponSlotActivation(void)
-{
-    WS_Reset();
-    UpdateWeaponSlotItems();
-}
-
 void MN_OptionsUpdateWeaponSlotSelection(void)
 {
     WS_UpdateSelection();
@@ -2409,7 +2392,6 @@ void MN_OptionsInit(void)
     MN_OptionsUpdateWeaponSlotLabels();
     MN_OptionsResetHudLayout();
     MN_OptionsUpdateStatsFormatItem();
-    UpdateWeaponSlotItems();
     MN_UpdateBackKeyString();
 
     MN_SetHUFontKerning();

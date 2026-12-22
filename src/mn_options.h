@@ -83,7 +83,6 @@ void MN_DrawGyroPage(const mn_menu_t *menu, const mn_page_t *page);
 #define WS_BUF_SIZE 80
 extern char slot_labels[NUM_WS_SLOTS * NUM_WS_WEAPS][WS_BUF_SIZE];
 void MN_OptionsUpdateWeaponSlotLabels(void);
-void MN_OptionsUpdateWeaponSlotActivation(void);
 void MN_OptionsUpdateWeaponSlotSelection(void);
 void MN_OptionsUpdateWeaponSlots(void);
 void MN_GetWeaponSlotStrings(mn_item_t *item);

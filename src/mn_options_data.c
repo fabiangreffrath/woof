@@ -589,20 +589,11 @@ static mn_item_t gyro_items[] = {
      .choice_size = MN_CHOICE_SIZE,          \
      .action = MN_OptionsUpdateWeaponSlots}
 
-static const char *weapon_slots_activation_strings[] = {
-    "Off", "Hold \"Last\"", "Always On"
-};
 static const char *weapon_slots_selection_strings[] = {
     "D-Pad", "Face Buttons", "1-4 Keys"
 };
 
 static mn_item_t slots_items[] = {
-    MN_CHOICE_ACT(
-        "Enable Slots", "weapon_slots_activation",
-        weapon_slots_activation_strings, MN_OptionsUpdateWeaponSlotActivation,
-        "Enable Slots\n\nOff: Weapon slots disabled.\n\n"
-        "Hold \"Last\": Activate by holding Last Weapon key.\n\n"
-        "Always On: Slots always active."),
     MN_CHOICE_ACT(
         "Select Slots", "weapon_slots_selection",
         weapon_slots_selection_strings, MN_OptionsUpdateWeaponSlotSelection,
