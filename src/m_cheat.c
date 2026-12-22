@@ -54,7 +54,6 @@
 #include "st_widgets.h"
 #include "tables.h"
 #include "w_wad.h"
-#include "ws_stuff.h"
 
 #define plyr (players+consoleplayer)     /* the console player */
 
@@ -1335,11 +1334,6 @@ boolean M_CheatResponder(event_t *ev)
     if (ev->type == ev_keydown && M_FindCheats(ev->data2.i))
     {
         return true;
-    }
-
-    if (WS_Override())
-    {
-        return false;
     }
 
     for (int i = 0; i < arrlen(cheat_input); ++i)

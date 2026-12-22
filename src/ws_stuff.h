@@ -42,8 +42,6 @@ void WS_UpdateSlots(void);
 void WS_Init(void);
 
 void WS_UpdateState(const struct event_s *ev);
-boolean WS_Override(void);
-boolean WS_HoldOverride(void);
 
 void WS_UpdateStateTic(void);
 boolean WS_Responder(const struct event_s *ev);

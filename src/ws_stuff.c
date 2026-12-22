@@ -84,8 +84,6 @@ typedef struct
     boolean enabled;       // State initially updated in WS_UpdateState.
     boolean key_match;     // Event input key matches any slot's input key?
     int index;             // Index of the slot that matches the event.
-    boolean override;      // Give gamepad higher priority.
-    boolean hold_override; // Give gamepad higher priority with hold "last".
 
     boolean activated; // Activated weapon slots?
     boolean pressed;   // Pressed a weapon slot while activated?
@@ -103,8 +101,6 @@ static void ResetState(void)
     state.enabled = false;
     state.key_match = false;
     state.index = -1;
-    state.override = false;
-    state.hold_override = false;
 
     state.activated = false;
     state.pressed = false;
@@ -291,43 +287,11 @@ void WS_UpdateState(const event_t *ev)
         state.enabled = true;
         state.key_match = (InputKeyMatch(ev, &state.index)
                            && slots[state.index].num_weapons > 0);
-
-        const boolean override = (
-            // Only a gamepad can override other responders.
-            (I_UseGamepad() && weapon_slots_selection != WS_SELECT_1234)
-            // The current input key matches a weapon slot key.
-            && state.key_match);
-
-        state.override =
-            (override
-             // Weapon slots selected directly or hold "last" is activated.
-             && (weapon_slots_activation == WS_ALWAYS_ON || state.activated));
-
-        state.hold_override =
-            (override
-             // Weapon slots are activated using hold "last" only.
-             && (weapon_slots_activation == WS_HOLD_LAST && state.activated));
     }
     else if (state.enabled)
     {
         WS_Reset();
     }
-}
-
-//
-// WS_Override
-//
-boolean WS_Override(void)
-{
-    return state.override;
-}
-
-//
-// WS_HoldOverride
-//
-boolean WS_HoldOverride(void)
-{
-    return state.hold_override;
 }
 
 //
