@@ -1444,16 +1444,8 @@ static void AutoloadPWadDir(void (*AutoLoadFunc)(const char *path))
 
 void D_SetMaxHealth(void)
 {
-    if (demo_compatibility)
-    {
-        deh_max_health = 100;
-        deh_max_health_bonus = deh_set_maxhealth ? deh_max_health : 200;
-    }
-    else
-    {
-        deh_max_health = deh_set_maxhealth ? deh_max_health : 100;
-        deh_max_health_bonus = deh_max_health * 2;
-    }
+    deh_max_health = deh_set_maxhealth ? deh_max_health : 100;
+    deh_max_health_bonus = deh_max_health * 2;
 }
 
 void D_SetBloodColor(void)
