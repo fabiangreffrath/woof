@@ -51,6 +51,7 @@ byte mn_darker_gray;
 static mn_menu_t *active_menu;
 static int last_mouse_x;
 static int last_mouse_y;
+static float last_mouse_xf;
 
 #define MN_MAX_DEPTH 8
 
@@ -1549,15 +1550,16 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
     return MN_CONTAINER_HANDLED;
 }
 
-void MN_ContainerMouseMove(int x, int y)
+void MN_ContainerMouseMove(float x, float y)
 {
     if (!active_menu)
     {
         return;
     }
 
-    last_mouse_x = x;
-    last_mouse_y = y;
+    last_mouse_xf = x;
+    last_mouse_x = (int)x;
+    last_mouse_y = (int)y;
 
     if (active_menu->drag_item)
     {
@@ -1570,10 +1572,10 @@ void MN_ContainerMouseMove(int x, int y)
 
     if (active_menu->dragging_scroll)
     {
-        ScrollByDrag(active_menu, y);
+        ScrollByDrag(active_menu, last_mouse_y);
     }
 
-    UpdateHover(active_menu, x, y);
+    UpdateHover(active_menu, last_mouse_x, last_mouse_y);
 }
 
 mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
@@ -1771,7 +1773,7 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
         if (item->type == ItemType_Slider && item->ops && item->ops->drag)
         {
             menu->drag_item = item;
-            item->ops->drag(item, last_mouse_x);
+            item->ops->drag(item, last_mouse_xf);
             return MN_CONTAINER_HANDLED;
         }
 

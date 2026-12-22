@@ -182,7 +182,7 @@ struct mn_item_ops_s
 {
     void (*draw)(const mn_item_t *item, const mn_draw_ctx_t *ctx);
     boolean (*respond)(mn_item_t *item, menu_action_t action, int ch);
-    void (*drag)(mn_item_t *item, int mouse_x);
+    void (*drag)(mn_item_t *item, float mouse_x);
     boolean (*click)(mn_item_t *item, int mouse_x, int mouse_y);
     void (*hover)(mn_item_t *item, int mouse_x, int mouse_y);
 
@@ -321,7 +321,7 @@ mn_page_t *MN_ContainerCurrentPage(void);
 mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch);
 boolean MN_ContainerTextInput(const struct event_s *ev, menu_action_t action,
                               int ch);
-void MN_ContainerMouseMove(int x, int y);
+void MN_ContainerMouseMove(float x, float y);
 mn_container_result_t MN_ContainerMouseButton(int button, boolean down);
 mn_container_result_t MN_ContainerWheel(int delta);
 

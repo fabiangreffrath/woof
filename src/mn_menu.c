@@ -1763,6 +1763,7 @@ menu_input_mode_t help_input, old_help_input;
 menu_input_mode_t menu_input, old_menu_input;
 
 static int mouse_state_x, mouse_state_y;
+static float mouse_state_xf, mouse_state_yf;
 
 static boolean PointInsideRect(mrect_t *rect, int x, int y)
 {
@@ -1991,7 +1992,7 @@ boolean M_Responder(event_t *ev)
                 }
                 else
                 {
-                    MN_ContainerMouseMove(mouse_state_x, mouse_state_y);
+                    MN_ContainerMouseMove(mouse_state_xf, mouse_state_yf);
                     result = MN_ContainerMouseButton(ev->data1.i, true);
                 }
 
@@ -2014,7 +2015,7 @@ boolean M_Responder(event_t *ev)
 
                 if (!M_IsMouseWheel(ev->data1.i))
                 {
-                    MN_ContainerMouseMove(mouse_state_x, mouse_state_y);
+                    MN_ContainerMouseMove(mouse_state_xf, mouse_state_yf);
                     result = MN_ContainerMouseButton(ev->data1.i, false);
                 }
 
@@ -2034,13 +2035,15 @@ boolean M_Responder(event_t *ev)
                 return true;
             }
             menu_input = mouse_mode;
-            mouse_state_x = (int)ev->data2.f;
-            mouse_state_y = (int)ev->data3.f;
+            mouse_state_xf = ev->data2.f;
+            mouse_state_yf = ev->data3.f;
+            mouse_state_x = (int)mouse_state_xf;
+            mouse_state_y = (int)mouse_state_yf;
 
             if (MN_ContainerActive())
             {
                 ResetMouseCursor();
-                MN_ContainerMouseMove(mouse_state_x, mouse_state_y);
+                MN_ContainerMouseMove(mouse_state_xf, mouse_state_yf);
 
                 if (ev->data1.i == EV_RESIZE_VIEWPORT)
                 {
