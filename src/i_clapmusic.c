@@ -1171,9 +1171,17 @@ static const char **I_CLAP_DeviceList(void)
 
     for (int i = 0; i < array_size(clap_plugins); ++i)
     {
-        char *name = M_StringDuplicate(clap_plugins[i]->name);
-        array_push(devices, M_StringJoin("CLAP: ", name));
-        free(name);
+        char *path = M_StringDuplicate(M_BaseName(clap_plugins[i]->path));
+        for (char *p = path; *p; ++p)
+        {
+            if (*p == '.')
+            {
+                *p = '\0';
+                break;
+            }
+        }
+        array_push(devices, M_StringJoin(path, ": ", clap_plugins[i]->name));
+        free(path);
     }
 
     return devices;
@@ -1189,13 +1197,14 @@ static const char *I_CLAP_MusicFormat(void)
 }
 
 stream_module_t stream_clap_module = {
-    I_CLAP_InitStream,
-    I_CLAP_OpenStream,
-    I_CLAP_FillStream,
-    I_CLAP_PlayStream,
-    I_CLAP_CloseStream,
-    I_CLAP_ShutdownStream,
-    I_CLAP_DeviceList,
-    I_CLAP_BindVariables,
-    I_CLAP_MusicFormat,
+    .module_name      = "CLAP",
+    .I_InitStream     = I_CLAP_InitStream,
+    .I_OpenStream     = I_CLAP_OpenStream,
+    .I_FillStream     = I_CLAP_FillStream,
+    .I_PlayStream     = I_CLAP_PlayStream,
+    .I_CloseStream    = I_CLAP_CloseStream,
+    .I_ShutdownStream = I_CLAP_ShutdownStream,
+    .I_DeviceList     = I_CLAP_DeviceList,
+    .I_BindVariables  = I_CLAP_BindVariables,
+    .I_MusicFormat    = I_CLAP_MusicFormat,
 };

@@ -680,7 +680,7 @@ void MN_NewGame(void)
 
 static int chosen_skill;
 
-static void StartGame(int map, int episode)
+static void StartGame(int episode, int map)
 {
     if (netgame)
     {
@@ -715,7 +715,7 @@ static void FinishGameSelection(void)
         map = EpiMenuMap[epiChoice];
     }
 
-    StartGame(map, episode);
+    StartGame(episode, map);
 }
 
 static void VerifySkill(int ch)
@@ -728,7 +728,7 @@ static void VerifySkill(int ch)
     FinishGameSelection();
 }
 
-void M_ChooseSkill(int choice, int map, int episode)
+void M_ChooseSkill(int choice, int episode, int map)
 {
     chosen_skill = choice;
 
@@ -745,9 +745,9 @@ void M_ChooseSkill(int choice, int map, int episode)
         return;
     }
 
-    if (map && episode)
+    if (episode && map)
     {
-        StartGame(map, episode);
+        StartGame(episode, map);
     }
     else
     {

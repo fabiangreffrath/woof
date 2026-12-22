@@ -563,8 +563,6 @@ static void I_FL_ShutdownStream(void)
     FreeSynthAndSettings();
 }
 
-#define NAME_MAX_LENGTH 25
-
 static const char **I_FL_DeviceList(void)
 {
     static const char **devices = NULL;
@@ -584,13 +582,8 @@ static const char **I_FL_DeviceList(void)
 
     for (int i = 0; i < array_size(soundfonts); ++i)
     {
-        char *name = M_StringDuplicate(M_BaseName(soundfonts[i]));
-        if (strlen(name) > NAME_MAX_LENGTH)
-        {
-            name[NAME_MAX_LENGTH] = '\0';
-        }
-        array_push(devices, M_StringJoin("FluidSynth: ", name));
-        free(name);
+        const char *name = M_StringDuplicate(M_BaseName(soundfonts[i]));
+        array_push(devices, name);
     }
 
     return devices;
@@ -636,13 +629,14 @@ static const char *I_FL_MusicFormat(void)
 
 stream_module_t stream_fl_module =
 {
-    I_FL_InitStream,
-    I_FL_OpenStream,
-    I_FL_FillStream,
-    I_FL_PlayStream,
-    I_FL_CloseStream,
-    I_FL_ShutdownStream,
-    I_FL_DeviceList,
-    I_FL_BindVariables,
-    I_FL_MusicFormat,
+    .module_name      = "FluidSynth",
+    .I_InitStream     = I_FL_InitStream,
+    .I_OpenStream     = I_FL_OpenStream,
+    .I_FillStream     = I_FL_FillStream,
+    .I_PlayStream     = I_FL_PlayStream,
+    .I_CloseStream    = I_FL_CloseStream,
+    .I_ShutdownStream = I_FL_ShutdownStream,
+    .I_DeviceList     = I_FL_DeviceList,
+    .I_BindVariables  = I_FL_BindVariables,
+    .I_MusicFormat    = I_FL_MusicFormat,
 };

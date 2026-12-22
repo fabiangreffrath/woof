@@ -25,13 +25,6 @@
      .action = (act),             \
      .description = (desc)}
 
-#define MN_NUM(lbl, key, sfx, desc)   \
-    {.label = (lbl),                  \
-     .cfg = (key),                    \
-     .type = ItemType_Number,         \
-     .suffix = (sfx),                 \
-     .description = (desc)}
-
 static const char *onoff_strings[] = {"On", "Off"};
 
 #define MN_TOGGLE_INV(lbl, key, desc)      \
@@ -119,11 +112,9 @@ static const char *game_type_strings[] = {
 static mn_item_t create_items[] = {
     {.label = "Game Type",
      .cfg = "deathmatch",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .choices = game_type_strings,
      .num_choices = arrlen(game_type_strings),
-     .choice_size = MN_CHOICE_SIZE + 6,
-     .offset = 6 * 8,
      .description =
           "Game Type\n\nCo-operative: Play the level together.\n\n"
           "Deathmatch: Fight other players.\n\n"
@@ -131,20 +122,21 @@ static mn_item_t create_items[] = {
           "Deathmatch 3.0: Weapons stay, items respawn, no ammo pickups."},
     {.label = "Skill",
      .cfg = "skill",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .get_choices = MP_GetSkillStrings,
-     .choice_size = MN_CHOICE_SIZE + 6,
-     .offset = 6 * 8,
-     .description = "Skill level for the new game."                       },
+     .description = "Skill level for the new game."},
     {.label = "Level Select",
      .type = ItemType_WideButton,
      .get_selection = MN_MultiplayerGetLevelLabel,
+     .reset = MN_MultiplayerResetLevelLabel,
      .action = MN_MultiplayerSelectLevel,
      .description = "Level to start on."},
     MN_TITLE("Rules"),
-    MN_NUM(
-        "Time Limit", "timelimit", "min",
-        "Levels will end after this many minutes (0 = No limit)."),
+    {.label = "Time Limit",
+     .cfg = "timelimit",
+     .type = ItemType_Slider,
+     .suffix = "min",
+     .description = "Levels will end after this many minutes (0 = No limit)."},
     MN_TOGGLE_INV_ACT(
         "Monsters Enabled", "nomonsters", MN_MultiplayerUpdateMonsters,
         "Monsters Enabled\n\nSpawn monsters in the level."),

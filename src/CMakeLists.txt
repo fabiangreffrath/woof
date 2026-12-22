@@ -120,6 +120,7 @@ set(WOOF_SOURCES
                            mn_defs.h
     mn_font.c              mn_font.h
     mn_menu.c              mn_menu.h
+    mn_midiplayer.c        mn_midiplayer.h
     mn_multiplayer.c       mn_multiplayer.h
     mn_multiplayer_data.c
     mn_newgame.c           mn_newgame.h

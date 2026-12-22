@@ -110,6 +110,6 @@ extern byte mn_darker_gray;
      .submenu = (menu),           \
      .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE | MN_ITEM_BIG_FONT}
 
-void M_ChooseSkill(int choice, int map, int episode);
+void M_ChooseSkill(int choice, int episode, int map);
 
 #endif

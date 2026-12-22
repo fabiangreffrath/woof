@@ -1520,8 +1520,8 @@ static const char **I_OPL_DeviceList(void)
     {
         return devices;
     }
-    array_push(devices, "OPL3 Emulation: GENMIDI");
-    array_push(devices, "OPL3 Emulation: DMXOPL");
+    array_push(devices, "GENMIDI");
+    array_push(devices, "DMXOPL");
     return devices;
 }
 
@@ -1540,13 +1540,14 @@ static void I_OPL_BindVariables(void)
 
 stream_module_t stream_opl_module =
 {
-    I_OPL_InitStream,
-    I_OPL_OpenStream,
-    I_OPL_FillStream,
-    I_OPL_PlayStream,
-    I_OPL_CloseStream,
-    I_OPL_ShutdownStream,
-    I_OPL_DeviceList,
-    I_OPL_BindVariables,
-    I_OPL_MusicFormat,
+    .module_name      = "OPL3 Emulation",
+    .I_InitStream     = I_OPL_InitStream,
+    .I_OpenStream     = I_OPL_OpenStream,
+    .I_FillStream     = I_OPL_FillStream,
+    .I_PlayStream     = I_OPL_PlayStream,
+    .I_CloseStream    = I_OPL_CloseStream,
+    .I_ShutdownStream = I_OPL_ShutdownStream,
+    .I_DeviceList     = I_OPL_DeviceList,
+    .I_BindVariables  = I_OPL_BindVariables,
+    .I_MusicFormat    = I_OPL_MusicFormat,
 };

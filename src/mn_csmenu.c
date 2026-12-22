@@ -68,7 +68,7 @@ void MN_CSmenuSelectSkillLevel(void)
 void MN_CSMenuStartGame(void)
 {
     G_UpdateCustomSkill(num_og_skills);
-    M_ChooseSkill(num_og_skills, csmenu_map, csmenu_episode);
+    M_ChooseSkill(num_og_skills, csmenu_episode, csmenu_map);
 }
 
 static void CSMenuCallback(int episode, int map)
@@ -83,18 +83,24 @@ void MN_CSMenuSelectLevel(void)
     MN_LevelTableOpen();
 }
 
+void MN_CSmenuResetLevel(mn_item_t *item)
+{
+    csmenu_episode = csmenu_map = 1;
+    MN_CSMenuGetLevelLabel(item);
+}
+
 void MN_CSMenuGetLevelLabel(mn_item_t *item)
 {
     MN_LevelTableSetCallback(CSMenuCallback);
     static char level_label[128];
     M_snprintf(level_label, sizeof(level_label), "%s",
                MN_LevelTableLevelTitle(csmenu_episode, csmenu_map));
-    item->label_text = level_label;
+    item->text = level_label;
 }
 
 void MN_BindCSMenuVariables(void)
 {
-    BIND_NUM_MENU(csmenu_skill, sk_baby, sk_nightmare);
+    BIND_NUM_MENU(csmenu_skill, sk_medium, sk_baby, sk_nightmare);
     BIND_BOOL_MENU(csmenu.nomonsters);
     BIND_BOOL_MENU(csmenu.fastparm);
     BIND_BOOL_MENU(csmenu.respawnparm);
