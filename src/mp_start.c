@@ -269,31 +269,21 @@ static void DrawWaitScreen(void)
     for (int i = 0; i < total; ++i)
     {
         char line[128];
-        char addr[MAX_ADDRESS];
 
         if (i < data->num_players)
         {
             M_snprintf(line, sizeof(line), "%i. %s", i + 1,
                        data->player_names[i]);
-            M_StringCopy(addr, data->player_addrs[i], sizeof(addr));
         }
         else
         {
             M_snprintf(line, sizeof(line), "%i. Drone", i + 1);
-            addr[0] = '\0';
         }
 
         // The name is green once the player is ready.
 
         MN_DrawString(left, y,
                       (i < data->ready_players) ? CR_GREEN : CR_NONE, line);
-
-        if (addr[0] != '\0')
-        {
-            MN_TruncateText(addr, list_width - 120);
-            MN_DrawString(left + list_width - MN_GetPixelWidth(addr), y,
-                          CR_GRAY, addr);
-        }
 
         y += MN_SPC + 2;
     }
