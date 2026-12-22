@@ -14,6 +14,7 @@
 #include "d_englsh.h"
 #include "doomdef.h"
 #include "doomstat.h"
+#include "doomtype.h"
 #include "m_array.h"
 #include "m_config.h"
 #include "m_misc.h"
@@ -175,7 +176,7 @@ static void RebuildServerItems(void)
             .label = "",
             .type = ItemType_Action,
             .ops = &server_ops,
-            .height = MN_SPC * 2 + 1,
+            .height = MN_SPC_ITEM,
         };
 
         array_push(server_items, row);
@@ -194,7 +195,7 @@ static void ResetServerItems(void)
         .label = "",
         .type = ItemType_Title,
         .ops = &header_ops,
-        .height = MN_SPC + 2
+        .height = MN_SPC_ITEM,
     };
 
     array_push(server_items, header);
@@ -252,7 +253,6 @@ static void ServerDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     char stats[16];
     char ping[16];
     char name[64];
-    char addr[MAX_ADDRESS];
 
     M_snprintf(stats, sizeof(stats), "%i/%i", server->players,
                server->max_players);
@@ -260,29 +260,12 @@ static void ServerDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     M_snprintf(name, sizeof(name), "%s", server->description);
     MN_TruncateText(name, columns.players_right - 8 - columns.left);
-    int y = ctx->y + 1;
+    int y = ctx->y + (ctx->h - mn_fnt_h) / 2;
     MN_DrawStringCR(columns.left, y, ItemColor(ctx), NULL, name);
 
-    MN_DrawString(columns.players_right - MN_GetPixelWidth(stats), y,
-                  CR_GREEN, stats);
-    MN_DrawString(columns.right - MN_GetPixelWidth(ping), y, CR_GRAY,
-                  ping);
-
-    // The address goes on its own line: an IPv6 address does not fit next
-    // to the name. The game is appended, so that a server running another
-    // IWAD can be told apart before joining it. An idle server has not
-    // adopted a game yet and reports no meaningful mission.
-    char game[32] = "";
-
-    if (server->gamemode != indetermined)
-    {
-        M_snprintf(game, sizeof(game), "  %s",
-                   MissionName(server->gamemission));
-    }
-
-    M_snprintf(addr, sizeof(addr), "%s%s", server->address, game);
-    MN_TruncateText(addr, columns.right - columns.left);
-    MN_DrawString(columns.left, y + MN_SPC, CR_GRAY, addr);
+    MN_DrawString(columns.players_right - MN_GetPixelWidth(stats), y, CR_GREEN,
+                  stats);
+    MN_DrawString(columns.right - MN_GetPixelWidth(ping), y, CR_GRAY, ping);
 }
 
 static void ShowMismatch(const mp_server_t *server)
@@ -388,7 +371,7 @@ static void ServerListTicker(mn_menu_t *menu)
     }
 }
 
-static void StartQuery(int internet)
+static void StartQuery(boolean internet)
 {
     array_clear(servers);
     ResetServerItems();
@@ -418,12 +401,12 @@ static void StartQuery(int internet)
 
 void MP_FindLANServers(void)
 {
-    StartQuery(0);
+    StartQuery(false);
 }
 
 void MP_FindInternetServers(void)
 {
-    StartQuery(1);
+    StartQuery(true);
 }
 
 //
@@ -475,9 +458,11 @@ void MN_MultiplayerInit(void)
     server_list_menu.title_text = "Servers";
     server_list_menu.background = "FLOOR4_6";
     server_list_menu.flags = MN_MENU_CENTER_W;
-    server_list_menu.layout = (mn_layout_t){.max_width = MN_PX(400),
+    server_list_menu.layout = (mn_layout_t){.max_width = MN_PX(300),
                                             .items_min_width = MN_PX(260),
-                                            .item_spacing = 1};
+                                            .item_spacing = 1,
+                                            .margin_left = MN_PX(10),
+                                            .margin_right = MN_PX(10)};
     server_list_menu.pages = &server_page;
     server_list_menu.num_pages = 1;
     server_list_menu.ticker = ServerListTicker;
