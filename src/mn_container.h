@@ -295,7 +295,7 @@ struct mn_menu_s
 
     // List offset and mouse y where a scrollbar drag started
     int drag_scroll;
-    int drag_y;
+    float drag_y;
 
     boolean confirm;
     const char *confirm_text;

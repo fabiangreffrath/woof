@@ -52,6 +52,7 @@ static mn_menu_t *active_menu;
 static int last_mouse_x;
 static int last_mouse_y;
 static float last_mouse_xf;
+static float last_mouse_yf;
 
 #define MN_MAX_DEPTH 8
 
@@ -1189,7 +1190,7 @@ static void ScrollToThumb(mn_menu_t *menu, int mouse_y, int offset)
 // A drag is applied as a distance from the grab point, scaled like the thumb
 // travel, so the thumb follows the cursor at 1:1 and grabbing it never shifts
 // the list by the rounding error of its drawn position.
-static void ScrollByDrag(mn_menu_t *menu, int mouse_y)
+static void ScrollByDrag(mn_menu_t *menu, float mouse_y)
 {
     mn_page_t *page = &menu->pages[menu->page];
     const int max = MaxScroll(menu, page);
@@ -1200,14 +1201,14 @@ static void ScrollByDrag(mn_menu_t *menu, int mouse_y)
         return;
     }
 
-    const int value =
-        menu->drag_scroll + (mouse_y - menu->drag_y) * max / range;
+    const double value =
+        menu->drag_scroll + (mouse_y - menu->drag_y) * (double)max / range;
 
-    page->scroll_target = CLAMP(value, 0, max);
+    page->scroll_target = CLAMP((int)lround(value), 0, max);
     SnapScroll(page);
 }
 
-static void BeginScrollDrag(mn_menu_t *menu, int mouse_y)
+static void BeginScrollDrag(mn_menu_t *menu, float mouse_y)
 {
     mn_page_t *page = &menu->pages[menu->page];
 
@@ -1558,6 +1559,7 @@ void MN_ContainerMouseMove(float x, float y)
     }
 
     last_mouse_xf = x;
+    last_mouse_yf = y;
     last_mouse_x = (int)x;
     last_mouse_y = (int)y;
 
@@ -1572,7 +1574,7 @@ void MN_ContainerMouseMove(float x, float y)
 
     if (active_menu->dragging_scroll)
     {
-        ScrollByDrag(active_menu, last_mouse_y);
+        ScrollByDrag(active_menu, y);
     }
 
     UpdateHover(active_menu, last_mouse_x, last_mouse_y);
@@ -1666,7 +1668,7 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
     thumb_hit.w += 8;
     if (MN_ContainerPointInside(&thumb_hit, last_mouse_x, last_mouse_y))
     {
-        BeginScrollDrag(menu, last_mouse_y);
+        BeginScrollDrag(menu, last_mouse_yf);
         return MN_CONTAINER_HANDLED;
     }
 
@@ -1674,7 +1676,7 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
                                 last_mouse_y))
     {
         ScrollToThumb(menu, last_mouse_y, menu->scroll_thumb.h / 2);
-        BeginScrollDrag(menu, last_mouse_y);
+        BeginScrollDrag(menu, last_mouse_yf);
         return MN_CONTAINER_HANDLED;
     }
 
