@@ -614,7 +614,7 @@ enum
     CHOICE_PADDING = 2,
     // Arrow hit area: the arrow background plus the padding on its inner side.
     CHOICE_ARROW_HIT_W = CHOICE_ARROW_BG_W + CHOICE_PADDING,
-    CHOICE_SEG_W = 4,
+    CHOICE_SEG_W = 2,
     CHOICE_SEG_MAX_W = 24,
     CHOICE_SEG_GAP = 2,
     CHOICE_MIN_VISIBLE = 2,
@@ -629,7 +629,6 @@ typedef struct
     int bar_x;
     int bar_w;
     int seg_w;
-    int seg_extra;
     int visible;
     int min;
 } choice_layout_t;
@@ -649,8 +648,8 @@ static choice_layout_t ChoiceLayoutWith(const mn_item_t *item, int x,
     l.text_w = text_w;
     l.visible = CLAMP(num_choices, 1, CHOICE_MAX_VISIBLE);
 
-    // Fill the whole text area with segments, keeping each at least
-    // CHOICE_SEG_W wide. Shrink the number of segments.
+    // Fill the text area with equal-width segments (at least
+    // CHOICE_SEG_W wide). Shrink the number of segments until they fit.
     while (l.visible > 1
            && l.visible * CHOICE_SEG_W + (l.visible - 1) * CHOICE_SEG_GAP
                   > l.text_w)
@@ -663,8 +662,7 @@ static choice_layout_t ChoiceLayoutWith(const mn_item_t *item, int x,
                              l.visible * CHOICE_SEG_MAX_W);
 
     l.seg_w = usable / l.visible;
-    l.seg_extra = usable % l.visible;
-    l.bar_w = usable + gaps;
+    l.bar_w = l.seg_w * l.visible + gaps;
 
     l.x = x;
     l.text_x = l.x + CHOICE_ARROW_HIT_W;
@@ -855,10 +853,8 @@ static void ChoiceDrawSegments(const choice_layout_t *l, int value, int bar_y,
             ctx->disabled ? mn_darker_gray
                           : (current ? active_color : mn_dark_gray);
 
-        const int seg_w = l->seg_w + (i < l->seg_extra ? 1 : 0);
-
-        V_FillRect(seg_x + video.deltaw, bar_y, seg_w, 1, seg_color);
-        seg_x += seg_w + CHOICE_SEG_GAP;
+        V_FillRect(seg_x + video.deltaw, bar_y, l->seg_w, 1, seg_color);
+        seg_x += l->seg_w + CHOICE_SEG_GAP;
     }
 }
 
