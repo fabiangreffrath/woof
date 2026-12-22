@@ -610,9 +610,10 @@ static boolean TextInput(mn_item_t *item, const struct event_s *ev,
 
 enum
 {
-    CHOICE_ARROW_W = 8,
     CHOICE_ARROW_BG_W = 16,
     CHOICE_PADDING = 2,
+    // Arrow hit area: the arrow background plus the padding on its inner side.
+    CHOICE_ARROW_HIT_W = CHOICE_ARROW_BG_W + CHOICE_PADDING,
     CHOICE_SEG_W = 4,
     CHOICE_SEG_MAX_W = 24,
     CHOICE_SEG_GAP = 2,
@@ -626,12 +627,11 @@ typedef struct
     int text_x;
     int text_w;
     int bar_x;
+    int bar_w;
     int seg_w;
     int seg_extra;
-    int gap;
     int visible;
     int min;
-    int num_choices;
 } choice_layout_t;
 
 static int WideValueOffset(void)
@@ -645,30 +645,30 @@ static choice_layout_t ChoiceLayoutWith(const mn_item_t *item, int x,
     choice_layout_t l;
 
     l.min = ItemMin(item);
-    l.num_choices = ItemMax(item) - l.min + 1;
+    const int num_choices = ItemMax(item) - l.min + 1;
     l.text_w = text_w;
-    l.visible = CLAMP(l.num_choices, 1, CHOICE_MAX_VISIBLE);
-    l.gap = CHOICE_SEG_GAP;
+    l.visible = CLAMP(num_choices, 1, CHOICE_MAX_VISIBLE);
 
     // Fill the whole text area with segments, keeping each at least
     // CHOICE_SEG_W wide. Shrink the number of segments.
     while (l.visible > 1
-           && l.visible * CHOICE_SEG_W + (l.visible - 1) * l.gap > l.text_w)
+           && l.visible * CHOICE_SEG_W + (l.visible - 1) * CHOICE_SEG_GAP
+                  > l.text_w)
     {
         l.visible--;
     }
 
-    const int usable = MAX(l.visible * CHOICE_SEG_W,
-                           l.text_w - (l.visible - 1) * l.gap);
+    const int gaps = (l.visible - 1) * CHOICE_SEG_GAP;
+    const int usable = CLAMP(l.text_w - gaps, l.visible * CHOICE_SEG_W,
+                             l.visible * CHOICE_SEG_MAX_W);
 
     l.seg_w = usable / l.visible;
-    l.seg_w = MIN(l.seg_w, CHOICE_SEG_MAX_W);
     l.seg_extra = usable % l.visible;
+    l.bar_w = usable + gaps;
 
     l.x = x;
-    l.text_x = l.x + CHOICE_ARROW_BG_W + CHOICE_PADDING;
-    l.bar_x = l.text_x + l.text_w / 2
-              - (l.seg_w * l.visible + CHOICE_SEG_GAP * (l.visible - 1)) / 2;
+    l.text_x = l.x + CHOICE_ARROW_HIT_W;
+    l.bar_x = l.text_x + (l.text_w - l.bar_w) / 2;
 
     return l;
 }
@@ -683,8 +683,7 @@ static choice_layout_t ChoiceLayout(const mn_item_t *item)
     }
     else
     {
-        const int min = ItemMin(item);
-        const int num_choices = ItemMax(item) - min + 1;
+        const int num_choices = ItemMax(item) - ItemMin(item) + 1;
 
         text_w = MAX(num_choices * 8,
                      CHOICE_MIN_VISIBLE * CHOICE_SEG_W
@@ -697,8 +696,7 @@ static choice_layout_t ChoiceLayout(const mn_item_t *item)
 static choice_layout_t WideChoiceLayout(const mn_item_t *item, int box_x,
                                         int box_w)
 {
-    const int text_w =
-        MAX(0, box_w - 2 * CHOICE_ARROW_BG_W - 3 * CHOICE_PADDING);
+    const int text_w = MAX(0, box_w - 2 * CHOICE_ARROW_HIT_W);
 
     return ChoiceLayoutWith(item, box_x, text_w);
 }
@@ -731,25 +729,23 @@ static mn_item_part_t ChoicePartInLayout(const choice_layout_t *l,
                                          int mouse_x)
 {
     const int rel_x = mouse_x - video.deltaw - l->x;
-    const int arrow_w = CHOICE_ARROW_BG_W + CHOICE_PADDING;
-    const int right_x = arrow_w + l->text_w + CHOICE_PADDING;
 
-    if (rel_x >= 0 && rel_x < arrow_w)
+    if (rel_x < 0 || rel_x >= l->text_w + 2 * CHOICE_ARROW_HIT_W)
+    {
+        return MN_PART_NONE;
+    }
+
+    if (rel_x < CHOICE_ARROW_HIT_W)
     {
         return MN_PART_CHOICE_LEFT;
     }
 
-    if (rel_x >= right_x && rel_x < right_x + arrow_w)
-    {
-        return MN_PART_CHOICE_RIGHT;
-    }
-
-    if (rel_x >= arrow_w && rel_x < right_x)
+    if (rel_x < CHOICE_ARROW_HIT_W + l->text_w)
     {
         return MN_PART_CHOICE_TEXT;
     }
 
-    return MN_PART_NONE;
+    return MN_PART_CHOICE_RIGHT;
 }
 
 static mn_item_part_t ChoicePartAt(const mn_item_t *item, int mouse_x, int mouse_y)
@@ -862,7 +858,7 @@ static void ChoiceDrawSegments(const choice_layout_t *l, int value, int bar_y,
         const int seg_w = l->seg_w + (i < l->seg_extra ? 1 : 0);
 
         V_FillRect(seg_x + video.deltaw, bar_y, seg_w, 1, seg_color);
-        seg_x += seg_w + l->gap;
+        seg_x += seg_w + CHOICE_SEG_GAP;
     }
 }
 
@@ -881,7 +877,7 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     ChoiceDrawSegments(&l, value, y + item->height - 2, ctx);
 
-    ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + 2 * CHOICE_PADDING, y,
+    ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + CHOICE_PADDING, y,
                     item->height, arrow_y, MN_PART_CHOICE_RIGHT, MN_ARROW_RIGHT,
                     ">", true);
 }
@@ -948,7 +944,7 @@ static void WideChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     ChoiceDrawSegments(&l, value, row_y + MN_SPC_ITEM - 2, ctx);
 
-    ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + 2 * CHOICE_PADDING, row_y,
+    ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + CHOICE_PADDING, row_y,
                     MN_SPC_ITEM, text_y, MN_PART_CHOICE_RIGHT, MN_ARROW_RIGHT,
                     ">", false);
 }
