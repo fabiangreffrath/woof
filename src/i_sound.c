@@ -65,7 +65,6 @@ static music_module_t *music_modules[] =
 static music_module_t *active_module = NULL;
 static music_module_t *midi_module = NULL;
 
-static int midi_player_menu;
 static const char *midi_player_string = "";
 
 // haleyjd: safety variables to keep changes to *_card from making
