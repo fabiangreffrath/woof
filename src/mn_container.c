@@ -2471,7 +2471,7 @@ static void DrawFooter(mn_menu_t *menu)
         menu->press_help = -1;
     }
 
-    const int y = video.unscaledh - 14;
+    const int y = SCREENHEIGHT - 14;
 
     if (text)
     {
