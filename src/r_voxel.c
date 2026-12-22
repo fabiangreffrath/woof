@@ -42,6 +42,7 @@
 
 static boolean voxels_found;
 boolean voxels_rendering, default_voxels_rendering;
+boolean voxel_mipmapping;
 
 struct Voxel
 {
@@ -53,17 +54,25 @@ struct Voxel
 	fixed_t  y_pivot;
 	fixed_t  z_pivot;
 
-	// [Alaux] How far the model can go behind the view plane
-	// before it's completely out of view
-	fixed_t  circumradius;
-
 	int  * offsets;
 	byte * data;
 };
 
+#define MAX_MIPMAPS 5
+
+struct VoxelBatch
+{
+	int num_mipmaps;
+	struct Voxel *mipmaps[MAX_MIPMAPS];
+
+	// [Alaux] How far the model can go behind the view plane
+	// before it's completely out of view
+	fixed_t  circumradius;
+};
+
 #define MAX_FRAMES  29
 
-static struct Voxel *** all_voxels;
+static struct VoxelBatch ** all_voxels;
 
 // Widest circumradius of any voxel frame of a sprite, for wide-sprite sector
 // association in r_things.c.
@@ -136,128 +145,151 @@ static void VX_RemapSlabColors (struct Voxel * v, int x, int y, byte * table)
 }
 
 
-static struct Voxel * VX_Decode (byte * p, int length)
+static void VX_Decode (struct VoxelBatch *const batch, byte * p, int length)
 {
 	// too short?
 	if (length < 40 + 768)
-		return NULL;
-
-	byte * orig_p = p;
-
-	struct Voxel * v = Z_Malloc (sizeof(struct Voxel), PU_STATIC, NULL);
-
-	// skip num_bytes
-	p += 4;
-
-	int temp;
-
-	// Dimensions are 4-byte little-endian integers
-
-	memcpy(&temp, p, sizeof(temp));
-	v->x_size = LONG(temp);
-	p += 4;
-
-	memcpy(&temp, p, sizeof(temp));
-	v->y_size = LONG(temp);
-	p += 4;
-
-	memcpy(&temp, p, sizeof(temp));
-	v->z_size = LONG(temp);
-	p += 4;
-
-	if (v->x_size == 0 || v->y_size == 0 || v->z_size == 0)
-		return NULL;
-
-	// Pivots are 4-byte little-endian 24.8 fixed-point values
-
-	memcpy(&temp, p, sizeof(temp));
-	v->x_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
-	p += 4;
-
-	memcpy(&temp, p, sizeof(temp));
-	v->y_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
-	p += 4;
-
-	memcpy(&temp, p, sizeof(temp));
-	v->z_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
-	p += 4;
-
-	{
-		const fixed_t
-			x_size = IntToFixed(v->x_size),
-			y_size = IntToFixed(v->y_size);
-
-		const fixed_t
-			x_radius = MAX(v->x_pivot, x_size - v->x_pivot),
-			y_radius = MAX(v->y_pivot, y_size - v->y_pivot);
-
-		v->circumradius = sqrt((int64_t) x_radius * x_radius + (int64_t) y_radius * y_radius);
-	}
-
-	// decode the offset values...
-	int xoffsets[260];
-
-	int x;
-	for (x = 0 ; x <= v->x_size ; x++)
-	{
-		xoffsets[x] = (int)p[0] | (p[1] << 8) | (p[2] << 16);
-		p += 4;
-	}
-
-	int num_offsets = v->x_size * (v->y_size + 1);
-
-	int min_offset = (1 << 30);
-	int max_offset = 0;
-
-	v->offsets = Z_Malloc (sizeof(int) * num_offsets, PU_STATIC, NULL);
-
-	for (x = 0 ; x < v->x_size ; x++)
-	{
-		int y;
-		for (y = 0 ; y <= v->y_size ; y++)
-		{
-			int offset = (int)p[0] | (p[1] << 8);
-			p += 2;
-
-			offset = offset + xoffsets[x];
-
-			v->offsets[y * v->x_size + x] = offset;
-
-			if (offset < min_offset) min_offset = offset;
-			if (offset > max_offset) max_offset = offset;
-		}
-	}
-
-	int data_size = max_offset - min_offset;
-	if (data_size <= 0)
-		return NULL;
-
-	for (x = 0 ; x < num_offsets ; x++)
-		v->offsets[x] -= min_offset;
-
-	// copy the slab data
-	p = orig_p + (7 * 4) + min_offset;
-
-	v->data = Z_Malloc (data_size, PU_STATIC, NULL);
-
-	memcpy (v->data, p, data_size);
+		return;
 
 	// handle palette: create a mapping table
 	byte remap_table[256];
 
-	VX_CreateRemapTable (orig_p + (length - 768), remap_table);
+	// This is where the mipmaps end and the palette begins
+	byte * end_p = p + length - 768;
 
-	// remap colors...
-	for (x = 0 ; x < v->x_size ; x++)
+	VX_CreateRemapTable (end_p, remap_table);
+
+	for (int i = 0; i < MAX_MIPMAPS && p < end_p; i++)
 	{
-		int y;
-		for (y = 0 ; y < v->y_size ; y++)
-		{
-			VX_RemapSlabColors (v, x, y, remap_table);
-		}
-	}
+		byte *const orig_p = p;
 
-	return v;
+		struct Voxel *const v = Z_Malloc (sizeof(struct Voxel), PU_STATIC, NULL);
+
+		int temp;
+
+		int numbytes;
+
+		// numbytes is a 4-byte little-endian integer
+		memcpy(&temp, p, sizeof(temp));
+		numbytes = LONG(temp);
+		p += 4;
+
+		// Dimensions are 4-byte little-endian integers
+
+		memcpy(&temp, p, sizeof(temp));
+		v->x_size = LONG(temp);
+		p += 4;
+
+		memcpy(&temp, p, sizeof(temp));
+		v->y_size = LONG(temp);
+		p += 4;
+
+		memcpy(&temp, p, sizeof(temp));
+		v->z_size = LONG(temp);
+		p += 4;
+
+		if (v->x_size == 0 || v->y_size == 0 || v->z_size == 0)
+		{
+			Z_Free(v);
+			break;
+		}
+
+		// Pivots are 4-byte little-endian 24.8 fixed-point values
+
+		memcpy(&temp, p, sizeof(temp));
+		v->x_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		p += 4;
+
+		memcpy(&temp, p, sizeof(temp));
+		v->y_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		p += 4;
+
+		memcpy(&temp, p, sizeof(temp));
+		v->z_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		p += 4;
+
+		{
+			const fixed_t
+				x_size = IntToFixed(v->x_size),
+				y_size = IntToFixed(v->y_size);
+
+			const fixed_t
+				x_radius = MAX(v->x_pivot, x_size - v->x_pivot),
+				y_radius = MAX(v->y_pivot, y_size - v->y_pivot);
+
+			// [Alaux] Calculate the circumradius from the full model
+			if (i == 0)
+			{
+				batch->circumradius = sqrt((int64_t) x_radius * x_radius + (int64_t) y_radius * y_radius);
+			}
+		}
+
+		// decode the offset values...
+		int xoffsets[260];
+
+		int x;
+		for (x = 0 ; x <= v->x_size ; x++)
+		{
+			xoffsets[x] = (int)p[0] | (p[1] << 8) | (p[2] << 16);
+			p += 4;
+		}
+
+		int num_offsets = v->x_size * (v->y_size + 1);
+
+		int min_offset = (1 << 30);
+		int max_offset = 0;
+
+		v->offsets = Z_Malloc (sizeof(int) * num_offsets, PU_STATIC, NULL);
+
+		for (x = 0 ; x < v->x_size ; x++)
+		{
+			int y;
+			for (y = 0 ; y <= v->y_size ; y++)
+			{
+				int offset = (int)p[0] | (p[1] << 8);
+				p += 2;
+
+				offset = offset + xoffsets[x];
+
+				v->offsets[y * v->x_size + x] = offset;
+
+				if (offset < min_offset) min_offset = offset;
+				if (offset > max_offset) max_offset = offset;
+			}
+		}
+
+		int data_size = max_offset - min_offset;
+		if (data_size <= 0)
+		{
+			Z_Free(v->offsets);
+			Z_Free(v);
+			break;
+		}
+
+		for (x = 0 ; x < num_offsets ; x++)
+			v->offsets[x] -= min_offset;
+
+		// copy the slab data
+		p = orig_p + (7 * 4) + min_offset;
+
+		v->data = Z_Malloc (data_size, PU_STATIC, NULL);
+
+		memcpy (v->data, p, data_size);
+
+		// remap colors...
+		for (x = 0 ; x < v->x_size ; x++)
+		{
+			int y;
+			for (y = 0 ; y < v->y_size ; y++)
+			{
+				VX_RemapSlabColors (v, x, y, remap_table);
+			}
+		}
+
+		batch->mipmaps[batch->num_mipmaps++] = v;
+
+		p = orig_p + 4 + numbytes;
+	}
 }
 
 
@@ -282,16 +314,15 @@ static boolean VX_Load (int spr, int frame)
 	byte *buf = W_CacheLumpNum(lumpnum, PU_STATIC);
 	int len   = W_LumpLength(lumpnum);
 
-	// Note: this may return NULL
-	struct Voxel * v = VX_Decode (buf, len);
+  struct VoxelBatch *const batch = &all_voxels[spr][frame];
 
-	if (v != NULL)
+	VX_Decode (batch, buf, len);
+
+	if (batch->num_mipmaps)
 		voxels_found = true;
 
-	if (v != NULL && v->circumradius > voxel_maxradius[spr])
-		voxel_maxradius[spr] = v->circumradius;
-
-	all_voxels[spr][frame] = v;
+	if (batch->circumradius > voxel_maxradius[spr])
+		voxel_maxradius[spr] = batch->circumradius;
 
 	Z_Free (buf);
 
@@ -304,15 +335,18 @@ void VX_Init (void)
 	int spr, frame;
 
 	all_voxels = Z_Malloc(num_sprites * sizeof(*all_voxels), PU_STATIC, NULL);
+
 	voxel_maxradius = Z_Calloc(num_sprites, sizeof(*voxel_maxradius),
 	                           PU_STATIC, NULL);
+
 	for (spr = 0 ; spr < num_sprites ; spr++)
 	{
 		all_voxels[spr] = Z_Malloc (MAX_FRAMES * sizeof(**all_voxels),
 					    PU_STATIC, NULL);
+
 		for (frame = 0 ; frame < MAX_FRAMES ; frame++)
 		{
-			all_voxels[spr][frame] = NULL;
+			all_voxels[spr][frame].num_mipmaps = 0;
 		}
 	}
 
@@ -367,9 +401,14 @@ struct VisVoxel
 	// coord of top-left corner (transformed)
 	fixed_t  TL_x, TL_y;
 
+	fixed_t  y;
+
 	// unit vector toward top-right corner (from TL corner).
 	// the vector (s, -c) points toward bottom-left corner.
 	fixed_t  c, s;
+
+	fixed_t  scale_mult;
+	fixed_t  inv_scale_mult;
 };
 
 static THREADLOCAL struct VisVoxel * visvoxels;
@@ -540,8 +579,9 @@ boolean VX_ProjectVoxel(
 	int spr   = thing->sprite;
 	int frame = thing->frame & FF_FRAMEMASK;
 
-	struct Voxel * v = all_voxels[spr][frame];
-	if (v == NULL)
+	const struct VoxelBatch *const batch = &all_voxels[spr][frame];
+
+	if (!batch->num_mipmaps)
 		return false;
 
 	// too far away?
@@ -552,23 +592,41 @@ boolean VX_ProjectVoxel(
 	fixed_t ty = FixedMul (tran_x, viewcos) + FixedMul (tran_y, viewsin);
 
 	fixed_t xscale;
+	int mipmap;
 
 	// thing is behind view plane?  if so, ignore it
 	if (ty < VX_MINZ)
 	{
-		if (ty < -v->circumradius)
+		if (ty < -batch->circumradius)
 			return true;
 
 		xscale = (15000 * FRACUNIT) - ty;
+		mipmap = 0;
 	}
 	else
 	{
 		// too far off the side?  if so, ignore it
-		if (ty > v->circumradius && abs(tx) / max_project_slope > ty)
+		if (ty > batch->circumradius && abs(tx) / max_project_slope > ty)
 			return true;
 
 		xscale = FixedDiv (projection, ty);
+
+		mipmap = !voxel_mipmapping      ? 0
+		       : (xscale > FRACUNIT/2)  ? 0
+		       : (xscale > FRACUNIT/4)  ? 1
+		       : (xscale > FRACUNIT/8)  ? 2
+		       : (xscale > FRACUNIT/16) ? 3
+		       :                          4;
+
+		mipmap = MIN(mipmap, batch->num_mipmaps - 1);
 	}
+
+	static const fixed_t MIPMAP_SCALE_MULT[] = {
+		FRACUNIT, FRACUNIT * 2, FRACUNIT * 4, FRACUNIT * 8, FRACUNIT * 16
+	};
+
+	struct Voxel * v = batch->mipmaps[mipmap];
+	fixed_t scale_mult = MIPMAP_SCALE_MULT[mipmap];
 
 	fixed_t yscale = xscale;
 
@@ -595,8 +653,8 @@ boolean VX_ProjectVoxel(
 	angle_t ang2 = ANG180 - viewangle + angle;
 
 	// unit vector from top-left corner toward top-right corner
-	fixed_t c = finecosine[ang2 >> ANGLETOFINESHIFT];
-	fixed_t s = finesine  [ang2 >> ANGLETOFINESHIFT];
+	fixed_t c = FixedMul(finecosine[ang2 >> ANGLETOFINESHIFT], scale_mult);
+	fixed_t s = FixedMul(finesine  [ang2 >> ANGLETOFINESHIFT], scale_mult);
 
 	// compute coord of top-left corner (transformed)
 	fixed_t xp = v->x_pivot;
@@ -663,6 +721,15 @@ boolean VX_ProjectVoxel(
 	if (x1 > x2)
 		return true;
 
+	const fixed_t gzt = gz + FixedMul(v->z_pivot, scale_mult);
+
+	const fixed_t inv_scale_mult = FixedDiv(FRACUNIT, scale_mult);
+
+	if (adjust_aspect)
+	{
+		scale_mult = FixedMul(scale_mult, video.aspect_v_factor);
+	}
+
 	// create the VisVoxel...
 	int voxel_index = VX_NewVisVoxel ();
 	struct VisVoxel * vv = &visvoxels[voxel_index];
@@ -674,6 +741,11 @@ boolean VX_ProjectVoxel(
 	vv->TL_y = TL_y;
 	vv->c    = c;
 	vv->s    = s;
+
+	vv->y = FixedMul(gzt - viewz, inv_scale_mult);
+
+	vv->scale_mult     = scale_mult;
+	vv->inv_scale_mult = inv_scale_mult;
 
 	R_MarkThingRendered(thing);
 
@@ -691,7 +763,7 @@ boolean VX_ProjectVoxel(
 	vis->gx  = gx;
 	vis->gy  = gy;
 	vis->gz  = gz;
-	vis->gzt = gz + v->z_pivot;
+	vis->gzt = gzt;
 
 	vis->x1 = x1;
 	vis->x2 = x2;
@@ -848,6 +920,9 @@ static void VX_DrawColumn (vissprite_t * spr, int x, int y)
 	Cx = centerxfrac + FixedMul (Cx, C_xscale);
 	Dx = centerxfrac + FixedMul (Dx, D_xscale);
 
+	const fixed_t scale_mult = vv->scale_mult;
+	const fixed_t vv_y = vv->y;
+
 	static const byte A_faces[9] = { F_BACK, F_BACK, F_RIGHT, F_LEFT, 0, F_RIGHT, F_LEFT, F_FRONT, F_FRONT };
 	static const byte B_faces[9] = { F_LEFT, 0, F_BACK, 0, 0, 0, F_FRONT, 0, F_RIGHT };
 
@@ -885,11 +960,7 @@ static void VX_DrawColumn (vissprite_t * spr, int x, int y)
 		else
 			scale = A_xscale + FixedMul (B_xscale - A_xscale, FixedDiv (ux - Ax, Bx - Ax));
 
-		if (adjust_aspect)
-		{
-			scale = FixedMul(scale, video.aspect_v_factor);
-		}
-
+		scale = FixedMul(scale, scale_mult);
 		iscale = FixedDiv (FRACUNIT, scale);
 
 		const byte * slab = &v->data[ofs1];
@@ -903,7 +974,7 @@ static void VX_DrawColumn (vissprite_t * spr, int x, int y)
 			len  = *slab++;
 			face = *slab++;
 
-			fixed_t top_z = spr->gzt - viewz - (top << FRACBITS);
+			fixed_t top_z = vv_y - (top << FRACBITS);
 
 			int64_t uy1 = centeryfrac - FixedMul64 (top_z, scale);
 			int64_t uy2 = uy1 + (int64_t) len * scale;
@@ -949,10 +1020,7 @@ static void VX_DrawColumn (vissprite_t * spr, int x, int y)
 				else
 					wscale = A_xscale + FixedMul (D_xscale - A_xscale, FixedDiv (ux - Ax, Dx - Ax));
 
-				if (adjust_aspect)
-				{
-					wscale = FixedMul(wscale, video.aspect_v_factor);
-				}
+				wscale = FixedMul(wscale, scale_mult);
 			}
 
 			if (has_top)
@@ -1118,6 +1186,12 @@ void VX_DrawVoxel (vissprite_t * spr)
 
 	fixed_t delta_x = viewx - spr->gx;
 	fixed_t delta_y = viewy - spr->gy;
+
+	if (vv->scale_mult != FRACUNIT)
+	{
+		delta_x = FixedMul(delta_x, vv->inv_scale_mult);
+		delta_y = FixedMul(delta_y, vv->inv_scale_mult);
+	}
 
 	vx_eye_x = v->x_pivot + FixedMul (delta_x, c) + FixedMul (delta_y, s);
 	vx_eye_y = v->y_pivot + FixedMul (delta_x, s) - FixedMul (delta_y, c);

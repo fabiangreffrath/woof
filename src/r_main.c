@@ -1603,6 +1603,8 @@ void R_BindRenderVariables(void)
     BIND_BOOL(r_swirl, false, "Swirling animated flats");
     M_BindBool("voxels_rendering", &default_voxels_rendering, &voxels_rendering,
                true, wad_no, "Allow voxel models");
+    M_BindBool("voxel_mipmapping", &voxel_mipmapping, NULL,
+               true, wad_no, "Use voxel mipmaps (faster, slightly lower fidelity)");
     BIND_NUM(invul_mode, INVUL_MBF, INVUL_VANILLA, INVUL_GRAY,
              "Invulnerability effect (0 = Vanilla; 1 = MBF; 2 = Gray)");
     BIND_BOOL(flashing_hom, true, "Enable flashing of the HOM indicator");

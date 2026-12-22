@@ -53,6 +53,7 @@
   - Implemented transposed rendering for improved rendering performance in general.
   - Optimized rendering of sprites near the camera.
   - Improved culling of sprites above and below the view (thanks to @JNechaevsky and @pvictress).
+  - Implemented voxel mipmapping: better performance with minor fidelity loss.
   - Added "Cylindrical" sky projection as a third option besides "Vanilla" and "Linear" (from Nugget Doom).
 
 * **Multiplayer:**
