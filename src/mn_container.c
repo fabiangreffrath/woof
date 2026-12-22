@@ -328,12 +328,6 @@ static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
             else
             {
                 item->height = MN_SPC_ITEM;
-
-                if (item->type == ItemType_Choice
-                    && (item->flags & MN_ITEM_TWO_LINES))
-                {
-                    item->height += MN_SPC;
-                }
             }
         }
 
