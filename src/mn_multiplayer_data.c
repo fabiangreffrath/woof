@@ -119,11 +119,9 @@ static const char *game_type_strings[] = {
 static mn_item_t create_items[] = {
     {.label = "Game Type",
      .cfg = "deathmatch",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .choices = game_type_strings,
      .num_choices = arrlen(game_type_strings),
-     .choice_size = MN_CHOICE_SIZE + 6,
-     .offset = 6 * 8,
      .description =
           "Game Type\n\nCo-operative: Play the level together.\n\n"
           "Deathmatch: Fight other players.\n\n"
@@ -131,10 +129,8 @@ static mn_item_t create_items[] = {
           "Deathmatch 3.0: Weapons stay, items respawn, no ammo pickups."},
     {.label = "Skill",
      .cfg = "skill",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .get_choices = MP_GetSkillStrings,
-     .choice_size = MN_CHOICE_SIZE + 6,
-     .offset = 6 * 8,
      .description = "Skill level for the new game."                       },
     {.label = "Level Select",
      .type = ItemType_WideButton,

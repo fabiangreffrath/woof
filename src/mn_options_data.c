@@ -489,10 +489,8 @@ static const char *layout_strings[] = {
 static mn_item_t gamepad_items[] = {
     {.label = "Device",
      .cfg = "joy_device",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .get_choices = MN_GetGamepadDeviceStrings,
-     .choice_size = MN_CHOICE_SIZE + 4,
-     .offset = 4 * 8,
      .action = MN_OptionsUpdateGamepadDevice,
      .description = "Device\n\nSelects the active gamepad device."},
     MN_CHOICE_ACT(
@@ -667,10 +665,8 @@ static const char *stats_format_strings[] = {
 static mn_item_t hud_items[] = {
     {.label = "HUD Layout",
      .cfg = "hud_layout",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .get_choices = MN_GetHudLayoutStrings,
-     .choice_size = MN_CHOICE_SIZE + 4,
-     .offset = 4 * 8,
      .action = MN_OptionsUpdateHudLayout,
      .description = "HUD Layout\n\nChoose alternative HUD."},
     MN_SLIDER_ACT(

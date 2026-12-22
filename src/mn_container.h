@@ -43,6 +43,7 @@ typedef enum
     ItemType_Toggle,
     ItemType_Number,
     ItemType_Choice,
+    ItemType_WideChoice,
     ItemType_Slider,
     ItemType_Input,
     ItemType_Text,
@@ -129,7 +130,6 @@ struct mn_item_s
         int choice_size;
     };
     double slider_step; // 0 = item-type default
-    int offset;
     mn_item_flags_t flags;
     const char *description;
     const char *suffix;

@@ -320,7 +320,8 @@ static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
 
         if (item->height == 0)
         {
-            if (item->type == ItemType_WideButton)
+            if (item->type == ItemType_WideButton
+                || item->type == ItemType_WideChoice)
             {
                 item->height = 2 * MN_SPC_ITEM;
             }
@@ -1479,7 +1480,8 @@ mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch)
         {
             mn_item_t *item = &page->items[index];
 
-            if (item->type == ItemType_Choice)
+            if (item->type == ItemType_Choice
+                || item->type == ItemType_WideChoice)
             {
                 item->press_arrow = (action & MENU_RIGHT) ? MN_ARROW_RIGHT
                                                           : MN_ARROW_LEFT;
@@ -1746,10 +1748,11 @@ mn_container_result_t MN_ContainerMouseButton(int button, boolean down)
             item->draw_value_x - (item->type == ItemType_Slider ? MN_PAD : 0);
 
         const boolean label_click =
-            item->type == ItemType_WideButton
+            (item->type == ItemType_WideButton
+             || item->type == ItemType_WideChoice)
                 ? menu->hover_part == MN_PART_LABEL
-                : (HasValueColumn(item) && !item->offset
-                   && last_mouse_x < label_edge + video.deltaw);
+                : (HasValueColumn(item)
+                    && last_mouse_x < label_edge + video.deltaw);
 
         if (!item->gathering && label_click)
         {
@@ -1947,7 +1950,10 @@ static void DrawItemLabel(const mn_item_t *item, const mn_draw_ctx_t *ctx,
             h = fon2_h;
         }
         const int row_h =
-            (item->type == ItemType_WideButton) ? MN_SPC_ITEM : item->height;
+            (item->type == ItemType_WideButton
+             || item->type == ItemType_WideChoice)
+                ? MN_SPC_ITEM
+                : item->height;
         y += lroundf((row_h - h) * 0.5f);
     }
 
@@ -2438,6 +2444,7 @@ static void DrawFooter(mn_menu_t *menu)
                 break;
 
             case ItemType_Choice:
+            case ItemType_WideChoice:
             case ItemType_Slider:
                 if (item->flags & MN_ITEM_DEFER_ACTION)
                 {
