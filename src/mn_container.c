@@ -323,7 +323,7 @@ static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
             if (item->type == ItemType_WideButton
                 || item->type == ItemType_WideChoice)
             {
-                item->height = 2 * MN_SPC_ITEM;
+                item->height = 2 * MN_SPC_ITEM + menu->layout.item_spacing;
             }
             else
             {
