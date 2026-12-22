@@ -131,20 +131,6 @@ jobs:
         with:
           arch: ${{ matrix.config.arch }}
 
-      - name: Update vcpkg
-        if: matrix.config.type == 'vcpkg'
-        shell: bash
-        run: |
-          cd "$VCPKG_INSTALLATION_ROOT"
-          git fetch origin master
-          git reset --hard origin/master
-          git clean -fd
-          if [ "$RUNNER_OS" == "Windows" ]; then
-            ./bootstrap-vcpkg.bat -disableMetrics
-          else
-            ./bootstrap-vcpkg.sh -disableMetrics
-          fi
-
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux' && matrix.config.type == 'system'
         run: >-
@@ -163,6 +149,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y
           pandoc
           autoconf
+          autoconf-archive
           automake
           libtool
           pkg-config
