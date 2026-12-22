@@ -122,6 +122,7 @@ struct mn_item_s
     mn_item_type_t type;
     void (*get_choices)(mn_item_t *item);
     void (*get_selection)(mn_item_t *item);
+    void (*reset)(mn_item_t *item);
     const char **choices;
     int num_choices;
     union
@@ -148,7 +149,7 @@ struct mn_item_s
 
     // Runtime part.
     struct default_s *def;
-    const char *label_text;
+    const char *text;
     const mn_item_ops_t *ops;
     mrect_t rect;
     int height;

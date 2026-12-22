@@ -255,6 +255,7 @@ static mn_item_t audio_general_items[] = {
     {.label = "MIDI Player",
      .type = ItemType_WideButton,
      .get_selection = MN_GetMidiPlayerLabel,
+     .reset = MN_MidiPlayerReset,
      .action = MN_MidiPlayerOpen,
      .flags = MN_ITEM_DEFER_ACTION | MN_ITEM_TWO_LINES},
 };

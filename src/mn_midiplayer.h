@@ -14,8 +14,12 @@
 #ifndef MN_MIDIPLAYER_H
 #define MN_MIDIPLAYER_H
 
+#include "mn_container.h"
+
 void MN_MidiPlayerInit(void);
 
 void MN_MidiPlayerOpen(void);
+
+void MN_MidiPlayerReset(mn_item_t *item);
 
 #endif

@@ -773,6 +773,12 @@ static void ResetItem(mn_menu_t *menu, int index)
 
     mn_item_t *item = &page->items[index];
 
+    if (item->type == ItemType_WideButton)
+    {
+        item->reset(item);
+        return;
+    }
+
     default_t *def = item->def;
 
     if (def)
@@ -2428,13 +2434,13 @@ static void DrawFooter(mn_menu_t *menu)
                 break;
 
             case ItemType_Text:
+            case ItemType_WideButton:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
                 hints[count++] = (mn_help_hint_t){DefaultsKey(pad), "Default", MENU_DEFAULT};
                 break;
 
             case ItemType_Action:
             case ItemType_SubMenu:
-            case ItemType_WideButton:
                 hints[count++] = (mn_help_hint_t){BackKey(pad), "Back", MENU_BACKSPACE};
                 break;
 

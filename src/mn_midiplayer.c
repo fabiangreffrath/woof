@@ -50,6 +50,15 @@ static void SelectMidiPlayer(void)
     S_RestartMusic();
 }
 
+void MN_MidiPlayerReset(mn_item_t *item)
+{
+    S_StopMusic();
+    I_SetMidiPlayer(NULL, 0);
+    S_SetMusicVolume(snd_MusicVolume);
+    S_RestartMusic();
+    MN_GetMidiPlayerLabel(item);
+}
+
 void MN_MidiPlayerInit(void)
 {
     mn_midi_module_t *modules = I_ModuleList();

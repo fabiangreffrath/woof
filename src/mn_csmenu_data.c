@@ -30,6 +30,7 @@ static mn_item_t csmenu_items[] = {
     {.label = "Level Select",
      .type = ItemType_WideButton,
      .get_selection = MN_CSMenuGetLevelLabel,
+     .reset = MN_CSmenuResetLevel,
      .action = MN_CSMenuSelectLevel},
     MN_TOGGLE("Half damage", "csmenu.halfplayerdamage", NULL),
     MN_TOGGLE("Double ammo", "csmenu.doubleammo", NULL),

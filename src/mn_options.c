@@ -1348,7 +1348,7 @@ static void WideButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 
     V_ShadeRect(video.deltaw + value_x, value_y, value_w, MN_SPC_ITEM, 90);
 
-    const char *text = item->label_text ? item->label_text : item->label;
+    const char *text = item->text ? item->text : item->label;
 
     if (text)
     {
@@ -1669,7 +1669,7 @@ static void BindItem(mn_item_t *item)
     item->gather_count = 0;
     item->gather[0] = '\0';
     item->action_pending = false;
-    item->label_text = item->label;
+    item->text = item->label;
 
     switch (item->type)
     {
@@ -2035,7 +2035,7 @@ void MN_GetMidiPlayerLabel(mn_item_t *item)
     M_snprintf(midi_player, sizeof(midi_player), "%s",
                I_GetMidiPlayer());
     MN_TruncateText(midi_player, 250);
-    item->label_text = midi_player;
+    item->text = midi_player;
 }
 
 void MN_OptionsEqualizerPreset(void)

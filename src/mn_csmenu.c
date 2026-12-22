@@ -83,13 +83,19 @@ void MN_CSMenuSelectLevel(void)
     MN_LevelTableOpen();
 }
 
+void MN_CSmenuResetLevel(mn_item_t *item)
+{
+    csmenu_episode = csmenu_map = 1;
+    MN_CSMenuGetLevelLabel(item);
+}
+
 void MN_CSMenuGetLevelLabel(mn_item_t *item)
 {
     MN_LevelTableSetCallback(CSMenuCallback);
     static char level_label[128];
     M_snprintf(level_label, sizeof(level_label), "%s",
                MN_LevelTableLevelTitle(csmenu_episode, csmenu_map));
-    item->label_text = level_label;
+    item->text = level_label;
 }
 
 void MN_BindCSMenuVariables(void)
