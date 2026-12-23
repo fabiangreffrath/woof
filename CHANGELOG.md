@@ -62,6 +62,7 @@
 
 * **Input:**
   - Added community database of SDL controller mappings (gamecontrollerdb.txt).
+  - The "Weapon Slots" feature is now called "Weapon Groups" and has been streamlined. The hardcoded activation and selection methods have been replaced with simple weapon group bindings that can be assigned freely.
 
 ## Bug Fixes
 
