@@ -842,9 +842,9 @@ void G_BuildTiccmd(ticcmd_t* cmd)
     boom_weapon_state_injection = false;
     newweapon = P_SwitchWeapon(&players[consoleplayer]);           // phares
   }
-  else if (WS_SlotSelected())
+  else if (WS_GroupSelected())
   {
-    newweapon = WS_SlotWeapon();
+    newweapon = WS_GetSlotWeapon();
   }
   else if (M_InputGameActive(input_lastweapon))
   {
@@ -885,7 +885,7 @@ void G_BuildTiccmd(ticcmd_t* cmd)
         G_NextWeaponReset(newweapon);
     }
 
-    WS_ClearSlot();
+    WS_ClearSelectedGroup();
 
   // [FG] double click acts as "use"
   if (dclick)
@@ -1386,7 +1386,7 @@ boolean G_Responder(event_t* ev)
   if (gamestate == GS_LEVEL
       && (ST_Responder(ev) || // status window ate it
           AM_Responder(ev) || // automap ate it
-          WS_Responder(ev)))  // weapon slots ate it
+          WS_Responder(ev)))  // weapon groups ate it
   {
     return true;
   }

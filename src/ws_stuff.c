@@ -1,5 +1,5 @@
 //
-// Copyright(C) 2024 ceski
+// Copyright(C) 2024-2026 ceski
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // DESCRIPTION:
-//      Weapon slots.
+//      Weapon groups/slots.
 //
 
 #include <SDL3/SDL.h>
@@ -26,8 +26,8 @@
 #include "r_main.h"
 #include "ws_stuff.h"
 
-#define NUM_WS_SLOTS 4
-#define NUM_WS_WEAPS 3
+#define NUM_GROUPS 4
+#define NUM_SLOTS 3
 
 typedef enum
 {
@@ -42,65 +42,55 @@ typedef enum
     WS_TYPE_CHAINSAW,
     WS_TYPE_SSG,
     NUM_WS_TYPES
-} weapon_slots_type_t;
+} weapon_slot_type_t;
 
-static weapon_slots_type_t weapon_slots_1_1;
-static weapon_slots_type_t weapon_slots_1_2;
-static weapon_slots_type_t weapon_slots_1_3;
-static weapon_slots_type_t weapon_slots_2_1;
-static weapon_slots_type_t weapon_slots_2_2;
-static weapon_slots_type_t weapon_slots_2_3;
-static weapon_slots_type_t weapon_slots_3_1;
-static weapon_slots_type_t weapon_slots_3_2;
-static weapon_slots_type_t weapon_slots_3_3;
-static weapon_slots_type_t weapon_slots_4_1;
-static weapon_slots_type_t weapon_slots_4_2;
-static weapon_slots_type_t weapon_slots_4_3;
-
-typedef struct
-{
-    weapontype_t weapons[NUM_WS_WEAPS]; // Weapons for this slot.
-    int num_weapons;                    // Number of weapons in this slot.
-} weapon_slot_t;
+static weapon_slot_type_t weapon_group1_slot1;
+static weapon_slot_type_t weapon_group1_slot2;
+static weapon_slot_type_t weapon_group1_slot3;
+static weapon_slot_type_t weapon_group2_slot1;
+static weapon_slot_type_t weapon_group2_slot2;
+static weapon_slot_type_t weapon_group2_slot3;
+static weapon_slot_type_t weapon_group3_slot1;
+static weapon_slot_type_t weapon_group3_slot2;
+static weapon_slot_type_t weapon_group3_slot3;
+static weapon_slot_type_t weapon_group4_slot1;
+static weapon_slot_type_t weapon_group4_slot2;
+static weapon_slot_type_t weapon_group4_slot3;
 
 typedef struct
 {
-    boolean selected; // Selected a weapon slot?
-    int index;        // Index of the slot that matches the event.
-    const weapon_slot_t *current_slot; // Slot selected.
-} weapon_slots_state_t;
+    weapontype_t weapons[NUM_SLOTS]; // Weapons assigned to slots in this group.
+    int num_weapons;                 // Actual number of weapons in this group.
+} weapon_group_t;
 
-static weapon_slot_t slots[NUM_WS_SLOTS]; // Parameters for each slot.
-static weapon_slots_state_t state;        // Weapon slots state.
+static weapon_group_t groups[NUM_GROUPS]; // Weapon group configuration.
+static weapon_group_t *selected_group;    // Currently selected weapon group.
+static input_id_t pressed_id;             // Input id of the pressed input.
 
 //
 // WS_Reset
 //
 void WS_Reset(void)
 {
-    state.selected = false;
-    state.index = -1;
-    state.current_slot = NULL;
+    selected_group = NULL;
+    pressed_id = input_null;
 }
 
-//
-// WS_UpdateSlots
-//
-void WS_UpdateSlots(void)
+static void UpdateWeaponGroups(void)
 {
-    const weapon_slots_type_t types[NUM_WS_SLOTS][NUM_WS_WEAPS] = {
-        {weapon_slots_1_1, weapon_slots_1_2, weapon_slots_1_3},
-        {weapon_slots_2_1, weapon_slots_2_2, weapon_slots_2_3},
-        {weapon_slots_3_1, weapon_slots_3_2, weapon_slots_3_3},
-        {weapon_slots_4_1, weapon_slots_4_2, weapon_slots_4_3},
+    const weapon_slot_type_t types[NUM_GROUPS][NUM_SLOTS] = {
+        {weapon_group1_slot1, weapon_group1_slot2, weapon_group1_slot3},
+        {weapon_group2_slot1, weapon_group2_slot2, weapon_group2_slot3},
+        {weapon_group3_slot1, weapon_group3_slot2, weapon_group3_slot3},
+        {weapon_group4_slot1, weapon_group4_slot2, weapon_group4_slot3},
     };
 
-    for (int i = 0; i < NUM_WS_SLOTS; i++)
+    for (int i = 0; i < NUM_GROUPS; i++)
     {
         int count[NUMWEAPONS] = {0};
-        slots[i].num_weapons = 0;
+        groups[i].num_weapons = 0;
 
-        for (int j = 0; j < NUM_WS_WEAPS; j++)
+        for (int j = 0; j < NUM_SLOTS; j++)
         {
             if (types[i][j] == WS_TYPE_NONE)
             {
@@ -114,7 +104,7 @@ void WS_UpdateSlots(void)
                 continue; // Skip duplicate weapons.
             }
 
-            slots[i].weapons[slots[i].num_weapons++] = weapon;
+            groups[i].weapons[groups[i].num_weapons++] = weapon;
         }
     }
 }
@@ -124,7 +114,7 @@ void WS_UpdateSlots(void)
 //
 void WS_Init(void)
 {
-    WS_UpdateSlots();
+    UpdateWeaponGroups();
     WS_Reset();
 }
 
@@ -140,27 +130,26 @@ boolean WS_Responder(const event_t *ev)
 
     boolean result = false;
 
-    static const input_id_t ids[NUM_WS_SLOTS] = {
-        input_weapon_group1,
-        input_weapon_group2,
-        input_weapon_group3,
-        input_weapon_group4,
-    };
-
     switch (ev->type)
     {
         case ev_keydown:
         case ev_mouseb_down:
         case ev_joyb_down:
-            if (!state.selected)
+            if (pressed_id == input_null)
             {
-                for (int i = 0; i < NUM_WS_SLOTS; i++)
+                static const input_id_t ids[NUM_GROUPS] = {
+                    input_weapon_group1,
+                    input_weapon_group2,
+                    input_weapon_group3,
+                    input_weapon_group4,
+                };
+
+                for (int i = 0; i < NUM_GROUPS; i++)
                 {
-                    if (M_InputActivated(ids[i]) && slots[i].num_weapons > 0)
+                    if (M_InputActivated(ids[i]) && groups[i].num_weapons > 0)
                     {
-                        state.selected = true;
-                        state.index = i;
-                        state.current_slot = &slots[i];
+                        selected_group = &groups[i];
+                        pressed_id = ids[i];
                         result = true;
                         break;
                     }
@@ -171,10 +160,9 @@ boolean WS_Responder(const event_t *ev)
         case ev_keyup:
         case ev_mouseb_up:
         case ev_joyb_up:
-            if (state.selected && M_InputDeactivated(ids[state.index]))
+            if (pressed_id > input_null && M_InputDeactivated(pressed_id))
             {
-                state.selected = false;
-                state.index = -1;
+                pressed_id = input_null;
                 result = true;
             }
             break;
@@ -408,22 +396,22 @@ static weapontype_t CurrentWeapon(const player_t *player)
 }
 
 //
-// WS_SlotSelected
+// WS_GroupSelected
 //
-boolean WS_SlotSelected(void)
+boolean WS_GroupSelected(void)
 {
-    return (state.current_slot != NULL);
+    return (selected_group != NULL);
 }
 
 //
-// WS_SlotWeapon
+// WS_GetSlotWeapon
 //
-weapontype_t WS_SlotWeapon(void)
+weapontype_t WS_GetSlotWeapon(void)
 {
     const player_t *player = &players[consoleplayer];
     const weapontype_t current_weapon = CurrentWeapon(player);
-    const weapontype_t *slot_weapons = state.current_slot->weapons;
-    const int num_weapons = state.current_slot->num_weapons;
+    const weapontype_t *slot_weapons = selected_group->weapons;
+    const int num_weapons = selected_group->num_weapons;
 
     if (!demo_compatibility)
     {
@@ -437,11 +425,11 @@ weapontype_t WS_SlotWeapon(void)
 }
 
 //
-// WS_ClearSlot
+// WS_ClearSelectedGroup
 //
-void WS_ClearSlot(void)
+void WS_ClearSelectedGroup(void)
 {
-    state.current_slot = NULL;
+    selected_group = NULL;
 }
 
 //
@@ -453,20 +441,20 @@ void WS_BindVariables(void)
 #define BIND_SLOT(name, v, help) \
     BIND_NUM(name, (v), WS_TYPE_NONE, NUM_WS_TYPES - 1, help)
 
-    BIND_SLOT(weapon_slots_1_1, WS_TYPE_SSG,      "Weapon group 1, slot 1");
-    BIND_SLOT(weapon_slots_1_2, WS_TYPE_SHOTGUN,  "Weapon group 1, slot 2");
-    BIND_SLOT(weapon_slots_1_3, WS_TYPE_NONE,     "Weapon group 1, slot 3");
+    BIND_SLOT(weapon_group1_slot1, WS_TYPE_SSG,      "Weapon group 1, slot 1");
+    BIND_SLOT(weapon_group1_slot2, WS_TYPE_SHOTGUN,  "Weapon group 1, slot 2");
+    BIND_SLOT(weapon_group1_slot3, WS_TYPE_NONE,     "Weapon group 1, slot 3");
 
-    BIND_SLOT(weapon_slots_2_1, WS_TYPE_ROCKET,   "Weapon group 2, slot 1");
-    BIND_SLOT(weapon_slots_2_2, WS_TYPE_CHAINSAW, "Weapon group 2, slot 2");
-    BIND_SLOT(weapon_slots_2_3, WS_TYPE_FIST,     "Weapon group 2, slot 3");
+    BIND_SLOT(weapon_group2_slot1, WS_TYPE_ROCKET,   "Weapon group 2, slot 1");
+    BIND_SLOT(weapon_group2_slot2, WS_TYPE_CHAINSAW, "Weapon group 2, slot 2");
+    BIND_SLOT(weapon_group2_slot3, WS_TYPE_FIST,     "Weapon group 2, slot 3");
 
-    BIND_SLOT(weapon_slots_3_1, WS_TYPE_PLASMA,   "Weapon group 3, slot 1");
-    BIND_SLOT(weapon_slots_3_2, WS_TYPE_BFG,      "Weapon group 3, slot 2");
-    BIND_SLOT(weapon_slots_3_3, WS_TYPE_NONE,     "Weapon group 3, slot 3");
+    BIND_SLOT(weapon_group3_slot1, WS_TYPE_PLASMA,   "Weapon group 3, slot 1");
+    BIND_SLOT(weapon_group3_slot2, WS_TYPE_BFG,      "Weapon group 3, slot 2");
+    BIND_SLOT(weapon_group3_slot3, WS_TYPE_NONE,     "Weapon group 3, slot 3");
 
-    BIND_SLOT(weapon_slots_4_1, WS_TYPE_CHAINGUN, "Weapon group 4, slot 1");
-    BIND_SLOT(weapon_slots_4_2, WS_TYPE_PISTOL,   "Weapon group 4, slot 2");
-    BIND_SLOT(weapon_slots_4_3, WS_TYPE_NONE,     "Weapon group 4, slot 3");
+    BIND_SLOT(weapon_group4_slot1, WS_TYPE_CHAINGUN, "Weapon group 4, slot 1");
+    BIND_SLOT(weapon_group4_slot2, WS_TYPE_PISTOL,   "Weapon group 4, slot 2");
+    BIND_SLOT(weapon_group4_slot3, WS_TYPE_NONE,     "Weapon group 4, slot 3");
 #undef BIND_SLOT
 }

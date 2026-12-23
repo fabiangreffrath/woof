@@ -1,5 +1,5 @@
 //
-// Copyright(C) 2024 ceski
+// Copyright(C) 2024-2026 ceski
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // DESCRIPTION:
-//      Weapon slots.
+//      Weapon groups/slots.
 //
 
 #ifndef __WS_STUFF__
@@ -24,12 +24,11 @@
 struct event_s;
 
 void WS_Reset(void);
-void WS_UpdateSlots(void);
 void WS_Init(void);
 boolean WS_Responder(const struct event_s *ev);
-boolean WS_SlotSelected(void);
-weapontype_t WS_SlotWeapon(void);
-void WS_ClearSlot(void);
+boolean WS_GroupSelected(void);
+weapontype_t WS_GetSlotWeapon(void);
+void WS_ClearSelectedGroup(void);
 
 void WS_BindVariables(void);
 

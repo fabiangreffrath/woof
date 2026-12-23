@@ -595,23 +595,23 @@ static mn_item_t gyro_items[] = {
      .choice_size = MN_CHOICE_SIZE,          \
      .action = WS_Init}
 
-static mn_item_t slots_items[] = {
+static mn_item_t weapon_groups_items[] = {
     MN_TITLE("Weapon Group 1"),
-    MN_WEAPON_SLOT("Slot 1", "weapon_slots_1_1"),
-    MN_WEAPON_SLOT("Slot 2", "weapon_slots_1_2"),
-    MN_WEAPON_SLOT("Slot 3", "weapon_slots_1_3"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_group1_slot1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_group1_slot2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_group1_slot3"),
     MN_TITLE("Weapon Group 2"),
-    MN_WEAPON_SLOT("Slot 1", "weapon_slots_2_1"),
-    MN_WEAPON_SLOT("Slot 2", "weapon_slots_2_2"),
-    MN_WEAPON_SLOT("Slot 3", "weapon_slots_2_3"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_group2_slot1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_group2_slot2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_group2_slot3"),
     MN_TITLE("Weapon Group 3"),
-    MN_WEAPON_SLOT("Slot 1", "weapon_slots_3_1"),
-    MN_WEAPON_SLOT("Slot 2", "weapon_slots_3_2"),
-    MN_WEAPON_SLOT("Slot 3", "weapon_slots_3_3"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_group3_slot1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_group3_slot2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_group3_slot3"),
     MN_TITLE("Weapon Group 4"),
-    MN_WEAPON_SLOT("Slot 1", "weapon_slots_4_1"),
-    MN_WEAPON_SLOT("Slot 2", "weapon_slots_4_2"),
-    MN_WEAPON_SLOT("Slot 3", "weapon_slots_4_3"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_group4_slot1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_group4_slot2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_group4_slot3"),
 };
 
 static mn_page_t controls_pages[] = {
@@ -841,7 +841,7 @@ static mn_item_t weapons_items[] = {
 static mn_page_t gameplay_pages[] = {
     MN_TAB("General", gameplay_items),
     MN_TAB("Weapons", weapons_items),
-    MN_TAB("Groups", slots_items),
+    MN_TAB("Groups", weapon_groups_items),
 };
 
 mn_menu_t gameplay_menu = {
