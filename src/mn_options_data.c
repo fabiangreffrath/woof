@@ -539,62 +539,84 @@ static const char *gyro_stick_effect_strings[] = {
 
 static mn_item_t gyro_items[] = {
     MN_TOGGLE_ACT("Gyro Aiming", "gyro_enable", MN_OptionsUpdateGyroAiming,
-        "Gyro Aiming\n\nEnables motion-controlled aiming using gyroscope."),
+        "Gyro Aiming\n\n"
+        "Enables gyro aiming for supported game controllers and handhelds."),
     {.label = "Calibrate",
      .type = ItemType_Action,
      .action = I_UpdateGyroCalibrationState,
-     .description = "Calibrate Gyro\n\nCalibrates the gyroscope. Place "
-                    "controller on a flat surface."},
+     .description = "Gyro Calibration\n\n"
+                    "Place controller on a flat, stable surface."},
     MN_CHOICE_ACT(
-        "Button Mode", "gyro_button_mode",
+        "Gyro Button Mode", "gyro_button_mode",
         gyro_button_mode_strings, I_ResetGamepad,
-        "Gyro Button Mode\n\nControls gyro aiming behavior while holding the "
-        "gyro button."),
+        "Gyro Button Mode\n\n"
+        "Disables, enables, or inverts gyro aiming when holding the gyro "
+        "button."),
     MN_TOGGLE_ACT(
         "  Tap to Reset", "gyro_tap_reset", I_ResetGamepad,
-        "Tap to Reset\n\nResets the camera vertically by tapping the gyro "
-        "button."),
+        "Tap to Reset\n\n"
+        "Resets the camera vertically by tapping the gyro button."),
     MN_CHOICE_ACT(
         "Stick Effect", "gyro_stick_effect",
         gyro_stick_effect_strings, I_ResetGamepad,
-        "Camera Stick Effect\n\nForces gyro aiming off or on by using the "
-        "camera stick, regardless of the gyro button mode."),
+        "Stick Effect\n\n"
+        "Forces gyro aiming off or on by using the camera stick, regardless of "
+        "the gyro button mode."),
     MN_CHOICE_ACT(
-        "Orientation", "gyro_space",
+        "Gyro Orientation", "gyro_space",
         gyro_space_strings, MN_OptionsUpdateGyroOrientation,
-        "Gyro Orientation\n\nLocal: Relative to controller orientation.\n\n"
-        "Player: Relative to player view direction."),
+        "Gyro Orientation\n\n"
+        "How gyro input is converted to camera rotation.\n\n"
+        "Local Space: Good for handhelds.\n\n"
+        "Player Space: Good for controllers."),
     MN_CHOICE_ACT(
         "  Local Roll", "gyro_local_roll",
-        gyro_local_roll_strings, I_ResetGamepad, NULL),
+        gyro_local_roll_strings, I_ResetGamepad,
+        "Local Roll\n\n"
+        "Controls how rotating the controller about the roll axis contributes "
+        "to turning left and right in-game."),
     MN_SLIDER_STEP_ACT(
         "Turn Sensitivity", "gyro_turn_sensitivity", 0.1, I_ResetGamepad,
-        "Turn Sensitivity\n\nHorizontal gyro aiming sensitivity."),
+        "Turn Sensitivity\n\n"
+        "Horizontal gyro aiming sensitivity.\n\n"
+        "Set to 1.00 to rotate the camera the same amount as the controller, "
+        "2.00 to rotate twice as much, etc."),
     MN_SLIDER_STEP_ACT(
         "Look Sensitivity", "gyro_look_sensitivity", 0.1, I_ResetGamepad,
-        "Look Sensitivity\n\nVertical gyro aiming sensitivity."),
+        "Look Sensitivity\n\n"
+        "Vertical gyro aiming sensitivity.\n\n"
+        "Set to 1.00 to rotate the camera the same amount as the controller, "
+        "2.00 to rotate twice as much, etc."),
     MN_TOGGLE_ACT(
         "Acceleration", "gyro_acceleration", MN_OptionsUpdateGyroAcceleration,
-        "Gyro Acceleration\n\nIncreases sensitivity when rotating the "
-        "controller quickly.\n\nKeeps low sensitivity for small adjustments."),
+        "Acceleration\n\n"
+        "Increases sensitivity when rotating the controller quickly.\n\n"
+        "Keeps low sensitivity for small adjustments."),
     MN_SLIDER_STEP_ACT(
         "  Multiplier", "gyro_accel_multiplier", 0.1, I_ResetGamepad,
-        "Multiplier\n\nFull sensitivity multiplier applied by acceleration.\n\n"
+        "Multiplier\n\n"
+        "Full sensitivity multiplier applied by acceleration.\n\n"
         "Ramps up linearly from the lower to upper threshold."),
     MN_SLIDER_ACT(
         "  Lower Threshold", "gyro_accel_min_threshold", I_ResetGamepad,
-        "Lower Threshold\n\nLower input threshold, in degrees per second, from "
-        "which acceleration starts ramping up."),
+        "Lower Threshold\n\n"
+        "Lower input threshold, in degrees per second, from which acceleration "
+        "starts ramping up."),
     MN_SLIDER_ACT(
         "  Upper Threshold", "gyro_accel_max_threshold", I_ResetGamepad,
-        "Upper Threshold\n\nUpper input threshold, in degrees per second, at "
-        "which full acceleration is applied."),
+        "Upper Threshold\n\n"
+        "Upper input threshold, in degrees per second, at which full "
+        "acceleration is applied."),
     MN_SLIDER_STEP_ACT(
         "Steadying", "gyro_steadying_threshold", 0.1, I_ResetGamepad,
-        "Gyro Steadying\n\nReduces input under this threshold to stabilize aiming."),
+        "Steadying\n\n"
+        "Input threshold, in degrees per second, below which gyro input is "
+        "gradually reduced to stabilize aiming."),
     MN_SLIDER_STEP_ACT(
         "Smoothing", "gyro_smoothing_threshold", 0.1, I_ResetGamepad,
-        "Gyro Smoothing\n\nAverages input under this threshold to reduce jitter."),
+        "Smoothing\n\n"
+        "Input threshold, in degrees per second, below which gyro input is "
+        "averaged to reduce jitter."),
 };
 
 #define MN_WEAPON_SLOT(slot_label, key)      \
