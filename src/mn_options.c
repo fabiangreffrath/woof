@@ -2206,92 +2206,18 @@ void MN_DrawGyroPage(const mn_menu_t *menu, const mn_page_t *page)
     DrawGyroCalibration();
 }
 
-char slot_labels[NUM_WS_SLOTS * NUM_WS_WEAPS][WS_BUF_SIZE];
-
-void MN_OptionsUpdateWeaponSlotLabels(void)
-{
-    const char *keys[NUM_WS_SLOTS];
-
-    switch (WS_Selection())
-    {
-        case WS_SELECT_DPAD:
-            keys[0] = M_GetPlatformName(GAMEPAD_DPAD_UP);
-            keys[1] = M_GetPlatformName(GAMEPAD_DPAD_DOWN);
-            keys[2] = M_GetPlatformName(GAMEPAD_DPAD_LEFT);
-            keys[3] = M_GetPlatformName(GAMEPAD_DPAD_RIGHT);
-            break;
-
-        case WS_SELECT_FACE_BUTTONS:
-            keys[0] = M_GetPlatformName(GAMEPAD_NORTH);
-            keys[1] = M_GetPlatformName(GAMEPAD_SOUTH);
-            keys[2] = M_GetPlatformName(GAMEPAD_WEST);
-            keys[3] = M_GetPlatformName(GAMEPAD_EAST);
-            break;
-
-        default: // WS_SELECT_1234
-            keys[0] = "1-Key";
-            keys[1] = "2-Key";
-            keys[2] = "3-Key";
-            keys[3] = "4-Key";
-            break;
-    }
-
-    const char *pos[NUM_WS_WEAPS] = {"1st", "2nd", "3rd"};
-    int num = 0;
-
-    for (int i = 0; i < NUM_WS_SLOTS; i++)
-    {
-        M_snprintf(slot_labels[num++], WS_BUF_SIZE, "%s %s", keys[i], pos[0]);
-
-        for (int j = 1; j < NUM_WS_WEAPS; j++)
-        {
-            M_snprintf(slot_labels[num++], WS_BUF_SIZE, "%s", pos[j]);
-        }
-    }
-}
-
-static void UpdateWeaponSlotItems(void)
-{
-    const boolean condition = !WS_Enabled();
-
-    MN_DisableItem(condition, "weapon_slots_selection",
-        "weapon_slots_1_1", "weapon_slots_1_2", "weapon_slots_1_3",
-        "weapon_slots_2_1", "weapon_slots_2_2", "weapon_slots_2_3",
-        "weapon_slots_3_1", "weapon_slots_3_2", "weapon_slots_3_3",
-        "weapon_slots_4_1", "weapon_slots_4_2", "weapon_slots_4_3");
-}
-
-void MN_OptionsUpdateWeaponSlotActivation(void)
-{
-    WS_Reset();
-    UpdateWeaponSlotItems();
-}
-
-void MN_OptionsUpdateWeaponSlotSelection(void)
-{
-    WS_UpdateSelection();
-    WS_Reset();
-    MN_OptionsUpdateWeaponSlotLabels();
-}
-
-void MN_OptionsUpdateWeaponSlots(void)
-{
-    WS_UpdateSlots();
-    WS_Reset();
-}
-
 void MN_GetWeaponSlotStrings(mn_item_t *item)
 {
     static const char *vanilla_doom_strings[] = {
-        "--", "Chainsaw/Fist", "Pistol", "Shotgun", "Chaingun",
+        "None", "Chainsaw/Fist", "Pistol", "Shotgun", "Chaingun",
         "Rocket", "Plasma", "BFG", "Chainsaw/Fist", "Shotgun"
     };
     static const char *vanilla_doom2_strings[] = {
-        "--", "Chainsaw/Fist", "Pistol", "SSG/Shotgun", "Chaingun",
+        "None", "Chainsaw/Fist", "Pistol", "SSG/Shotgun", "Chaingun",
         "Rocket", "Plasma", "BFG", "Chainsaw/Fist", "SSG/Shotgun"
     };
     static const char *full_doom2_strings[] = {
-        "--", "Fist", "Pistol", "Shotgun", "Chaingun",
+        "None", "Fist", "Pistol", "Shotgun", "Chaingun",
         "Rocket", "Plasma", "BFG", "Chainsaw", "SSG"
     };
 
@@ -2308,7 +2234,6 @@ void MN_GetWeaponSlotStrings(mn_item_t *item)
 
 void MN_OptionsUpdateAllGamepadItems(void)
 {
-    MN_OptionsUpdateWeaponSlotSelection();
     UpdateGamepadItems();
     UpdateGyroItems();
 }
@@ -2407,10 +2332,8 @@ void MN_OptionsInit(void)
     UpdateGyroItems();
     MN_OptionsUpdateCrosshairItems();
     MN_OptionsInitFreeLook();
-    MN_OptionsUpdateWeaponSlotLabels();
     MN_OptionsResetHudLayout();
     MN_OptionsUpdateStatsFormatItem();
-    UpdateWeaponSlotItems();
     MN_UpdateBackKeyString();
 
     MN_SetHUFontKerning();

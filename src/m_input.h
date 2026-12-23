@@ -58,6 +58,10 @@ typedef enum
     input_weapon9,
     input_weapontoggle,
     input_lastweapon,
+    input_weapon_group1,
+    input_weapon_group2,
+    input_weapon_group3,
+    input_weapon_group4,
 
     input_menu_up,
     input_menu_down,
