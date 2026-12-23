@@ -518,21 +518,6 @@ static void SmoothGyro_Full(void)
     motion.gyro.y = raw_yaw + smooth_yaw;
 }
 
-static float raw[2];
-
-void I_GetRawGyroScaleMenu(float *scale, float *limit)
-{
-    const float deg_per_sec = LENGTH_F(raw[0], raw[1]) * 180.0f / PI_F;
-    *scale = CLAMP(deg_per_sec, 0.0f, 50.0f) / 50.0f;
-    *limit = gyro_smoothing_threshold / 50.0f;
-}
-
-static void SaveRawGyroData(void)
-{
-    raw[0] = motion.gyro.x;
-    raw[1] = motion.gyro.y;
-}
-
 //
 // Gyro Space
 //
@@ -688,8 +673,6 @@ void I_UpdateGyroData(const event_t *ev)
     ApplyCalibration();
     CalcGravityVector();
     ApplyGyroSpace();
-
-    SaveRawGyroData();
 
     SmoothGyro();
     SteadyGyro();

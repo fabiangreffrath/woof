@@ -51,7 +51,6 @@ boolean I_GyroEnabled(void);
 boolean I_GyroLocalSpace(void);
 boolean I_GyroAcceleration(void);
 void I_SetStickMoving(boolean condition);
-void I_GetRawGyroScaleMenu(float *scale, float *limit);
 void I_CalcGyroAxes(boolean strafe);
 void I_UpdateGyroData(const struct event_s *ev);
 void I_UpdateAccelData(const float *data);
