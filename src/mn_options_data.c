@@ -573,15 +573,22 @@ static mn_item_t gyro_items[] = {
     MN_SLIDER_STEP_ACT(
         "Look Sensitivity", "gyro_look_sensitivity", 0.1, I_ResetGamepad,
         "Look Sensitivity\n\nVertical gyro aiming sensitivity."),
+    MN_TOGGLE_ACT(
+        "Acceleration", "gyro_acceleration", MN_OptionsUpdateGyroAcceleration,
+        "Gyro Acceleration\n\nIncreases sensitivity when rotating the "
+        "controller quickly.\n\nKeeps low sensitivity for small adjustments."),
     MN_SLIDER_STEP_ACT(
-        "Acceleration", "gyro_acceleration", 0.1, MN_OptionsUpdateGyroAcceleration,
-        "Gyro Acceleration\n\nIncreases sensitivity for fast movements."),
+        "  Multiplier", "gyro_accel_multiplier", 0.1, I_ResetGamepad,
+        "Multiplier\n\nFull sensitivity multiplier applied by acceleration.\n\n"
+        "Ramps up linearly from the lower to upper threshold."),
     MN_SLIDER_ACT(
         "  Lower Threshold", "gyro_accel_min_threshold", I_ResetGamepad,
-        "Lower Threshold\n\nMinimum speed for acceleration to begin."),
+        "Lower Threshold\n\nLower input threshold, in degrees per second, from "
+        "which acceleration starts ramping up."),
     MN_SLIDER_ACT(
         "  Upper Threshold", "gyro_accel_max_threshold", I_ResetGamepad,
-        "Upper Threshold\n\nMaximum speed for full acceleration."),
+        "Upper Threshold\n\nUpper input threshold, in degrees per second, at "
+        "which full acceleration is applied."),
     MN_SLIDER_STEP_ACT(
         "Steadying", "gyro_steadying_threshold", 0.1, I_ResetGamepad,
         "Gyro Steadying\n\nReduces input under this threshold to stabilize aiming."),

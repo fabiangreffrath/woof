@@ -2138,8 +2138,8 @@ static void UpdateGyroItems(void)
                    "gyro_turn_sensitivity", "gyro_look_sensitivity",
                    "gyro_acceleration", "gyro_steadying_threshold",
                    "gyro_smoothing_threshold");
-    MN_DisableItem(!acceleration, "gyro_accel_min_threshold",
-                   "gyro_accel_max_threshold");
+    MN_DisableItem(!acceleration, "gyro_accel_multiplier",
+                   "gyro_accel_min_threshold", "gyro_accel_max_threshold");
     MN_DisableItem(!local_roll, "gyro_local_roll");
 }
 

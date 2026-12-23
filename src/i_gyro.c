@@ -101,7 +101,8 @@ static boolean gyro_tap_reset;
 static stick_effect_t gyro_stick_effect;
 static double gyro_turn_sensitivity;
 static double gyro_look_sensitivity;
-static double gyro_acceleration;
+static boolean gyro_acceleration;
+static double gyro_accel_multiplier;
 static int gyro_accel_min_threshold;
 static int gyro_accel_max_threshold;
 static double gyro_steadying_threshold;
@@ -293,7 +294,7 @@ boolean I_GyroLocalSpace(void)
 
 boolean I_GyroAcceleration(void)
 {
-    return (gyro_acceleration - 1.0) > 1.0e-6;
+    return gyro_acceleration;
 }
 
 void I_SetStickMoving(boolean condition)
@@ -763,11 +764,13 @@ void I_RefreshGyroSettings(void)
     motion.stick_effect = gyro_stick_effect;
 
     AccelerateGyro =
-        I_GyroAcceleration() ? AccelerateGyro_Full : AccelerateGyro_Skip;
+        (gyro_acceleration && (gyro_accel_multiplier - 1.0) > 1.0e-6)
+            ? AccelerateGyro_Full
+            : AccelerateGyro_Skip;
     motion.min_pitch_sens = gyro_look_sensitivity;
     motion.min_yaw_sens = gyro_turn_sensitivity;
-    motion.max_pitch_sens = motion.min_pitch_sens * gyro_acceleration;
-    motion.max_yaw_sens = motion.min_yaw_sens * gyro_acceleration;
+    motion.max_pitch_sens = motion.min_pitch_sens * gyro_accel_multiplier;
+    motion.max_yaw_sens = motion.min_yaw_sens * gyro_accel_multiplier;
     gyro_accel_max_threshold =
         MAX(gyro_accel_max_threshold, gyro_accel_min_threshold);
     motion.accel_min_thresh = gyro_accel_min_threshold * PI_F / 180.0f;
@@ -806,7 +809,10 @@ void I_BindGyroVaribales(void)
         "Camera stick effect (0 = None; 1 = Disable Gyro; 2 = Enable Gyro)");
     BIND_FLOAT(gyro_turn_sensitivity, 2.5, 0.0, 20.0, "Gyro turn sensitivity");
     BIND_FLOAT(gyro_look_sensitivity, 2.5, 0.0, 20.0, "Gyro look sensitivity");
-    BIND_FLOAT(gyro_acceleration, 1.0, 1.0, 20.0, "Gyro acceleration multiplier");
+    BIND_BOOL(gyro_acceleration, false,
+        "Enable gyro acceleration.");
+    BIND_FLOAT(gyro_accel_multiplier, 2.0, 1.0, 20.0,
+        "Gyro acceleration multiplier.");
     BIND_NUM(gyro_accel_min_threshold, 0, 0, 300,
         "Lower threshold for applying gyro acceleration [degrees/second]");
     BIND_NUM(gyro_accel_max_threshold, 75, 0, 300,
