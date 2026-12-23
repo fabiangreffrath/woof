@@ -39,11 +39,6 @@
 #include "m_input.h"
 #include "m_vector.h"
 
-#define CALBITS 24 // 8.24 fixed-point.
-#define CALUNIT (1 << CALBITS)
-#define CAL2CFG(x) ((x) * (double)CALUNIT)
-#define CFG2CAL(x) ((x) / (double)CALUNIT)
-
 #define DEFAULT_ACCEL 1.0f // Default accelerometer magnitude.
 
 #define NUM_SAMPLES 256 // Smoothing samples.
@@ -108,10 +103,10 @@ static int gyro_accel_max_threshold;
 static double gyro_steadying_threshold;
 static double gyro_smoothing_threshold;
 static double gyro_smoothing_time;
-static fixed_t gyro_calibration_a;
-static fixed_t gyro_calibration_x;
-static fixed_t gyro_calibration_y;
-static fixed_t gyro_calibration_z;
+static double gyro_calibration_a;
+static double gyro_calibration_x;
+static double gyro_calibration_y;
+static double gyro_calibration_z;
 
 typedef struct
 {
@@ -182,18 +177,18 @@ static void ClearGyroCalibration(void)
     memset(&cal, 0, sizeof(cal));
     motion.accel_magnitude = DEFAULT_ACCEL;
     motion.gyro_offset = (vec){0.0f, 0.0f, 0.0f};
-    gyro_calibration_a = 0;
-    gyro_calibration_x = 0;
-    gyro_calibration_y = 0;
-    gyro_calibration_z = 0;
+    gyro_calibration_a = 0.0;
+    gyro_calibration_x = 0.0;
+    gyro_calibration_y = 0.0;
+    gyro_calibration_z = 0.0;
 }
 
 void I_LoadGyroCalibration(void)
 {
-    motion.accel_magnitude = CFG2CAL(gyro_calibration_a) + DEFAULT_ACCEL;
-    motion.gyro_offset.x = CFG2CAL(gyro_calibration_x);
-    motion.gyro_offset.y = CFG2CAL(gyro_calibration_y);
-    motion.gyro_offset.z = CFG2CAL(gyro_calibration_z);
+    motion.accel_magnitude = gyro_calibration_a + DEFAULT_ACCEL;
+    motion.gyro_offset.x = gyro_calibration_x;
+    motion.gyro_offset.y = gyro_calibration_y;
+    motion.gyro_offset.z = gyro_calibration_z;
 
     I_Printf(VB_DEBUG, "Gyro calibration loaded: a: %f x: %f y: %f z: %f",
              motion.accel_magnitude, motion.gyro_offset.x, motion.gyro_offset.y,
@@ -202,10 +197,10 @@ void I_LoadGyroCalibration(void)
 
 static void SaveCalibration(void)
 {
-    gyro_calibration_a = CAL2CFG(motion.accel_magnitude - DEFAULT_ACCEL);
-    gyro_calibration_x = CAL2CFG(motion.gyro_offset.x);
-    gyro_calibration_y = CAL2CFG(motion.gyro_offset.y);
-    gyro_calibration_z = CAL2CFG(motion.gyro_offset.z);
+    gyro_calibration_a = motion.accel_magnitude - DEFAULT_ACCEL;
+    gyro_calibration_x = motion.gyro_offset.x;
+    gyro_calibration_y = motion.gyro_offset.y;
+    gyro_calibration_z = motion.gyro_offset.z;
 }
 
 static void ProcessAccelCalibration(void)
@@ -824,8 +819,8 @@ void I_BindGyroVaribales(void)
     BIND_FLOAT(gyro_smoothing_time, 0.125, 0.0, 0.5,
         "Gyro smoothing time [seconds]");
 
-    BIND_NUM(gyro_calibration_a, 0, UL, UL, "Accelerometer calibration");
-    BIND_NUM(gyro_calibration_x, 0, UL, UL, "Gyro calibration (x-axis)");
-    BIND_NUM(gyro_calibration_y, 0, UL, UL, "Gyro calibration (y-axis)");
-    BIND_NUM(gyro_calibration_z, 0, UL, UL, "Gyro calibration (z-axis)");
+    BIND_FLOAT(gyro_calibration_a, 0.0, 0.0, 2.0, "Accelerometer calibration");
+    BIND_FLOAT(gyro_calibration_x, 0.0, -1.0, 1.0, "Gyro calibration (x-axis)");
+    BIND_FLOAT(gyro_calibration_y, 0.0, -1.0, 1.0, "Gyro calibration (y-axis)");
+    BIND_FLOAT(gyro_calibration_z, 0.0, -1.0, 1.0, "Gyro calibration (z-axis)");
 }
