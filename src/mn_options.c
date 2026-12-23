@@ -990,7 +990,7 @@ static mn_item_part_t SliderPartAt(const mn_item_t *item, int mouse_x, int mouse
     return MN_PART_NONE;
 }
 
-static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
+static void OptionSliderSetFromMouse(mn_item_t *item, float mouse_x)
 {
     const int size = SliderSize(item);
     const int bar_x = item->draw_value_x + SLIDER_PATCH_W;
@@ -1006,7 +1006,8 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
 
     // Clamp so the slider keeps following the mouse outside the bar and
     // dragging past either end reaches the extreme value.
-    const int rel = CLAMP(mouse_x - video.deltaw - bar_x, 0, bar_w);
+    const double rel = CLAMP((double)mouse_x - video.deltaw - bar_x, 0.0,
+                             (double)bar_w);
 
     double value = min + rel * (max - min) / bar_w;
 
