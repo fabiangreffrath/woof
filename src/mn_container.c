@@ -2700,14 +2700,14 @@ void MN_ContainerDrawer(void)
     DrawHints(menu);
     V_ResetClipY();
 
+    UpdateScrollbar(menu);
+    DrawScrollbar(menu);
+    DrawFooter(menu);
+
     if (menu->pages[menu->page].draw)
     {
         menu->pages[menu->page].draw(menu, &menu->pages[menu->page]);
     }
-
-    UpdateScrollbar(menu);
-    DrawScrollbar(menu);
-    DrawFooter(menu);
 
     if (menu->confirm)
     {
