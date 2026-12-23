@@ -36,6 +36,7 @@
 #include "g_game.h"
 #include "hu_message.h"
 #include "hu_obituary.h"
+#include "i_printf.h"
 #include "i_system.h"
 #include "info.h"
 #include "m_argv.h"
@@ -394,6 +395,79 @@ fixed_t P_FindNextHighestFloor(sector_t *sec, int currentheight)
 {
   sector_t *other;
   int i;
+
+  // Andrey Budko
+  // Original P_FindNextHighestFloor is restored for demo_compatibility
+  if (demo_compatibility)
+  {
+    int h;
+    int min;
+    static fixed_t *heightlist = NULL;
+    static int heightlist_size = 0;
+    line_t* check;
+    fixed_t height = currentheight;
+
+    // 20 adjoining sectors max!
+    static const int MAX_ADJOINING_SECTORS = 20;
+
+    if (sec->linecount > heightlist_size)
+    {
+      do
+      {
+        heightlist_size = heightlist_size ? heightlist_size * 2 : 128;
+      } while (sec->linecount > heightlist_size);
+      heightlist = I_Realloc(heightlist, heightlist_size * sizeof(heightlist[0]));
+    }
+    
+    for (i = 0, h = 0; i < sec->linecount; i++)
+    {
+      check = sec->lines[i];
+      other = getNextSector(check,sec);
+      
+      if (!other)
+        continue;
+      
+      if (other->floorheight > height)
+      {
+        // Andrey Budko
+        // Emulation of stack overflow.
+        // 20: overflow affects nothing - just a luck;
+        // 21: can be emulated;
+        // 22..26: overflow affects saved registers - unpredictable behaviour, can crash;
+        // 27: overflow affects return address - crash with high probability;
+        if (h >= MAX_ADJOINING_SECTORS)
+        {
+          I_Printf(VB_WARNING, "P_FindNextHighestFloor: Overflow of heightlist[%d] array is detected.", MAX_ADJOINING_SECTORS);
+
+          if (h == MAX_ADJOINING_SECTORS + 1)
+            height = other->floorheight;
+
+          if (h <= MAX_ADJOINING_SECTORS + 1)
+            I_Printf(VB_WARNING, " successfully emulated.");
+          else if (h <= MAX_ADJOINING_SECTORS + 6)
+            I_Printf(VB_WARNING, " cannot be emulated - unpredictable behaviour.");
+          else
+            I_Printf(VB_WARNING, " cannot be emulated - crash with high probability.");
+        }
+        heightlist[h++] = other->floorheight;
+      }
+    }
+    
+    // Find lowest height in list
+    if (!h)
+      return currentheight;
+    
+    min = heightlist[0];
+    
+    // Range checking?
+    for (i = 1; i < h; i++)
+    {
+      if (heightlist[i] < min)
+        min = heightlist[i];
+    }
+      
+    return min;
+  }
 
   for (i=0 ;i < sec->linecount ; i++)
     if ((other = getNextSector(sec->lines[i],sec)) &&
