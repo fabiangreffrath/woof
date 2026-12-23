@@ -592,7 +592,7 @@ static mn_item_t gyro_items[] = {
      .cfg = (key),                           \
      .type = ItemType_Choice,                \
      .get_choices = MN_GetWeaponSlotStrings, \
-     .choice_size = MN_CHOICE_SIZE,          \
+     .choice_size = 14,                      \
      .action = WS_Init}
 
 static mn_item_t weapon_groups_items[] = {
@@ -841,7 +841,10 @@ static mn_item_t weapons_items[] = {
 static mn_page_t gameplay_pages[] = {
     MN_TAB("General", gameplay_items),
     MN_TAB("Weapons", weapons_items),
-    MN_TAB("Groups", weapon_groups_items),
+    {.tab = "Groups",
+     .items = weapon_groups_items,
+     .num_items = arrlen(weapon_groups_items),
+     .layout = {.value_column = MN_PX(152)}}
 };
 
 mn_menu_t gameplay_menu = {

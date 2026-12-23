@@ -195,32 +195,6 @@ struct mn_item_ops_s
                     menu_action_t action, int ch);
 };
 
-struct mn_page_s
-{
-    const char *tab;
-    mn_item_t *items;
-    int num_items;
-    int selected;
-    int scroll;
-    int scroll_target;
-    int scroll_start;
-    int scroll_anim_start_ms;
-    int scroll_anim_target;
-
-    int content_h;
-    int value_x;
-
-    // Empty space kept above the first row and below the last one, for
-    // item graphics that overhang their rect and would otherwise be clipped
-    // when the list is scrolled to either end.
-    int pad_top;
-    int pad_bottom;
-
-    // Draws page content that is not bound to a single item, e.g. a preview
-    // panel next to the list.
-    void (*draw)(const mn_menu_t *menu, const mn_page_t *page);
-};
-
 typedef enum
 {
     MN_UNIT_AUTO,
@@ -252,6 +226,43 @@ typedef struct
     mn_length_t items_max_width;
     int item_spacing;
 } mn_layout_t;
+
+struct mn_page_s
+{
+    const char *tab;
+    mn_item_t *items;
+    int num_items;
+    int selected;
+    int scroll;
+    int scroll_target;
+    int scroll_start;
+    int scroll_anim_start_ms;
+    int scroll_anim_target;
+
+    int content_h;
+    int value_x;
+
+    // Per-page overrides for the items column: value_column, items_min_width,
+    // items_max_width and item_spacing. Fields left zero-initialized
+    // (MN_UNIT_AUTO, item_spacing 0) inherit from mn_menu_t.layout; margins
+    // and max_width are always menu-level.
+    mn_layout_t layout;
+
+    // Resolved geometry of this page; the active page's geometry is mirrored
+    // into mn_menu_t.viewport and mn_menu_t.hint_rect.
+    mrect_t viewport;
+    mrect_t hint_rect;
+
+    // Empty space kept above the first row and below the last one, for
+    // item graphics that overhang their rect and would otherwise be clipped
+    // when the list is scrolled to either end.
+    int pad_top;
+    int pad_bottom;
+
+    // Draws page content that is not bound to a single item, e.g. a preview
+    // panel next to the list.
+    void (*draw)(const mn_menu_t *menu, const mn_page_t *page);
+};
 
 enum
 {

@@ -237,10 +237,17 @@ static void RefreshPageLabels(mn_page_t *page)
     }
 }
 
+static void ApplyPageGeometry(mn_menu_t *menu, const mn_page_t *page)
+{
+    menu->viewport = page->viewport;
+    menu->hint_rect = page->hint_rect;
+}
+
 static void RevealPage(mn_menu_t *menu, int page_index)
 {
     mn_page_t *page = &menu->pages[page_index];
 
+    ApplyPageGeometry(menu, page);
     RefreshPageLabels(page);
     EnsureValidSelection(menu, page_index);
 
@@ -268,11 +275,37 @@ static int ResolveLength(const mn_length_t *length, int base, int fallback)
 // The value column is measured from the right edge of the items column, so
 // the values follow that edge when the aspect ratio changes. MN_UNIT_AUTO
 // keeps the label-width geometry.
-static int ResolveValueColumn(const mn_menu_t *menu, int label_width)
+static int ResolveValueColumn(const mn_page_t *page,
+                              const mn_layout_t *layout, int label_width)
 {
-    return menu->viewport.w
-           - ResolveLength(&menu->layout.value_column, menu->viewport.w,
+    return page->viewport.w
+           - ResolveLength(&layout->value_column, page->viewport.w,
                            label_width + 12);
+}
+
+static mn_layout_t ResolvePageLayout(const mn_menu_t *menu,
+                                     const mn_page_t *page)
+{
+    mn_layout_t layout = menu->layout;
+
+    if (page->layout.value_column.unit != MN_UNIT_AUTO)
+    {
+        layout.value_column = page->layout.value_column;
+    }
+    if (page->layout.items_min_width.unit != MN_UNIT_AUTO)
+    {
+        layout.items_min_width = page->layout.items_min_width;
+    }
+    if (page->layout.items_max_width.unit != MN_UNIT_AUTO)
+    {
+        layout.items_max_width = page->layout.items_max_width;
+    }
+    if (page->layout.item_spacing > 0)
+    {
+        layout.item_spacing = page->layout.item_spacing;
+    }
+
+    return layout;
 }
 
 static int ItemLabelWidth(const mn_item_t *item)
@@ -309,90 +342,11 @@ static int FirstPageLabelWidth(const mn_menu_t *menu)
     return label_width;
 }
 
-static void LayoutPage(mn_menu_t *menu, mn_page_t *page)
-{
-    int y = page->pad_top;
-    int label_width = 0;
-
-    for (int i = 0; i < page->num_items; ++i)
-    {
-        mn_item_t *item = &page->items[i];
-
-        if (item->height == 0)
-        {
-            if (item->type == ItemType_WideButton
-                || item->type == ItemType_WideChoice)
-            {
-                item->height = 2 * MN_SPC_ITEM + menu->layout.item_spacing;
-            }
-            else
-            {
-                item->height = MN_SPC_ITEM;
-            }
-        }
-
-        item->rect.x = 0;
-        item->rect.y = y;
-        item->rect.w = menu->viewport.w;
-        item->rect.h = item->height;
-
-        label_width = MAX(label_width, ItemLabelWidth(item));
-
-        y += item->height;
-
-        if (i + 1 != page->num_items)
-        {
-            y += menu->layout.item_spacing;
-        }
-    }
-
-    page->content_h = y + page->pad_bottom;
-
-    page->value_x = menu->viewport.x
-                    + CLAMP(ResolveValueColumn(menu, label_width), 0,
-                            MAX(0, menu->viewport.w - 48));
-
-    for (int i = 0; i < page->num_items; ++i)
-    {
-        mn_item_t *item = &page->items[i];
-        item->draw_value_x = page->value_x;
-        item->draw_value_w = (menu->viewport.x + item->rect.w) - page->value_x;
-    }
-
-    if ((menu->flags & MN_MENU_CENTER_H) && y < menu->viewport.h)
-    {
-        const int offset = (menu->viewport.h - y) / 2;
-
-        for (int i = 0; i < page->num_items; ++i)
-        {
-            page->items[i].rect.y += offset;
-        }
-    }
-
-    ClampScroll(menu, page);
-}
-
-static void LayoutTabs(mn_menu_t *menu)
-{
-    if (!HasTabs(menu))
-    {
-        return;
-    }
-
-    int x = menu->viewport.x;
-    const int height = 11;
-    const int y = 14;
-
-    for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
-    {
-        const int width = MN_GetPixelWidth(menu->pages[i].tab) + 4 * MN_PAD;
-
-        menu->tab_rects[i] = (mrect_t){x, y, width, height};
-        x += width;
-    }
-}
-
-static void LayoutMenu(mn_menu_t *menu)
+// Resolves the items column and hints column geometry for one page layout.
+// Shared menu chrome (margins, max_width, footer, tabs) stays menu-level.
+static void ComputePageGeometry(const mn_menu_t *menu,
+                                const mn_layout_t *layout, mrect_t *viewport,
+                                mrect_t *hint_rect)
 {
     const int top = 28;
     const int height = SCREENHEIGHT - top - 18;
@@ -410,7 +364,7 @@ static void LayoutMenu(mn_menu_t *menu)
     const int inner = MAX(0, avail - margin_left - margin_right);
     int width = max_width > 0 ? MIN(inner, max_width) : inner;
 
-    menu->hint_rect = (mrect_t){0};
+    *hint_rect = (mrect_t){0};
 
     const int hint_gap = 8;
     int hint_w = 0;
@@ -421,7 +375,7 @@ static void LayoutMenu(mn_menu_t *menu)
 
         // Check if items column would be too narrow
         const int items_min =
-            ResolveLength(&menu->layout.items_min_width, width, 0);
+            ResolveLength(&layout->items_min_width, width, 0);
         if (width - hint_w - hint_gap < MAX(items_min, 1))
         {
             hint_w = 0;
@@ -430,7 +384,7 @@ static void LayoutMenu(mn_menu_t *menu)
 
     // Cap the items column while preserving room for the hints column.
     const int items_max =
-        ResolveLength(&menu->layout.items_max_width, avail, 0);
+        ResolveLength(&layout->items_max_width, avail, 0);
 
     if (items_max > 0)
     {
@@ -459,24 +413,125 @@ static void LayoutMenu(mn_menu_t *menu)
 
     if (hint_w > 0)
     {
-        menu->hint_rect =
-            (mrect_t){left + width - hint_w, top, hint_w, height};
+        *hint_rect = (mrect_t){left + width - hint_w, top, hint_w, height};
         viewport_w = width - hint_w - hint_gap;
     }
+
+    *viewport = (mrect_t){left, top, viewport_w, height};
+}
+
+static void LayoutPage(mn_menu_t *menu, mn_page_t *page,
+                       const mn_layout_t *layout)
+{
+    int y = page->pad_top;
+    int label_width = 0;
+
+    for (int i = 0; i < page->num_items; ++i)
+    {
+        mn_item_t *item = &page->items[i];
+
+        if (item->height == 0)
+        {
+            if (item->type == ItemType_WideButton
+                || item->type == ItemType_WideChoice)
+            {
+                item->height = 2 * MN_SPC_ITEM + layout->item_spacing;
+            }
+            else
+            {
+                item->height = MN_SPC_ITEM;
+            }
+        }
+
+        item->rect.x = 0;
+        item->rect.y = y;
+        item->rect.w = page->viewport.w;
+        item->rect.h = item->height;
+
+        label_width = MAX(label_width, ItemLabelWidth(item));
+
+        y += item->height;
+
+        if (i + 1 != page->num_items)
+        {
+            y += layout->item_spacing;
+        }
+    }
+
+    page->content_h = y + page->pad_bottom;
+
+    page->value_x = page->viewport.x
+                    + CLAMP(ResolveValueColumn(page, layout, label_width), 0,
+                            MAX(0, page->viewport.w - 48));
+
+    for (int i = 0; i < page->num_items; ++i)
+    {
+        mn_item_t *item = &page->items[i];
+        item->draw_value_x = page->value_x;
+        item->draw_value_w =
+            (page->viewport.x + item->rect.w) - page->value_x;
+    }
+
+    if ((menu->flags & MN_MENU_CENTER_H) && y < page->viewport.h)
+    {
+        const int offset = (page->viewport.h - y) / 2;
+
+        for (int i = 0; i < page->num_items; ++i)
+        {
+            page->items[i].rect.y += offset;
+        }
+    }
+
+    ClampScroll(menu, page);
+}
+
+static void LayoutTabs(mn_menu_t *menu, int x)
+{
+    if (!HasTabs(menu))
+    {
+        return;
+    }
+
+    const int height = 11;
+    const int y = 14;
+
+    for (int i = 0; i < menu->num_pages && i < MN_MAX_TABS; ++i)
+    {
+        const int width = MN_GetPixelWidth(menu->pages[i].tab) + 4 * MN_PAD;
+
+        menu->tab_rects[i] = (mrect_t){x, y, width, height};
+        x += width;
+    }
+}
+
+static void LayoutMenu(mn_menu_t *menu)
+{
+    const int avail = video.unscaledw;
 
     // The footer keeps its own area, capped at 16:9 and centered, independent
     // of the menu box.
     menu->footer_w = MIN(avail, ACTUALHEIGHT * 16 / 9);
     menu->footer_x = (avail - menu->footer_w) / 2 - video.deltaw + 4 * MN_PAD;
 
-    menu->viewport = (mrect_t){left, top, viewport_w, height};
+    // The tab row is anchored to the base menu layout so it does not jump
+    // between pages that override the items column width.
+    mrect_t base_viewport, base_hint_rect;
+    ComputePageGeometry(menu, &menu->layout, &base_viewport, &base_hint_rect);
+    menu->viewport = base_viewport;
+    menu->hint_rect = base_hint_rect;
 
-    LayoutTabs(menu);
+    LayoutTabs(menu, base_viewport.x);
 
     for (int i = 0; i < menu->num_pages; ++i)
     {
-        LayoutPage(menu, &menu->pages[i]);
+        mn_page_t *page = &menu->pages[i];
+        const mn_layout_t layout = ResolvePageLayout(menu, page);
+
+        ComputePageGeometry(menu, &layout, &page->viewport, &page->hint_rect);
+        LayoutPage(menu, page, &layout);
     }
+
+    ApplyPageGeometry(menu, &menu->pages[menu->page]);
 }
 
 void MN_ContainerRelayout(void)
