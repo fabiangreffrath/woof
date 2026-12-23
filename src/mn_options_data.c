@@ -529,19 +529,12 @@ static const char *gyro_space_strings[] = {"Local", "Player"};
 
 static const char *gyro_local_roll_strings[] = {"Off", "On", "Invert"};
 
-static const char *gyro_action_strings[] = {
-    "None",
-    "Disable Gyro",
-    "Enable Gyro",
-    "Invert Gyro",
-    "Reset Camera",
-    "Reset / Disable Gyro",
-    "Reset / Enable Gyro",
-    "Reset / Invert Gyro"
+static const char *gyro_button_mode_strings[] = {
+    "Disables", "Enables", "Inverts"
 };
 
 static const char *gyro_stick_effect_strings[] = {
-    "None", "Disable Gyro", "Enable Gyro"
+    "None", "Disables", "Enables"
 };
 
 static mn_item_t gyro_items[] = {
@@ -552,10 +545,20 @@ static mn_item_t gyro_items[] = {
      .action = I_UpdateGyroCalibrationState,
      .description = "Calibrate Gyro\n\nCalibrates the gyroscope. Place "
                     "controller on a flat surface."},
-    MN_CHOICE_ACT("Button Mode", "gyro_button_action",
-                  gyro_action_strings, I_ResetGamepad, NULL),
-    MN_CHOICE_ACT("Stick Effect", "gyro_stick_action",
-                  gyro_stick_effect_strings, I_ResetGamepad, NULL),
+    MN_CHOICE_ACT(
+        "Button Mode", "gyro_button_mode",
+        gyro_button_mode_strings, I_ResetGamepad,
+        "Gyro Button Mode\n\nControls gyro aiming behavior while holding the "
+        "gyro button."),
+    MN_TOGGLE_ACT(
+        "  Tap to Reset", "gyro_tap_reset", I_ResetGamepad,
+        "Tap to Reset\n\nResets the camera vertically by tapping the gyro "
+        "button."),
+    MN_CHOICE_ACT(
+        "Stick Effect", "gyro_stick_effect",
+        gyro_stick_effect_strings, I_ResetGamepad,
+        "Camera Stick Effect\n\nForces gyro aiming off or on by using the "
+        "camera stick, regardless of the gyro button mode."),
     MN_CHOICE_ACT(
         "Orientation", "gyro_space",
         gyro_space_strings, MN_OptionsUpdateGyroOrientation,

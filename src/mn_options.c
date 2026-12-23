@@ -2133,11 +2133,11 @@ static void UpdateGyroItems(void)
     const boolean condition = (!gamepad || !gyro);
 
     MN_DisableItem(!gamepad || !I_GyroSupported(), "gyro_enable");
-    MN_DisableItem(condition, "gyro_button_action", "gyro_stick_action",
-                   "gyro_local_roll", "gyro_turn_sensitivity",
-                   "gyro_look_sensitivity", "Calibrate");
-    MN_DisableItem(condition, "gyro_space", "gyro_acceleration",
-                   "gyro_steadying_threshold", "gyro_smoothing_threshold");
+    MN_DisableItem(condition, "Calibrate", "gyro_button_mode", "gyro_tap_reset",
+                   "gyro_stick_effect", "gyro_space", "gyro_local_roll",
+                   "gyro_turn_sensitivity", "gyro_look_sensitivity",
+                   "gyro_acceleration", "gyro_steadying_threshold",
+                   "gyro_smoothing_threshold");
     MN_DisableItem(!acceleration, "gyro_accel_min_threshold",
                    "gyro_accel_max_threshold");
     MN_DisableItem(!local_roll, "gyro_local_roll");

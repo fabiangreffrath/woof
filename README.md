@@ -193,7 +193,7 @@ Files: `src/i_flickstick.*, src/i_gyro.*`
 Copyright:  
  © 2018-2021 Julian "Jibb" Smart;  
  © 2021-2024 Nicolas Lessard;  
- © 2024 ceski.  
+ © 2024-2026 ceski.  
 License: [MIT](https://opensource.org/licenses/MIT)
 
 Files: `src/nano_bsp.*`  

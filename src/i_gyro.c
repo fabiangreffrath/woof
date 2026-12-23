@@ -2,7 +2,7 @@
 //
 //  Copyright (c) 2018-2021 Julian "Jibb" Smart
 //  Copyright (c) 2021-2024 Nicolas Lessard
-//  Copyright (c) 2024 ceski
+//  Copyright (c) 2024-2026 ceski
 //
 //  Permission is hereby granted, free of charge, to any person obtaining
 //  a copy of this software and associated documentation files (the
@@ -81,21 +81,24 @@ typedef enum
 
 typedef enum
 {
-    ACTION_NONE,
-    ACTION_DISABLE,
-    ACTION_ENABLE,
-    ACTION_INVERT,
-    ACTION_RESET,
-    ACTION_RESET_DISABLE,
-    ACTION_RESET_ENABLE,
-    ACTION_RESET_INVERT,
-} action_t;
+    BUTTON_MODE_DISABLE,
+    BUTTON_MODE_ENABLE,
+    BUTTON_MODE_INVERT,
+} button_mode_t;
+
+typedef enum
+{
+    STICK_EFFECT_NONE,
+    STICK_EFFECT_DISABLE,
+    STICK_EFFECT_ENABLE,
+} stick_effect_t;
 
 static boolean gyro_enable;
 static space_t gyro_space;
 static roll_t gyro_local_roll;
-static int gyro_button_action;
-static int gyro_stick_action;
+static button_mode_t gyro_button_mode;
+static boolean gyro_tap_reset;
+static stick_effect_t gyro_stick_effect;
 static double gyro_turn_sensitivity;
 static double gyro_look_sensitivity;
 static double gyro_acceleration;
@@ -109,10 +112,15 @@ static fixed_t gyro_calibration_x;
 static fixed_t gyro_calibration_y;
 static fixed_t gyro_calibration_z;
 
+typedef struct
+{
+    boolean tap;   // Gyro button is in a tapped state.
+    boolean press; // Gyro button is in a pressed state.
+    int time;      // When the gyro button was pressed (tics).
+} shared_mode_t;
+
 #define GYRO_TICS 7 // 200 ms
-static boolean gyro_tap;
-static boolean gyro_press;
-static int gyro_time;
+static shared_mode_t shared_mode;
 
 float gyro_axes[NUM_GYRO_AXES];
 
@@ -133,8 +141,9 @@ typedef struct motion_s
     float pitch_samples[NUM_SAMPLES];   // Pitch smoothing samples.
     float yaw_samples[NUM_SAMPLES];     // Yaw smoothing samples.
 
-    action_t button_action;             // Gyro button action.
-    action_t stick_action;              // Camera stick action.
+    button_mode_t button_mode;          // Gyro button mode.
+    boolean tap_reset;                  // Tap to reset camera.
+    stick_effect_t stick_effect;        // Camera stick effect.
     float smooth_time;                  // Smoothing window (seconds);
     float lower_smooth;                 // Lower smoothing threshold (rad/s).
     float upper_smooth;                 // Upper smoothing threshold (rad/s).
@@ -292,96 +301,65 @@ void I_SetStickMoving(boolean condition)
     motion.stick_moving = condition;
 }
 
-static void ResetCameraPress(void)
-{
-    if (M_InputGameActive(input_gyro))
-    {
-        if (!gyro_press)
-        {
-            players[consoleplayer].centering = true;
-            gyro_press = true;
-        }
-    }
-    else
-    {
-        gyro_press = false;
-    }
-}
-
 static void ResetCameraTap(void)
 {
     if (M_InputGameActive(input_gyro))
     {
-        if (!gyro_tap && !gyro_press)
+        if (!shared_mode.tap && !shared_mode.press)
         {
-            gyro_time = I_GetTime();
-            gyro_tap = true;
-            gyro_press = true;
+            shared_mode.time = I_GetTime();
+            shared_mode.tap = true;
+            shared_mode.press = true;
         }
-        else if (gyro_tap && gyro_press && I_GetTime() - gyro_time > GYRO_TICS)
+        else if (shared_mode.tap && shared_mode.press
+                 && I_GetTime() - shared_mode.time > GYRO_TICS)
         {
-            gyro_tap = false;
+            shared_mode.tap = false;
         }
     }
     else
     {
-        gyro_press = false;
+        shared_mode.press = false;
 
-        if (gyro_tap)
+        if (shared_mode.tap)
         {
-            if (I_GetTime() - gyro_time <= GYRO_TICS)
+            if (I_GetTime() - shared_mode.time <= GYRO_TICS)
             {
                 players[consoleplayer].centering = true;
             }
 
-            gyro_tap = false;
+            shared_mode.tap = false;
         }
     }
 }
 
 static boolean GyroActive(void)
 {
-    // Camera stick action has priority over gyro button action.
+    // Camera stick effect has priority over gyro button mode.
     if (motion.stick_moving)
     {
-        switch (motion.stick_action)
+        switch (motion.stick_effect)
         {
-            case ACTION_DISABLE:
+            case STICK_EFFECT_DISABLE:
                 return false;
 
-            case ACTION_ENABLE:
+            case STICK_EFFECT_ENABLE:
                 return true;
 
-            default:
+            default: // STICK_EFFECT_NONE
                 break;
         }
     }
 
-    switch (motion.button_action)
+    switch (motion.button_mode)
     {
-        case ACTION_DISABLE:
+        case BUTTON_MODE_DISABLE:
             return !M_InputGameActive(input_gyro);
 
-        case ACTION_ENABLE:
+        case BUTTON_MODE_ENABLE:
             return M_InputGameActive(input_gyro);
 
-        case ACTION_RESET_DISABLE:
-            ResetCameraTap();
-            return !M_InputGameActive(input_gyro);
-
-        case ACTION_RESET_ENABLE:
-            ResetCameraTap();
-            return M_InputGameActive(input_gyro);
-
-        case ACTION_RESET:
-            ResetCameraPress();
-            break;
-
-        case ACTION_RESET_INVERT:
-            ResetCameraTap();
-            break;
-
-        default:
+        default: // BUTTON_MODE_INVERT
             break;
     }
 
@@ -394,6 +372,11 @@ static boolean GyroActive(void)
 
 void I_CalcGyroAxes(boolean strafe)
 {
+    if (motion.tap_reset)
+    {
+        ResetCameraTap();
+    }
+
     if (GyroActive())
     {
         gyro_axes[GYRO_TURN] = !strafe ? RAD2TIC(gyro_axes[GYRO_TURN]) : 0.0f;
@@ -412,8 +395,7 @@ void I_CalcGyroAxes(boolean strafe)
             gyro_axes[GYRO_LOOK] = 0.0f;
         }
 
-        if ((motion.button_action == ACTION_INVERT
-             || motion.button_action == ACTION_RESET_INVERT)
+        if (motion.button_mode == BUTTON_MODE_INVERT
             && M_InputGameActive(input_gyro))
         {
             gyro_axes[GYRO_TURN] = -gyro_axes[GYRO_TURN];
@@ -760,9 +742,7 @@ void I_ResetGyro(void)
     motion.index = 0;
     memset(motion.pitch_samples, 0, sizeof(motion.pitch_samples));
     memset(motion.yaw_samples, 0, sizeof(motion.yaw_samples));
-    gyro_tap = false;
-    gyro_press = false;
-    gyro_time = 0;
+    memset(&shared_mode, 0, sizeof(shared_mode));
 }
 
 void I_RefreshGyroSettings(void)
@@ -778,8 +758,9 @@ void I_RefreshGyroSettings(void)
         ApplyGyroSpace = ApplyGyroSpace_Local;
     }
 
-    motion.button_action = gyro_button_action;
-    motion.stick_action = gyro_stick_action;
+    motion.button_mode = gyro_button_mode;
+    motion.tap_reset = gyro_tap_reset;
+    motion.stick_effect = gyro_stick_effect;
 
     AccelerateGyro =
         I_GyroAcceleration() ? AccelerateGyro_Full : AccelerateGyro_Skip;
@@ -814,14 +795,15 @@ void I_BindGyroVaribales(void)
     BIND_NUM(gyro_local_roll,
         ROLL_ON, ROLL_OFF, ROLL_INVERT,
         "Local gyro space uses roll (0 = Off; 1 = On; 2 = Invert)");
-    BIND_NUM(gyro_button_action,
-        ACTION_ENABLE, ACTION_NONE, ACTION_RESET_INVERT,
-        "Gyro button action (0 = None; 1 = Disable Gyro; 2 = Enable Gyro; "
-        "3 = Invert Gyro; 4 = Reset Camera; 5 = Reset / Disable Gyro; "
-        "6 = Reset / Enable Gyro; 7 = Reset / Invert Gyro)");
-    BIND_NUM(gyro_stick_action,
-        ACTION_NONE, ACTION_NONE, ACTION_ENABLE,
-        "Camera stick action (0 = None; 1 = Disable Gyro; 2 = Enable Gyro)");
+    BIND_NUM(gyro_button_mode,
+        BUTTON_MODE_ENABLE, BUTTON_MODE_DISABLE, BUTTON_MODE_INVERT,
+        "Gyro button mode (0 = Disable Gyro; 1 = Enable Gyro; "
+        "3 = Invert Gyro)");
+    BIND_BOOL(gyro_tap_reset, false,
+        "Tap gyro button to reset camera.");
+    BIND_NUM(gyro_stick_effect,
+        STICK_EFFECT_NONE, STICK_EFFECT_NONE, STICK_EFFECT_ENABLE,
+        "Camera stick effect (0 = None; 1 = Disable Gyro; 2 = Enable Gyro)");
     BIND_FLOAT(gyro_turn_sensitivity, 2.5, 0.0, 20.0, "Gyro turn sensitivity");
     BIND_FLOAT(gyro_look_sensitivity, 2.5, 0.0, 20.0, "Gyro look sensitivity");
     BIND_FLOAT(gyro_acceleration, 1.0, 1.0, 20.0, "Gyro acceleration multiplier");
