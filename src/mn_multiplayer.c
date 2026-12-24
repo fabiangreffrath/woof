@@ -195,7 +195,7 @@ static void ResetServerItems(void)
         .label = "",
         .type = ItemType_Title,
         .ops = &header_ops,
-        .height = MN_SPC_ITEM,
+        .height = MN_SPC,
     };
 
     array_push(server_items, header);
@@ -464,11 +464,15 @@ void MN_MultiplayerInit(void)
     server_list_menu.title_text = "Servers";
     server_list_menu.background = "FLOOR4_6";
     server_list_menu.flags = MN_MENU_CENTER_W;
-    server_list_menu.layout = (mn_layout_t){.max_width = MN_PX(300),
-                                            .items_min_width = MN_PX(260),
-                                            .item_spacing = 1,
-                                            .margin_left = MN_PX(10),
-                                            .margin_right = MN_PX(10)};
+    server_list_menu.layout = (mn_layout_t){
+        .top = MN_LAYOUT_TOP,
+        .bottom = MN_LAYOUT_BOTTOM,
+        .max_width = MN_PX(300),
+        .items_min_width = MN_PX(260),
+        .item_spacing = 1,
+        .margin_left = MN_PX(10),
+        .margin_right = MN_PX(10)
+    };
     server_list_menu.pages = &server_page;
     server_list_menu.num_pages = 1;
     server_list_menu.ticker = ServerListTicker;
