@@ -50,10 +50,17 @@ extern byte mn_light_gray;
 extern byte mn_dark_gray;
 extern byte mn_darker_gray;
 
-#define MN_LAYOUT_ITEMS_WIDTH 260
+enum
+{
+    MN_LAYOUT_ITEMS_WIDTH = 260,
+    MN_LAYOUT_TOP = 28,
+    MN_LAYOUT_BOTTOM = 18,
+};
 
 #define MN_LAYOUT                                        \
-    {.max_width = MN_PX(380),                            \
+    {.top = MN_LAYOUT_TOP,                               \
+     .bottom = MN_LAYOUT_BOTTOM,                         \
+     .max_width = MN_PX(380),                            \
      .items_min_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
      .items_max_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
      .value_column = MN_PX(120),                         \
