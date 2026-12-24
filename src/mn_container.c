@@ -836,7 +836,7 @@ static void ResetItem(mn_menu_t *menu, int index)
     {
         if (def->type == cfg_number || def->type == cfg_menu)
         {
-            *def->location.i = def->defaultvalue.number;
+            *def->location.i = def->defaultvalue.ivalue;
 
             if (def->current.i)
             {

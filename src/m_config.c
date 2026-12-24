@@ -87,7 +87,7 @@ void M_BindNum(const char *name, void *location, void *current,
         .name = name,
         .location = {.i = location},
         .current = {.i = current},
-        .defaultvalue = {.number = default_val},
+        .defaultvalue = {.ivalue = default_val},
         .limit = {min_val, max_val},
         .type = cfg_number,
         .wad_allowed = wad,
@@ -102,7 +102,7 @@ void M_BindMenuNum(const char *name, void *location, int default_val,
     default_t item = {
         .name = name,
         .location = {.i = location},
-        .defaultvalue = {.number = default_val},
+        .defaultvalue = {.ivalue = default_val},
         .limit = {min_val, max_val},
         .type = cfg_menu,
         .wad_allowed = wad_no
@@ -351,14 +351,14 @@ void M_SaveDefaults(void)
                                   dp->defaultvalue.dvalue)
                         : dp->limit.min == UL
                         ? dp->limit.max == UL
-                           ? M_fprintf(f, "[?-?(%d)]", dp->defaultvalue.number)
+                           ? M_fprintf(f, "[?-?(%d)]", dp->defaultvalue.ivalue)
                            : M_fprintf(f, "[?-%d(%d)]", dp->limit.max,
-                                     dp->defaultvalue.number)
+                                     dp->defaultvalue.ivalue)
                         : dp->limit.max == UL
                            ? M_fprintf(f, "[%d-?(%d)]", dp->limit.min,
-                                     dp->defaultvalue.number)
+                                     dp->defaultvalue.ivalue)
                            : M_fprintf(f, "[%d-%d(%d)]", dp->limit.min, dp->limit.max,
-                                     dp->defaultvalue.number))
+                                     dp->defaultvalue.ivalue))
                        == EOF
                 || M_fprintf(f, " %s%s\n", dp->help, dp->wad_allowed ? " *" : "")
                        == EOF)
@@ -378,11 +378,11 @@ void M_SaveDefaults(void)
         {
             if (dp->modified)
             {
-                value.number = dp->orig_default.number;
+                value.ivalue = dp->orig_default.ivalue;
             }
             else
             {
-                value.number = *dp->location.i;
+                value.ivalue = *dp->location.i;
             }
         }
         else if (dp->type == cfg_float)
@@ -411,7 +411,7 @@ void M_SaveDefaults(void)
         else if (dp->type != cfg_input)
         {
             if (dp->type == cfg_number
-                    ? M_fprintf(f, "%-*s %i\n", maxlen, dp->name, value.number) == EOF
+                    ? M_fprintf(f, "%-*s %i\n", maxlen, dp->name, value.ivalue) == EOF
                     : M_fprintf(f, "%-*s \"%s\"\n", maxlen, dp->name, value.string)
                           == EOF)
             {
@@ -617,7 +617,7 @@ boolean M_ParseOption(const char *p, boolean wad)
                 {
                     dp->modified = 1; // Mark it as modified
                     // Save original default
-                    dp->orig_default.number = *dp->location.i;
+                    dp->orig_default.ivalue = *dp->location.i;
                 }
                 if (dp->current.i) // Change current value
                 {
@@ -791,7 +791,7 @@ void M_LoadDefaults(void)
         }
         else if (dp->type == cfg_number)
         {
-            *dp->location.i = dp->defaultvalue.number;
+            *dp->location.i = dp->defaultvalue.ivalue;
         }
         else if (dp->type == cfg_float)
         {
