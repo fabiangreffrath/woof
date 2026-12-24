@@ -287,8 +287,10 @@ static void ReadSaveGameTime(int entry, const char *name)
 }
 
 // Parses the already-resolved save file `name` and stores its description
-// and (optionally) screenshot.
-static void ReadSaveGameContents(int entry, boolean read_screenshot)
+// and (optionally) snapshot. A preview read only refreshes the snapshot:
+// the entry is already cached, and its description may hold a name being
+// edited.
+static void ReadSaveGameContents(int entry, boolean read_snapshot)
 {
     save_entry_t *save = &entries[entry];
     int slot, page;
@@ -304,16 +306,19 @@ static void ReadSaveGameContents(int entry, boolean read_screenshot)
 
     ReadSaveGameTime(entry, name);
 
-    if (read_screenshot)
+    if (read_snapshot)
     {
         MN_ResetSnapshot();
     }
 
     if (!M_FileExistsNotDir(name))
     {
-        EmptySaveString(save->description, entry);
-        save->exists = false;
-        save->loaded = true;
+        if (!read_snapshot)
+        {
+            EmptySaveString(save->description, entry);
+            save->exists = false;
+            save->loaded = true;
+        }
         free(name);
         return;
     }
@@ -326,9 +331,12 @@ static void ReadSaveGameContents(int entry, boolean read_screenshot)
 
     if (savegamesize < SAVE_STRING_SIZE)
     {
-        EmptySaveString(save->description, entry);
-        save->exists = false;
-        save->loaded = true;
+        if (!read_snapshot)
+        {
+            EmptySaveString(save->description, entry);
+            save->exists = false;
+            save->loaded = true;
+        }
         Z_Free(save_p);
         return;
     }
@@ -380,12 +388,17 @@ static void ReadSaveGameContents(int entry, boolean read_screenshot)
 
     if (root)
     {
-        const char *savegamestring = JS_GetStringValue(root, "savedescription");
+        if (!read_snapshot)
+        {
+            const char *savegamestring =
+                JS_GetStringValue(root, "savedescription");
 
-        M_snprintf(save->description, SAVE_STRING_SIZE, "%s",
-                   savegamestring ? savegamestring : DEH_String(EMPTYSTRING));
+            M_snprintf(save->description, SAVE_STRING_SIZE, "%s",
+                       savegamestring ? savegamestring
+                                      : DEH_String(EMPTYSTRING));
+        }
 
-        if (read_screenshot)
+        if (read_snapshot)
         {
             json_t *snapshot_obj = JS_GetObject(root, "snapshot");
             const char *snapshot = JS_GetString(snapshot_obj);
@@ -400,10 +413,13 @@ static void ReadSaveGameContents(int entry, boolean read_screenshot)
     }
     else
     {
-        M_snprintf(save->description, SAVE_STRING_SIZE, "%s",
-                   (char *)savebuffer);
+        if (!read_snapshot)
+        {
+            M_snprintf(save->description, SAVE_STRING_SIZE, "%s",
+                       (char *)savebuffer);
+        }
 
-        if (read_screenshot
+        if (read_snapshot
             && !MN_ReadSnapshot(savebuffer, savegamesize, false))
         {
             MN_ResetSnapshot();
@@ -421,8 +437,11 @@ static void ReadSaveGameContents(int entry, boolean read_screenshot)
         savebuffer = save_p = NULL;
     }
 
-    save->exists = true;
-    save->loaded = true;
+    if (!read_snapshot)
+    {
+        save->exists = true;
+        save->loaded = true;
+    }
 }
 
 static void EnsureLoaded(int entry)
