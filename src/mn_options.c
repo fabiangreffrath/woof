@@ -2163,16 +2163,26 @@ void MN_OptionsUpdateGyroAcceleration(void)
     I_ResetGamepad();
 }
 
+void MN_OptionsStartGyroCalibration(void)
+{
+    M_StartSound(sfx_mnuact);
+    I_DisableRumble();
+    I_SetSensorEventState(true);
+    I_UpdateGyroCalibrationState();
+}
+
 static void DrawGyroCalibration(void)
 {
+    int progress;
+
     switch (I_GetGyroCalibrationState())
     {
         case GYRO_CALIBRATION_INACTIVE:
             break;
 
         case GYRO_CALIBRATION_STARTING:
-            MN_DrawNotification("Starting calibration...", CR_GRAY, false);
-            I_UpdateGyroCalibrationState();
+            progress = I_UpdateGyroCalibrationState();
+            MN_DrawProgress("Prepare for calibration...", progress);
             if (I_GetGyroCalibrationState() == GYRO_CALIBRATION_ACTIVE)
             {
                 M_StartSound(sfx_mnumov);
@@ -2180,17 +2190,19 @@ static void DrawGyroCalibration(void)
             break;
 
         case GYRO_CALIBRATION_ACTIVE:
-            MN_DrawNotification("Calibrating, please wait...", CR_GRAY, false);
-            I_UpdateGyroCalibrationState();
+            progress = I_UpdateGyroCalibrationState();
+            MN_DrawProgress("Calibrating, please wait...", progress);
             if (I_GetGyroCalibrationState() == GYRO_CALIBRATION_COMPLETE)
             {
+                I_SetSensorEventState(false);
+                I_UpdateRumbleEnabled();
                 M_StartSound(sfx_mnumov);
             }
             break;
 
         case GYRO_CALIBRATION_COMPLETE:
-            MN_DrawNotification("Calibration complete!", CR_GREEN, false);
             I_UpdateGyroCalibrationState();
+            MN_DrawNotification("Calibration complete!", CR_GREEN, false);
             if (I_GetGyroCalibrationState() == GYRO_CALIBRATION_INACTIVE)
             {
                 M_StartSound(sfx_mnucls);

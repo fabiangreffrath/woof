@@ -543,7 +543,7 @@ static mn_item_t gyro_items[] = {
         "Enables gyro aiming for supported game controllers and handhelds."),
     {.label = "Calibrate",
      .type = ItemType_Action,
-     .action = I_UpdateGyroCalibrationState,
+     .action = MN_OptionsStartGyroCalibration,
      .description = "Gyro Calibration\n\n"
                     "Place controller on a flat, stable surface."},
     MN_CHOICE_ACT(

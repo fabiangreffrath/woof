@@ -45,7 +45,7 @@ typedef enum gyro_calibration_state_e
 
 gyro_calibration_state_t I_GetGyroCalibrationState(void);
 void I_LoadGyroCalibration(void);
-void I_UpdateGyroCalibrationState(void);
+int I_UpdateGyroCalibrationState(void);
 
 boolean I_GyroEnabled(void);
 boolean I_GyroLocalSpace(void);

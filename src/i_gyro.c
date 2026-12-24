@@ -32,7 +32,6 @@
 #include "i_printf.h"
 #include "g_game.h"
 #include "i_gamepad.h"
-#include "i_rumble.h"
 #include "i_timer.h"
 #include "i_video.h"
 #include "m_config.h"
@@ -158,7 +157,6 @@ typedef struct
 {
     gyro_calibration_state_t state;
     int start_time;
-    int finish_time;
     int accel_count;
     int gyro_count;
     float accel_sum;
@@ -237,18 +235,20 @@ static void PostProcessCalibration(void)
              motion.gyro_offset.z, cal.accel_count, cal.gyro_count);
 }
 
-void I_UpdateGyroCalibrationState(void)
+int I_UpdateGyroCalibrationState(void)
 {
+    int progress = 0;
+
     switch (cal.state)
     {
         case GYRO_CALIBRATION_INACTIVE:
-            I_DisableRumble();
             cal.state = GYRO_CALIBRATION_STARTING;
             cal.start_time = I_GetTimeMS();
             break;
 
         case GYRO_CALIBRATION_STARTING:
-            if (I_GetTimeMS() - cal.start_time > 1500)
+            progress = 100 * (I_GetTimeMS() - cal.start_time) / 2000;
+            if (progress >= 100)
             {
                 motion.calibrating = true;
                 ClearGyroCalibration();
@@ -258,23 +258,26 @@ void I_UpdateGyroCalibrationState(void)
             break;
 
         case GYRO_CALIBRATION_ACTIVE:
-            if (I_GetTimeMS() - cal.start_time > 3000)
+            progress = 100 * (I_GetTimeMS() - cal.start_time) / 5000;
+            if (progress >= 100)
             {
                 motion.calibrating = false;
                 PostProcessCalibration();
                 cal.state = GYRO_CALIBRATION_COMPLETE;
-                cal.finish_time = I_GetTimeMS();
+                cal.start_time = I_GetTimeMS();
             }
             break;
 
         case GYRO_CALIBRATION_COMPLETE:
-            if (I_GetTimeMS() - cal.finish_time > 1500)
+            progress = 100 * (I_GetTimeMS() - cal.start_time) / 1000;
+            if (progress >= 100)
             {
                 cal.state = GYRO_CALIBRATION_INACTIVE;
-                I_UpdateRumbleEnabled();
             }
             break;
     }
+
+    return CLAMP(progress, 0, 100);
 }
 
 boolean I_GyroEnabled(void)

@@ -131,6 +131,7 @@ void MN_DrawTitle(int x, int y, boolean offsets, const char *patch,
 
 void MN_DrawSkull(int x, int y);
 
+void MN_DrawProgress(const char *text, int progress);
 void MN_DrawNotification(const char *text, int color, boolean blink);
 
 void MN_DisableItemInternal(boolean condition, const char *names[], int size);
