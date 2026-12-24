@@ -1598,25 +1598,42 @@ static boolean InputClick(mn_item_t *item, int x, int y)
 static const mn_item_ops_t title_ops = {TitleDraw, TitleRespond};
 static const mn_item_ops_t toggle_ops = {ToggleDraw, ToggleRespond};
 static const mn_item_ops_t number_ops = {NumberDraw, NumberRespond};
-static const mn_item_ops_t choice_ops = {ChoiceDrawCrosshair, ChoiceRespond,
-                                         .click = ChoiceClick,
-                                         .part_at = ChoicePartAt};
-static const mn_item_ops_t wide_choice_ops = {WideChoiceDraw, ChoiceRespond,
-                                              .click = ChoiceClick,
-                                              .part_at = WideChoicePartAt};
-static const mn_item_ops_t slider_ops = {SliderDraw, SliderRespond,
-                                         .drag = OptionSliderSetFromMouse,
-                                         .click = SliderClick,
-                                         .part_at = SliderPartAt};
 static const mn_item_ops_t action_ops = {ActionDraw, ActionRespond};
-static const mn_item_ops_t wide_button_ops = {WideButtonDraw,
-                                              WideButtonRespond,
-                                              .part_at = WideButtonPartAt};
-static const mn_item_ops_t input_ops = {InputDraw, InputRespond,
-                                        .click = InputClick,
-                                        .part_at = InputPartAt};
-static const mn_item_ops_t text_ops = {TextDraw, TextRespond,
-                                       .text = TextInput};
+static const mn_item_ops_t choice_ops = {
+    .draw = ChoiceDrawCrosshair,
+    .respond = ChoiceRespond,
+    .click = ChoiceClick,
+    .part_at = ChoicePartAt
+};
+static const mn_item_ops_t wide_choice_ops = {
+    .draw = WideChoiceDraw,
+    .respond = ChoiceRespond,
+    .click = ChoiceClick,
+    .part_at = WideChoicePartAt
+};
+static const mn_item_ops_t slider_ops = {
+    .draw = SliderDraw,
+    .respond = SliderRespond,
+    .drag = OptionSliderSetFromMouse,
+    .click = SliderClick,
+    .part_at = SliderPartAt
+};
+static const mn_item_ops_t wide_button_ops = {
+    .draw = WideButtonDraw,
+    .respond = WideButtonRespond,
+    .part_at = WideButtonPartAt
+};
+static const mn_item_ops_t input_ops = {
+    .draw = InputDraw,
+    .respond = InputRespond,
+    .click = InputClick,
+    .part_at = InputPartAt
+};
+static const mn_item_ops_t text_ops = {
+    .draw = TextDraw,
+    .respond = TextRespond,
+    .text = TextInput
+};
 
 static void BindItem(mn_item_t *item)
 {
