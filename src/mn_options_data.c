@@ -232,24 +232,30 @@ static mn_item_t audio_volume_items[] = {
     MN_SLIDER_ACT("SFX Volume", "sfx_volume", MN_OptionsUpdateSfxVolume, NULL),
     MN_SLIDER_ACT("Music Volume", "music_volume", MN_OptionsUpdateMusicVolume, NULL),
     MN_TITLE("Advanced Volume"),
-    MN_TOGGLE_ACT("Output Limiter", "snd_limiter", MN_OptionsSetSoundModule,
-        "Output Limiter\n\nPrevents audio clipping by limiting peak volume."),
-    MN_SLIDER_ACT("  SFX Limiter", "snd_channels_per_sfx", S_EvictChannels,
-        "SFX Limiter\n\nPrevents audio clipping by limiting "
-        "max number of channels to play the same sound."),
-    MN_TOGGLE_ACT("Music Auto Gain", "auto_gain", MN_OptionsResetAutoGain,
-        "Auto Gain\n\nAutomatically normalizes music volume across tracks."),
+    MN_TOGGLE_ACT(
+        "Output Limiter", "snd_limiter", MN_OptionsSetSoundModule,
+        "Output Limiter\n\nPrevents audio distortion and clipping by "
+        "capping peak output levels."),
+    MN_SLIDER_ACT(
+        "  SFX Limiter", "snd_channels_per_sfx", S_EvictChannels,
+        "SFX Limiter\n\nLimits how many instances of the same sound effect "
+        "can play simultaneously to prevent volume stacking."),
+    MN_TOGGLE_ACT(
+        "Music Auto Gain", "auto_gain", MN_OptionsResetAutoGain,
+        "Music Auto Gain\n\nAutomatically normalizes perceived loudness "
+        "across different music tracks and formats."),
 #if defined(HAVE_FLUIDSYNTH)
     MN_SLIDER_ACT_SUFFIX(
         "  FluidSynth Gain", "fl_gain", MN_OptionsUpdateMusicVolume, "dB",
-        "FluidSynth Gain\n\nAdjusts FluidSynth synthesizer volume in decibels."),
+        "FluidSynth Gain\n\nAdjusts output gain for the FluidSynth "
+        "in decibels."),
 #endif
     MN_SLIDER_ACT_SUFFIX(
         "  OPL3 Gain", "opl_gain", MN_OptionsUpdateMusicVolume, "dB",
-        "OPL3 Gain\n\nAdjusts OPL3 FM synthesis volume in decibels."),
+        "OPL3 Gain\n\nAdjusts output gain for OPL3 FM in decibels."),
     MN_SLIDER_ACT_SUFFIX(
         "  CLAP Gain", "clap_gain", MN_OptionsUpdateMusicVolume, "dB",
-        "CLAP Gain\n\nAdjusts CLAP plugin volume in decibels."),
+        "CLAP Gain\n\nAdjusts output gain for CLAP audio plugins in decibels."),
 };
 
 static const char *resampler_strings[] = {"Nearest", "Linear", "Spline"};
@@ -258,21 +264,34 @@ static mn_item_t audio_sound_items[] = {
     MN_CHOICE_ACT(
         "Sound Mode", "snd_module",
         sound_module_strings, MN_OptionsSetSoundModule,
-        "Sound Mode\n\nStandard: Basic stereo output.\n\n"
-        "OpenAL 3D: 3D positional audio.\n\n"
-        "PC Speaker: Emulates PC speaker beeps."),
+        "Sound Mode\n\nStandard: Classic 2D stereo panning.\n\n"
+        "OpenAL 3D: Full 3D positional audio with distance attenuation.\n\n"
+        "PC Speaker: Emulates vintage PC speaker beeps."),
     MN_TOGGLE_ACT(
         "  Headphones Mode", "snd_hrtf", MN_OptionsSetSoundModule,
-        "Headphones Mode\n\nEnables HRTF for better 3D audio on headphones."),
+        "Headphones Mode\n\nEnables HRTF for realistic 3D spatial audio "
+        "on headphones."),
     MN_TOGGLE_ACT(
         "  Doppler Effect", "snd_doppler", MN_OptionsSetSoundModule,
-        "Doppler Effect\n\nSimulates pitch shift from moving sound sources."),
-    MN_TOGGLE("Pitch-Shifting", "pitched_sounds", NULL),
-    MN_TOGGLE("Disable Cutoffs", "full_sounds", NULL),
-    MN_SLIDER("SFX Channels", "snd_channels", NULL),
+        "Doppler Effect\n\nSimulates pitch shifts caused by fast moving "
+        "projectiles and enemies."),
+    MN_TOGGLE(
+        "Pitch-Shifting", "pitched_sounds",
+        "Pitch-Shifting\n\nRandomly varies sound effect pitches slightly "
+        "to reduce repetition, matching early Doom versions."),
+    MN_TOGGLE(
+        "Disable Cutoffs", "full_sounds",
+        "Disable Cutoffs\n\nAllows overlapping sounds from the same actor "
+        "instead of cutting off the previous sound."),
+    MN_SLIDER(
+        "SFX Channels", "snd_channels",
+        "SFX Channels\n\nSets the maximum number of sound effects that "
+        "can play simultaneously."),
     MN_CHOICE_ACT(
         "Resampler", "snd_resampler", resampler_strings, I_OAL_SetResampler,
-        "Resampler\n\nSelects the sample rate conversion algorithm."),
+        "Resampler\n\nNearest: Crisp retro sample quality.\n\n"
+        "Linear: Smooth basic interpolation.\n\n"
+        "Spline: Highest quality with lowest noise."),
     MN_CHOICE_ACT(
         "Equalizer", "snd_equalizer",
         equalizer_preset_strings, I_OAL_EqualizerPreset,
@@ -293,29 +312,35 @@ static mn_item_t audio_music_items[] = {
     MN_CHOICE_ACT(
         "Extra Soundtrack", "extra_music",
         extra_music_strings, MN_OptionsRestartMusic,
-        "Extra Soundtrack\n\nChoose extra soundtrack if available."),
+        "Extra Soundtrack\n\nSelects an alternative or remixed soundtrack "
+        "when loaded."),
     MN_TITLE("Advanced MIDI"),
     MN_CHOICE_ACT(
         "MIDI Reset Type", "midi_reset_type",
         native_midi_reset_strings, MN_OptionsRestartMusic,
-        "MIDI Reset Type\n\nNo SysEx: No reset sent.\n\n"
-        "GM: General MIDI reset.\n\nGS: Roland GS reset."
-        "\n\nXG: Yamaha XG reset."),
+        "MIDI Reset Type\n\nNo SysEx: Sends no reset message.\n\n"
+        "GM: Standard General MIDI reset.\n\n"
+        "GS: Roland GS reset.\n\n"
+        "XG: Yamaha XG reset."),
     MN_CHOICE_ACT(
         "Delay After Reset", "menu_reset_delay_auto",
-        delay_after_reset_strings, MN_OptionsUpdateDelayAfterReset, NULL),
+        delay_after_reset_strings, MN_OptionsUpdateDelayAfterReset,
+        "Delay After Reset\n\nPauses playback after a MIDI reset so hardware "
+        "synths can finish initializing."),
     MN_SLIDER_STEP_ACT(
         "  Custom Delay", "menu_reset_delay", 100,
-        MN_OptionsUpdateDelayAfterReset, NULL),
+        MN_OptionsUpdateDelayAfterReset,
+        "Custom Delay\n\nSets the manual post reset delay in milliseconds."),
     MN_CHOICE_ACT(
         "Compatibility", "midi_complevel",
         midi_complevel_strings, MN_OptionsRestartMusic,
-        "Compatibility\n\nVanilla: Emulates Doom's DMX driver.\n\n"
+        "Compatibility\n\nVanilla: Emulates Doom DMX driver.\n\n"
         "Standard: Emulates Microsoft GS Wavetable Synth.\n\n"
         "Full: Sends all MIDI messages."),
     MN_TOGGLE_ACT(
         "  SC-55 CTF Fix", "midi_ctf", MN_OptionsRestartMusic,
-        "Fix invalid instruments by emulating SC-55 capital tone fallback (CTF)."),
+        "SC-55 CTF Fix\n\nEmulates Roland SC-55 Capital Tone Fallback to "
+        "prevent silent notes on invalid instrument patches."),
 };
 
 static mn_page_t video_pages[] = {
