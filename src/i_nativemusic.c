@@ -183,8 +183,13 @@ static void GetDevices(void)
     }
 }
 
-static boolean I_MID_InitMusic(int device)
+static boolean I_MID_InitMusic(const char *module_name, int device)
 {
+    if (strcasecmp(module_name, music_native_module.module_name))
+    {
+        return false;
+    }
+
     GetDevices();
 
     if (!array_size(midi_devices))
@@ -357,11 +362,24 @@ static void I_MID_ShutdownMusic(void)
     music_initialized = false;
 }
 
-static const char **I_MID_DeviceList(void)
+static mn_midi_module_t *I_MID_ModuleList(void)
 {
+    static mn_midi_module_t *modules = NULL;
+
+    if (modules)
+    {
+        return modules;
+    }
+
     GetDevices();
 
-    return midi_devices;
+    mn_midi_module_t module = {
+        .module_name = "Native MIDI",
+        .devices = midi_devices
+    };
+    array_push(modules, module);
+
+    return modules;
 }
 
 static const char *I_MID_MusicFormat(void)
@@ -400,16 +418,17 @@ static void I_MID_BindVariables(void)
 
 music_module_t music_native_module =
 {
-    I_MID_InitMusic,
-    I_MID_ShutdownMusic,
-    I_MID_SetMusicVolume,
-    I_MID_PauseSong,
-    I_MID_ResumeSong,
-    I_MID_RegisterSong,
-    I_MID_PlaySong,
-    I_MID_StopSong,
-    I_MID_UnRegisterSong,
-    I_MID_DeviceList,
-    I_MID_BindVariables,
-    I_MID_MusicFormat,
+    .module_name      = "Native MIDI",
+    .I_InitMusic      = I_MID_InitMusic,
+    .I_ShutdownMusic  = I_MID_ShutdownMusic,
+    .I_SetMusicVolume = I_MID_SetMusicVolume,
+    .I_PauseSong      = I_MID_PauseSong,
+    .I_ResumeSong     = I_MID_ResumeSong,
+    .I_RegisterSong   = I_MID_RegisterSong,
+    .I_PlaySong       = I_MID_PlaySong,
+    .I_StopSong       = I_MID_StopSong,
+    .I_UnRegisterSong = I_MID_UnRegisterSong,
+    .I_ModuleList     = I_MID_ModuleList,
+    .I_BindVariables  = I_MID_BindVariables,
+    .I_MusicFormat    = I_MID_MusicFormat,
 };

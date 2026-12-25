@@ -56,7 +56,7 @@ extern byte mn_darker_gray;
     {.max_width = MN_PX(380),                            \
      .items_min_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
      .items_max_width = MN_PX(MN_LAYOUT_ITEMS_WIDTH),    \
-     .value_column = MN_PX(118),                         \
+     .value_column = MN_PX(120),                         \
      .margin_left = MN_PX(10),                           \
      .margin_right = MN_PX(10),                          \
      .item_spacing = 1}
@@ -110,6 +110,6 @@ extern byte mn_darker_gray;
      .submenu = (menu),           \
      .flags = MN_ITEM_SKULL | MN_ITEM_HIDE_VALUE | MN_ITEM_BIG_FONT}
 
-void M_ChooseSkill(int choice);
+void M_ChooseSkill(int choice, int episode, int map);
 
 #endif

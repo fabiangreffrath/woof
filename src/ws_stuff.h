@@ -1,5 +1,5 @@
 //
-// Copyright(C) 2024 ceski
+// Copyright(C) 2024-2026 ceski
 //
 // This program is free software; you can redistribute it and/or
 // modify it under the terms of the GNU General Public License
@@ -12,7 +12,7 @@
 // GNU General Public License for more details.
 //
 // DESCRIPTION:
-//      Weapon slots.
+//      Weapon groups/slots.
 //
 
 #ifndef __WS_STUFF__
@@ -23,33 +23,12 @@
 
 struct event_s;
 
-#define NUM_WS_SLOTS 4
-#define NUM_WS_WEAPS 3
-
-typedef enum
-{
-    WS_SELECT_DPAD,
-    WS_SELECT_FACE_BUTTONS,
-    WS_SELECT_1234,
-    NUM_WS_SELECT
-} weapon_slots_selection_t;
-
 void WS_Reset(void);
-boolean WS_Enabled(void);
-weapon_slots_selection_t WS_Selection(void);
-void WS_UpdateSelection(void);
-void WS_UpdateSlots(void);
 void WS_Init(void);
-
-void WS_UpdateState(const struct event_s *ev);
-boolean WS_Override(void);
-boolean WS_HoldOverride(void);
-
-void WS_UpdateStateTic(void);
 boolean WS_Responder(const struct event_s *ev);
-
-boolean WS_SlotSelected(void);
-weapontype_t WS_SlotWeapon(void);
+boolean WS_GroupSelected(void);
+weapontype_t WS_GetSlotWeapon(void);
+void WS_ClearSelectedGroup(void);
 
 void WS_BindVariables(void);
 

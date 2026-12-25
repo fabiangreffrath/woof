@@ -39,12 +39,16 @@
 #include "m_input.h"
 #include "m_misc.h"
 #include "mn_container.h"
+#include "mn_csmenu.h"
 #include "mn_defs.h"
 #include "mn_font.h"
+#include "mn_leveltable.h"
 #include "mn_menu.h"
+#include "mn_midiplayer.h"
 #include "mn_multiplayer.h"
 #include "mn_options.h"
 #include "p_mobj.h"
+#include "r_defs.h"
 #include "r_main.h"
 #include "s_sound.h"
 #include "sounds.h"
@@ -147,7 +151,7 @@ static void OptionSetValueF(mn_item_t *item, double value)
     MN_ContainerItemChanged(item);
 }
 
-static byte *ValueColor(const mn_draw_ctx_t *ctx, mn_item_part_t part)
+static byte *ValueColor(const mn_draw_ctx_t *ctx, int part)
 {
     if (ctx->disabled)
     {
@@ -606,10 +610,11 @@ static boolean TextInput(mn_item_t *item, const struct event_s *ev,
 
 enum
 {
-    CHOICE_ARROW_W = 8,
     CHOICE_ARROW_BG_W = 16,
-    CHOICE_PADDING = 2,
-    CHOICE_SEG_W = 4,
+    CHOICE_PADDING = 4,
+    // Arrow hit area: the arrow background plus the padding on its inner side.
+    CHOICE_ARROW_HIT_W = CHOICE_ARROW_BG_W + CHOICE_PADDING,
+    CHOICE_SEG_W = 2,
     CHOICE_SEG_MAX_W = 24,
     CHOICE_SEG_GAP = 2,
     CHOICE_MIN_VISIBLE = 2,
@@ -622,56 +627,76 @@ typedef struct
     int text_x;
     int text_w;
     int bar_x;
+    int bar_w;
     int seg_w;
-    int seg_extra;
-    int gap;
     int visible;
     int min;
-    int num_choices;
 } choice_layout_t;
 
-static choice_layout_t ChoiceLayout(const mn_item_t *item)
+static int WideValueOffset(void)
+{
+    return MN_GetPixelWidth("  ") + 2 * MN_PAD;
+}
+
+static choice_layout_t ChoiceLayoutWith(const mn_item_t *item, int x,
+                                        int text_w)
 {
     choice_layout_t l;
 
     l.min = ItemMin(item);
-    l.num_choices = ItemMax(item) - l.min + 1;
+    const int num_choices = ItemMax(item) - l.min + 1;
+    l.text_w = text_w;
+    l.visible = CLAMP(num_choices, 1, CHOICE_MAX_VISIBLE);
 
-    if (item->choice_size > 0)
-    {
-        l.text_w = item->choice_size * 8;
-    }
-    else
-    {
-        l.text_w = MAX(l.num_choices * 8,
-                       CHOICE_MIN_VISIBLE * CHOICE_SEG_W
-                           + (CHOICE_MIN_VISIBLE - 1) * CHOICE_SEG_GAP);
-    }
-
-    l.visible = CLAMP(l.num_choices, 1, CHOICE_MAX_VISIBLE);
-    l.gap = CHOICE_SEG_GAP;
-
-    // Fill the whole text area with segments, keeping each at least
-    // CHOICE_SEG_W wide. Shrink the number of segments.
+    // Fill the text area with equal-width segments (at least
+    // CHOICE_SEG_W wide). Shrink the number of segments until they fit.
     while (l.visible > 1
-           && l.visible * CHOICE_SEG_W + (l.visible - 1) * l.gap > l.text_w)
+           && l.visible * CHOICE_SEG_W + (l.visible - 1) * CHOICE_SEG_GAP
+                  > l.text_w)
     {
         l.visible--;
     }
 
-    const int usable = MAX(l.visible * CHOICE_SEG_W,
-                           l.text_w - (l.visible - 1) * l.gap);
+    const int gaps = (l.visible - 1) * CHOICE_SEG_GAP;
+    const int usable = CLAMP(l.text_w - gaps, l.visible * CHOICE_SEG_W,
+                             l.visible * CHOICE_SEG_MAX_W);
 
     l.seg_w = usable / l.visible;
-    l.seg_w = MIN(l.seg_w, CHOICE_SEG_MAX_W);
-    l.seg_extra = usable % l.visible;
+    l.bar_w = l.seg_w * l.visible + gaps;
 
-    l.x = item->draw_value_x - item->offset;
-    l.text_x = l.x + CHOICE_ARROW_BG_W + CHOICE_PADDING;
-    l.bar_x = l.text_x + l.text_w / 2
-              - (l.seg_w * l.visible + CHOICE_SEG_GAP * (l.visible - 1)) / 2;
+    l.x = x;
+    l.text_x = l.x + CHOICE_ARROW_HIT_W;
+    l.bar_x = l.text_x + (l.text_w - l.bar_w) / 2;
 
     return l;
+}
+
+static choice_layout_t ChoiceLayout(const mn_item_t *item)
+{
+    int text_w;
+
+    if (item->choice_size > 0)
+    {
+        text_w = item->choice_size * 8;
+    }
+    else
+    {
+        const int num_choices = ItemMax(item) - ItemMin(item) + 1;
+
+        text_w = MAX(num_choices * 8,
+                     CHOICE_MIN_VISIBLE * CHOICE_SEG_W
+                         + (CHOICE_MIN_VISIBLE - 1) * CHOICE_SEG_GAP);
+    }
+
+    return ChoiceLayoutWith(item, item->draw_value_x, text_w);
+}
+
+static choice_layout_t WideChoiceLayout(const mn_item_t *item, int box_x,
+                                        int box_w)
+{
+    const int text_w = MAX(0, box_w - 2 * CHOICE_ARROW_HIT_W);
+
+    return ChoiceLayoutWith(item, box_x, text_w);
 }
 
 static const char *ChoiceText(const mn_item_t *item, int value)
@@ -698,111 +723,62 @@ static int ChoiceStep(const mn_item_t *item, boolean right)
 }
 
 // Value-column element under the mouse x.
-static mn_item_part_t ChoicePartAt(const mn_item_t *item, int mouse_x, int mouse_y)
+static mn_item_part_t ChoicePartInLayout(const choice_layout_t *l,
+                                         int mouse_x)
 {
-    const choice_layout_t l = ChoiceLayout(item);
-    const int rel_x = mouse_x - video.deltaw - l.x;
-    const int arrow_w = CHOICE_ARROW_BG_W + CHOICE_PADDING;
-    const int right_x = arrow_w + l.text_w + CHOICE_PADDING;
+    const int rel_x = mouse_x - video.deltaw - l->x;
 
-    if (rel_x >= 0 && rel_x < arrow_w)
+    if (rel_x < 0 || rel_x >= l->text_w + 2 * CHOICE_ARROW_HIT_W)
+    {
+        return MN_PART_NONE;
+    }
+
+    if (rel_x < CHOICE_ARROW_HIT_W)
     {
         return MN_PART_CHOICE_LEFT;
     }
 
-    if (rel_x >= right_x && rel_x < right_x + arrow_w)
-    {
-        return MN_PART_CHOICE_RIGHT;
-    }
-
-    if (rel_x >= arrow_w && rel_x < right_x)
+    if (rel_x < CHOICE_ARROW_HIT_W + l->text_w)
     {
         return MN_PART_CHOICE_TEXT;
     }
 
-    return MN_PART_NONE;
+    return MN_PART_CHOICE_RIGHT;
 }
 
-// Returns the arrow under the mouse (0 for left, 1 for right), or -1.
-static int ChoiceArrowAt(const mn_item_t *item, int mouse_x)
+static mn_item_part_t ChoicePartAt(const mn_item_t *item, int mouse_x, int mouse_y)
 {
-    const mn_item_part_t part = ChoicePartAt(item, mouse_x, 0);
+    const choice_layout_t l = ChoiceLayout(item);
 
-    if (part == MN_PART_CHOICE_LEFT)
-    {
-        return 0;
-    }
-
-    if (part == MN_PART_CHOICE_RIGHT)
-    {
-        return 1;
-    }
-
-    return -1;
+    return ChoicePartInLayout(&l, mouse_x);
 }
 
 static void ChoiceDrawText(const mn_item_t *item, const choice_layout_t *l,
                            int y, const char *text, byte *cr)
 {
     char buffer[256];
-
     M_snprintf(buffer, sizeof(buffer), "%s", text);
+    MN_TruncateText(buffer, l->text_w);
 
-    if (!(item->flags & MN_ITEM_TWO_LINES))
-    {
-        MN_TruncateText(buffer, l->text_w);
-        const int single_y = lroundf((item->height - MN_PAD - mn_fnt_h) * 0.5f);
-        y += MAX(0, single_y);
-        MN_DrawStringCR(
-            l->text_x + (l->text_w - MN_GetPixelWidth(buffer)) / 2, y,
-            xlat[CR_GREEN].table, cr, buffer);
-        return;
-    }
-
-    const int num_lines = MN_WrapText(buffer, l->text_w);
-    const int draw_lines = MIN(num_lines, 2);
-    int start = 0;
-
-    const int multiple_y =
-        lroundf((item->height - MN_PAD - draw_lines * mn_fnt_h) * 0.5f);
-    y += MAX(0, multiple_y);
-
-    for (int i = 0; i < draw_lines && buffer[start]; ++i)
-    {
-        int end = start;
-
-        while (buffer[end] && buffer[end] != '\n')
-        {
-            end++;
-        }
-
-        const char saved = buffer[end];
-        buffer[end] = '\0';
-        MN_TruncateText(buffer + start, l->text_w);
-        MN_DrawStringCR(
-            l->text_x + (l->text_w - MN_GetPixelWidth(buffer + start)) / 2, y,
-            xlat[CR_GREEN].table, cr, buffer + start);
-        buffer[end] = saved;
-
-        if (!saved)
-        {
-            break;
-        }
-
-        y += MN_SPC;
-        start = end + 1;
-    }
+    const int single_y = lroundf((item->height - MN_PAD - mn_fnt_h) * 0.5f);
+    y += MAX(0, single_y);
+    MN_DrawStringCR(
+        l->text_x + (l->text_w - MN_GetPixelWidth(buffer)) / 2, y,
+        xlat[CR_GREEN].table, cr, buffer);
 }
 
 static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
-                            int bg_x, int arrow_y, int part,
-                            mn_arrow_dir_t dir, const char *glyph)
+                            int bg_x, int bg_y, int bg_h, int arrow_y,
+                            int part, mn_arrow_dir_t dir, const char *glyph,
+                            boolean shade_bg)
 {
     const boolean mouse_pressed = (ctx->press_part == part);
     const boolean key_pressed = (item->press_arrow == dir);
 
-    V_ShadeRect(video.deltaw + bg_x + 1, ctx->y, CHOICE_ARROW_BG_W - 2,
-                item->height, 90);
+    if (shade_bg)
+    {
+        V_ShadeRect(video.deltaw + bg_x, bg_y, CHOICE_ARROW_BG_W - 2, bg_h, 90);
+    }
 
     const int arrow_x = bg_x + (CHOICE_ARROW_BG_W - 5) / 2;
 
@@ -819,6 +795,29 @@ static void ChoiceDrawArrow(const mn_item_t *item, const mn_draw_ctx_t *ctx,
     }
 }
 
+static void ChoiceDrawSegments(const choice_layout_t *l, int value, int bar_y,
+                               const mn_draw_ctx_t *ctx)
+{
+    const byte active_color = mn_light_gray;
+    int seg_x = l->bar_x;
+
+    if (l->visible <= 1)
+    {
+        return;
+    }
+
+    for (int i = 0; i < l->visible; ++i)
+    {
+        const boolean current = (l->min + i == value);
+        const byte seg_color =
+            ctx->disabled ? mn_darker_gray
+                          : (current ? active_color : mn_dark_gray);
+
+        V_FillRect(seg_x + video.deltaw, bar_y, l->seg_w, 1, seg_color);
+        seg_x += l->seg_w + CHOICE_SEG_GAP;
+    }
+}
+
 static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
 {
     const int value = OptionValue(item);
@@ -827,33 +826,16 @@ static void ChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const int arrow_y = y + lroundf((item->height - mn_fnt_h) * 0.5f);
     byte *cr = ValueColor(ctx, MN_PART_CHOICE_TEXT);
 
-    ChoiceDrawArrow(item, ctx, l.x, arrow_y, MN_PART_CHOICE_LEFT,
-                    MN_ARROW_LEFT, "<");
+    ChoiceDrawArrow(item, ctx, l.x, y, item->height, arrow_y,
+                    MN_PART_CHOICE_LEFT, MN_ARROW_LEFT, "<", true);
 
     ChoiceDrawText(item, &l, y, ChoiceText(item, value), cr);
 
-    const byte active_color = mn_light_gray;
-    const int bar_y = y + item->height - 2;
-    int seg_x = l.bar_x;
+    ChoiceDrawSegments(&l, value, y + item->height - 2, ctx);
 
-    if (l.visible > 1)
-    {
-        for (int i = 0; i < l.visible; ++i)
-        {
-            const boolean current = (l.min + i == value);
-            const byte seg_color =
-                ctx->disabled ? mn_darker_gray
-                              : (current ? active_color : mn_dark_gray);
-
-            const int seg_w = l.seg_w + (i < l.seg_extra ? 1 : 0);
-
-            V_FillRect(seg_x + video.deltaw, bar_y, seg_w, 1, seg_color);
-            seg_x += seg_w + l.gap;
-        }
-    }
-
-    ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + 2 * CHOICE_PADDING,
-                    arrow_y, MN_PART_CHOICE_RIGHT, MN_ARROW_RIGHT, ">");
+    ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + CHOICE_PADDING, y,
+                    item->height, arrow_y, MN_PART_CHOICE_RIGHT, MN_ARROW_RIGHT,
+                    ">", true);
 }
 
 static void ChoiceDrawCrosshair(const mn_item_t *item, const mn_draw_ctx_t *ctx)
@@ -871,6 +853,58 @@ static void ChoiceDrawCrosshair(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     V_DrawPatchTranslated(x, y, patch, xlat[hud_crosshair_color].table);
 }
 
+static mn_item_part_t WideChoicePartAt(const mn_item_t *item, int mouse_x,
+                                       int mouse_y)
+{
+    const mn_menu_t *menu = MN_ContainerCurrentMenu();
+    const mn_page_t *page = &menu->pages[menu->page];
+    const int top = menu->viewport.y + item->rect.y - page->scroll;
+    const int offset = WideValueOffset();
+    const int box_x = menu->viewport.x + offset;
+    const int box_w = menu->viewport.w - offset;
+    const int rel_x = mouse_x - video.deltaw;
+
+    if (mouse_y < top + MN_SPC_ITEM || rel_x < box_x || rel_x >= box_x + box_w)
+    {
+        return MN_PART_LABEL;
+    }
+
+    const choice_layout_t l = WideChoiceLayout(item, box_x, box_w);
+    const mn_item_part_t part = ChoicePartInLayout(&l, mouse_x);
+
+    return part == MN_PART_NONE ? MN_PART_LABEL : part;
+}
+
+static void WideChoiceDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
+{
+    const int value = OptionValue(item);
+    const int offset = WideValueOffset();
+    const int box_x = ctx->x + offset;
+    const int box_w = MAX(0, ctx->w - offset);
+    const int row_y = ctx->y + MN_SPC_ITEM;
+    const choice_layout_t l = WideChoiceLayout(item, box_x, box_w);
+    const int text_y = row_y + lroundf((MN_SPC_ITEM - mn_fnt_h) * 0.5f);
+    byte *cr = ValueColor(ctx, MN_PART_CHOICE_TEXT);
+
+    V_ShadeRect(video.deltaw + box_x, row_y, box_w, MN_SPC_ITEM, 90);
+
+    ChoiceDrawArrow(item, ctx, l.x, row_y, MN_SPC_ITEM, text_y,
+                    MN_PART_CHOICE_LEFT, MN_ARROW_LEFT, "<", false);
+
+    char buffer[256];
+
+    M_snprintf(buffer, sizeof(buffer), "%s", ChoiceText(item, value));
+    MN_TruncateText(buffer, l.text_w);
+    MN_DrawStringCR(l.text_x + (l.text_w - MN_GetPixelWidth(buffer)) / 2,
+                    text_y, xlat[CR_GREEN].table, cr, buffer);
+
+    ChoiceDrawSegments(&l, value, row_y + MN_SPC_ITEM - 2, ctx);
+
+    ChoiceDrawArrow(item, ctx, l.text_x + l.text_w + CHOICE_PADDING, row_y,
+                    MN_SPC_ITEM, text_y, MN_PART_CHOICE_RIGHT, MN_ARROW_RIGHT,
+                    ">", false);
+}
+
 static boolean ChoiceRespond(mn_item_t *item, menu_action_t action, int ch)
 {
     if (!(action & (MENU_LEFT | MENU_RIGHT)))
@@ -884,17 +918,24 @@ static boolean ChoiceRespond(mn_item_t *item, menu_action_t action, int ch)
 
 static boolean ChoiceClick(mn_item_t *item, int mouse_x, int mouse_y)
 {
-    const int arrow = ChoiceArrowAt(item, mouse_x);
-
-    if (arrow < 0)
+    if (!item->ops || !item->ops->part_at)
     {
         return false;
     }
 
-    item->press_arrow = arrow ? MN_ARROW_RIGHT : MN_ARROW_LEFT;
-    item->press_part = arrow ? MN_PART_CHOICE_RIGHT : MN_PART_CHOICE_LEFT;
+    const mn_item_part_t part = item->ops->part_at(item, mouse_x, mouse_y);
 
-    OptionSetValue(item, ChoiceStep(item, arrow == 1));
+    if (part != MN_PART_CHOICE_LEFT && part != MN_PART_CHOICE_RIGHT)
+    {
+        return false;
+    }
+
+    const boolean right = (part == MN_PART_CHOICE_RIGHT);
+
+    item->press_arrow = right ? MN_ARROW_RIGHT : MN_ARROW_LEFT;
+    item->press_part = part;
+
+    OptionSetValue(item, ChoiceStep(item, right));
     return true;
 }
 
@@ -949,7 +990,7 @@ static mn_item_part_t SliderPartAt(const mn_item_t *item, int mouse_x, int mouse
     return MN_PART_NONE;
 }
 
-static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
+static void OptionSliderSetFromMouse(mn_item_t *item, float mouse_x)
 {
     const int size = SliderSize(item);
     const int bar_x = item->draw_value_x + SLIDER_PATCH_W;
@@ -965,7 +1006,8 @@ static void OptionSliderSetFromMouse(mn_item_t *item, int mouse_x)
 
     // Clamp so the slider keeps following the mouse outside the bar and
     // dragging past either end reaches the extreme value.
-    const int rel = CLAMP(mouse_x - video.deltaw - bar_x, 0, bar_w);
+    const double rel = CLAMP((double)mouse_x - video.deltaw - bar_x, 0.0,
+                             (double)bar_w);
 
     double value = min + rel * (max - min) / bar_w;
 
@@ -1055,8 +1097,6 @@ static void DrawThermo(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     const double min = is_float ? ItemMinF(item) : ItemMin(item);
     const double max = is_float ? ItemMaxF(item) : ItemMax(item);
     byte *cr = ctx->disabled ? cr_dark
-               : (ctx->press_part == MN_PART_SLIDER_BAR)
-                   ? xlat[CR_GRAY].table
                : (ctx->selected || ctx->active
                   || ctx->hover_part == MN_PART_SLIDER_BAR)
                    ? xlat[CR_BRIGHT].table
@@ -1207,11 +1247,10 @@ static void ActionDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
     
     y += lroundf((item->height - mn_fnt_h) * 0.5f);
 
-    byte *cr = ctx->disabled                        ? cr_dark
-               : (ctx->press_part == MN_PART_LABEL)  ? xlat[CR_GRAY].table
+    byte *cr = ctx->disabled                           ? cr_dark
                : (ctx->selected
                   || ctx->hover_part == MN_PART_LABEL) ? xlat[CR_BRIGHT].table
-                                                        : xlat[CR_NONE].table;
+                                                       : xlat[CR_NONE].table;
 
     MN_DrawStringCR(x, y, cr, NULL, " . . .");
 }
@@ -1229,6 +1268,99 @@ static boolean ActionRespond(mn_item_t *item, menu_action_t action, int ch)
     }
 
     return false;
+}
+
+//---------------------------------------------------------------------------
+// Wide Button Item
+//---------------------------------------------------------------------------
+
+static mn_item_part_t WideButtonPartAt(const mn_item_t *item, int mouse_x,
+                                       int mouse_y)
+{
+    const mn_menu_t *menu = MN_ContainerCurrentMenu();
+    const mn_page_t *page = &menu->pages[menu->page];
+    const int top = menu->viewport.y + item->rect.y - page->scroll;
+
+    if (mouse_y < top + MN_SPC_ITEM)
+    {
+        return MN_PART_LABEL;
+    }
+
+    const int value_x = menu->viewport.x + WideValueOffset();
+
+    if (mouse_x - video.deltaw < value_x)
+    {
+        return MN_PART_LABEL;
+    }
+
+    return MN_PART_VALUE;
+}
+
+static void WideButtonDraw(const mn_item_t *item, const mn_draw_ctx_t *ctx)
+{
+    const int value_y = ctx->y + MN_SPC_ITEM;
+    const int offset = WideValueOffset();
+    const int value_w = ctx->w - offset;
+    const int value_x = ctx->x + offset;
+
+    V_ShadeRect(video.deltaw + value_x, value_y, value_w, MN_SPC_ITEM, 90);
+
+    const char *text = item->text ? item->text : item->label;
+
+    if (text)
+    {
+        const patch_t *patch = V_CachePatchNum(
+            W_CheckNumForLongName("ui/menu/pop_up.png"), PU_CACHE);
+        const int icon_w = SHORT(patch->width);
+
+        char buffer[256];
+
+        M_snprintf(buffer, sizeof(buffer), "%s", text);
+
+        const int text_w = value_w - icon_w - 4 * MN_PAD;
+        MN_TruncateText(buffer, text_w);
+
+        byte *cr = ctx->disabled ? cr_dark
+                   : (ctx->active || ctx->press_part == MN_PART_VALUE)
+                       ? xlat[CR_GRAY].table
+                   : (ctx->selected || ctx->hover_part == MN_PART_VALUE)
+                       ? xlat[CR_BRIGHT].table
+                       : NULL;
+
+        const int x =
+            value_x + 2 * MN_PAD + (text_w - MN_GetPixelWidth(buffer)) / 2;
+        const int y = value_y + lroundf((MN_SPC_ITEM - mn_fnt_h) * 0.5f);
+
+        MN_DrawStringCR(x, y, xlat[CR_GREEN].table, cr, buffer);
+
+        const int icon_x = ctx->x + ctx->w - icon_w - 2 * MN_PAD;
+        const int icon_y =
+            value_y + lroundf((MN_SPC_ITEM - SHORT(patch->height)) * 0.5f);
+
+        V_DrawPatchTranslatedTwice(icon_x, icon_y, patch,
+                                   xlat[CR_GREEN].table, cr);
+    }
+}
+
+static boolean WideButtonRespond(mn_item_t *item, menu_action_t action, int ch)
+{
+    if (!(action & MENU_ENTER))
+    {
+        return false;
+    }
+
+    if (item->get_selection)
+    {
+        item->get_selection(item);
+    }
+
+    if (item->action)
+    {
+        item->action();
+    }
+
+    MN_ContainerEndEdit();
+    return true;
 }
 
 //---------------------------------------------------------------------------
@@ -1469,11 +1601,17 @@ static const mn_item_ops_t number_ops = {NumberDraw, NumberRespond};
 static const mn_item_ops_t choice_ops = {ChoiceDrawCrosshair, ChoiceRespond,
                                          .click = ChoiceClick,
                                          .part_at = ChoicePartAt};
+static const mn_item_ops_t wide_choice_ops = {WideChoiceDraw, ChoiceRespond,
+                                              .click = ChoiceClick,
+                                              .part_at = WideChoicePartAt};
 static const mn_item_ops_t slider_ops = {SliderDraw, SliderRespond,
                                          .drag = OptionSliderSetFromMouse,
                                          .click = SliderClick,
                                          .part_at = SliderPartAt};
 static const mn_item_ops_t action_ops = {ActionDraw, ActionRespond};
+static const mn_item_ops_t wide_button_ops = {WideButtonDraw,
+                                              WideButtonRespond,
+                                              .part_at = WideButtonPartAt};
 static const mn_item_ops_t input_ops = {InputDraw, InputRespond,
                                         .click = InputClick,
                                         .part_at = InputPartAt};
@@ -1488,6 +1626,7 @@ static void BindItem(mn_item_t *item)
     item->gather_count = 0;
     item->gather[0] = '\0';
     item->action_pending = false;
+    item->text = item->label;
 
     switch (item->type)
     {
@@ -1503,12 +1642,18 @@ static void BindItem(mn_item_t *item)
         case ItemType_Choice:
             item->ops = &choice_ops;
             break;
+        case ItemType_WideChoice:
+            item->ops = &wide_choice_ops;
+            break;
         case ItemType_Slider:
             item->ops = &slider_ops;
             break;
         case ItemType_Action:
         case ItemType_SubMenu:
             item->ops = &action_ops;
+            break;
+        case ItemType_WideButton:
+            item->ops = &wide_button_ops;
             break;
         case ItemType_Input:
             item->ops = &input_ops;
@@ -1534,6 +1679,11 @@ static void BindItem(mn_item_t *item)
     if (item->get_choices)
     {
         item->get_choices(item);
+    }
+
+    if (item->get_selection)
+    {
+        item->get_selection(item);
     }
 }
 
@@ -1836,18 +1986,13 @@ void MN_OptionsRestartMusic(void)
     S_RestartMusic();
 }
 
-void MN_GetMidiPlayerStrings(mn_item_t *item)
+void MN_GetMidiPlayerLabel(mn_item_t *item)
 {
-    item->choices = I_DeviceList();
-    item->num_choices = array_size(item->choices);
-}
-
-void MN_OptionsSetMidiPlayer(void)
-{
-    S_StopMusic();
-    I_SetMidiPlayer();
-    S_SetMusicVolume(snd_MusicVolume);
-    S_RestartMusic();
+    static char midi_player[128];
+    M_snprintf(midi_player, sizeof(midi_player), "%s",
+               I_GetMidiPlayer());
+    MN_TruncateText(midi_player, 250);
+    item->text = midi_player;
 }
 
 void MN_OptionsEqualizerPreset(void)
@@ -2061,92 +2206,18 @@ void MN_DrawGyroPage(const mn_menu_t *menu, const mn_page_t *page)
     DrawGyroCalibration();
 }
 
-char slot_labels[NUM_WS_SLOTS * NUM_WS_WEAPS][WS_BUF_SIZE];
-
-void MN_OptionsUpdateWeaponSlotLabels(void)
-{
-    const char *keys[NUM_WS_SLOTS];
-
-    switch (WS_Selection())
-    {
-        case WS_SELECT_DPAD:
-            keys[0] = M_GetPlatformName(GAMEPAD_DPAD_UP);
-            keys[1] = M_GetPlatformName(GAMEPAD_DPAD_DOWN);
-            keys[2] = M_GetPlatformName(GAMEPAD_DPAD_LEFT);
-            keys[3] = M_GetPlatformName(GAMEPAD_DPAD_RIGHT);
-            break;
-
-        case WS_SELECT_FACE_BUTTONS:
-            keys[0] = M_GetPlatformName(GAMEPAD_NORTH);
-            keys[1] = M_GetPlatformName(GAMEPAD_SOUTH);
-            keys[2] = M_GetPlatformName(GAMEPAD_WEST);
-            keys[3] = M_GetPlatformName(GAMEPAD_EAST);
-            break;
-
-        default: // WS_SELECT_1234
-            keys[0] = "1-Key";
-            keys[1] = "2-Key";
-            keys[2] = "3-Key";
-            keys[3] = "4-Key";
-            break;
-    }
-
-    const char *pos[NUM_WS_WEAPS] = {"1st", "2nd", "3rd"};
-    int num = 0;
-
-    for (int i = 0; i < NUM_WS_SLOTS; i++)
-    {
-        M_snprintf(slot_labels[num++], WS_BUF_SIZE, "%s %s", keys[i], pos[0]);
-
-        for (int j = 1; j < NUM_WS_WEAPS; j++)
-        {
-            M_snprintf(slot_labels[num++], WS_BUF_SIZE, "%s", pos[j]);
-        }
-    }
-}
-
-static void UpdateWeaponSlotItems(void)
-{
-    const boolean condition = !WS_Enabled();
-
-    MN_DisableItem(condition, "weapon_slots_selection",
-        "weapon_slots_1_1", "weapon_slots_1_2", "weapon_slots_1_3",
-        "weapon_slots_2_1", "weapon_slots_2_2", "weapon_slots_2_3",
-        "weapon_slots_3_1", "weapon_slots_3_2", "weapon_slots_3_3",
-        "weapon_slots_4_1", "weapon_slots_4_2", "weapon_slots_4_3");
-}
-
-void MN_OptionsUpdateWeaponSlotActivation(void)
-{
-    WS_Reset();
-    UpdateWeaponSlotItems();
-}
-
-void MN_OptionsUpdateWeaponSlotSelection(void)
-{
-    WS_UpdateSelection();
-    WS_Reset();
-    MN_OptionsUpdateWeaponSlotLabels();
-}
-
-void MN_OptionsUpdateWeaponSlots(void)
-{
-    WS_UpdateSlots();
-    WS_Reset();
-}
-
 void MN_GetWeaponSlotStrings(mn_item_t *item)
 {
     static const char *vanilla_doom_strings[] = {
-        "--", "Chainsaw/Fist", "Pistol", "Shotgun", "Chaingun",
+        "None", "Chainsaw/Fist", "Pistol", "Shotgun", "Chaingun",
         "Rocket", "Plasma", "BFG", "Chainsaw/Fist", "Shotgun"
     };
     static const char *vanilla_doom2_strings[] = {
-        "--", "Chainsaw/Fist", "Pistol", "SSG/Shotgun", "Chaingun",
+        "None", "Chainsaw/Fist", "Pistol", "SSG/Shotgun", "Chaingun",
         "Rocket", "Plasma", "BFG", "Chainsaw/Fist", "SSG/Shotgun"
     };
     static const char *full_doom2_strings[] = {
-        "--", "Fist", "Pistol", "Shotgun", "Chaingun",
+        "None", "Fist", "Pistol", "Shotgun", "Chaingun",
         "Rocket", "Plasma", "BFG", "Chainsaw", "SSG"
     };
 
@@ -2163,7 +2234,6 @@ void MN_GetWeaponSlotStrings(mn_item_t *item)
 
 void MN_OptionsUpdateAllGamepadItems(void)
 {
-    MN_OptionsUpdateWeaponSlotSelection();
     UpdateGamepadItems();
     UpdateGyroItems();
 }
@@ -2262,11 +2332,8 @@ void MN_OptionsInit(void)
     UpdateGyroItems();
     MN_OptionsUpdateCrosshairItems();
     MN_OptionsInitFreeLook();
-    MN_OptionsUpdateWeaponSlotLabels();
     MN_OptionsResetHudLayout();
     MN_OptionsUpdateStatsFormatItem();
-    UpdateWeaponSlotItems();
-    MN_MultiplayerInit();
     MN_UpdateBackKeyString();
 
     MN_SetHUFontKerning();
@@ -2278,6 +2345,11 @@ void MN_OptionsInit(void)
     mn_darker_gray = V_GetNearestColor(PAL_GLOBAL, 32, 32, 32);
 
     resolution_scale = I_GetResolutionScaleIndex();
+
+    MN_CSMenuInit();
+    MN_MultiplayerInit();
+    MN_LevelTableInit();
+    MN_MidiPlayerInit();
 }
 
 //---------------------------------------------------------------------------
@@ -2286,13 +2358,13 @@ void MN_OptionsInit(void)
 
 void MN_BindOptionsVariables(void)
 {
-    BIND_NUM_MENU(resolution_scale, 0, UL);
-    BIND_NUM_MENU(freelook_mode, FREELOOK_OFF, FREELOOK_DIRECT_AIM);
-    BIND_NUM_MENU(hud_layout, 0, UL);
-    BIND_NUM_MENU(hud_screenblocks, 3, 10);
-    BIND_NUM_MENU(fpslimit_idx, 0, UL);
-    BIND_NUM_MENU(fpstarget_idx, 0, UL);
-    BIND_NUM_MENU(window_size_idx, 0, UL);
+    BIND_NUM_MENU(resolution_scale, 0, 0, UL);
+    BIND_NUM_MENU(freelook_mode, FREELOOK_OFF, FREELOOK_OFF, FREELOOK_DIRECT_AIM);
+    BIND_NUM_MENU(hud_layout, 0, 0, UL);
+    BIND_NUM_MENU(hud_screenblocks, 10, 3, 10);
+    BIND_NUM_MENU(fpslimit_idx, 0, 0, UL);
+    BIND_NUM_MENU(fpstarget_idx, 0, 0, UL);
+    BIND_NUM_MENU(window_size_idx, 0, 0, UL);
 
     BIND_BOOL(menu_pause_demos, false,
         "Pause demo loop while menu is open");

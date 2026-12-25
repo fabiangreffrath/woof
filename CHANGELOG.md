@@ -53,6 +53,7 @@
   - Implemented transposed rendering for improved rendering performance in general.
   - Optimized rendering of sprites near the camera.
   - Improved culling of sprites above and below the view (thanks to @JNechaevsky and @pvictress).
+  - Implemented voxel mipmapping: better performance with minor fidelity loss.
   - Added "Cylindrical" sky projection as a third option besides "Vanilla" and "Linear" (from Nugget Doom).
 
 * **Multiplayer:**
@@ -61,6 +62,7 @@
 
 * **Input:**
   - Added community database of SDL controller mappings (gamecontrollerdb.txt).
+  - The "Weapon Slots" feature is now called "Weapon Groups" and has been streamlined. The hardcoded activation and selection methods have been replaced with simple weapon group bindings that can be assigned freely.
 
 ## Bug Fixes
 
@@ -87,6 +89,7 @@
 * The `Enemies` > `Helper Dogs` menu option now works again.
 * Fixed data corruption when using WINUM font in SBARDEF.
 * Fixed `DOSY` BEX string missing from DeHackEd parser.
+* Fix vanilla demo desync on sectors with Boom sector types
 
 ## Miscellaneous
 

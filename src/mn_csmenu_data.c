@@ -21,14 +21,17 @@ static const char *skill_strings[] = {
 };
 
 static mn_item_t csmenu_items[] = {
-    {.label = "Skill Level",
+    {.label = "Skill",
      .cfg = "csmenu_skill",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .choices = skill_strings,
      .num_choices = arrlen(skill_strings),
-     .choice_size = MN_CHOICE_SIZE + 6,
-     .offset = 6 * 8,
      .action = MN_CSmenuSelectSkillLevel},
+    {.label = "Level Select",
+     .type = ItemType_WideButton,
+     .get_selection = MN_CSMenuGetLevelLabel,
+     .reset = MN_CSmenuResetLevel,
+     .action = MN_CSMenuSelectLevel},
     MN_TOGGLE("Half damage", "csmenu.halfplayerdamage", NULL),
     MN_TOGGLE("Double ammo", "csmenu.doubleammo", NULL),
     MN_TOGGLE("Fast monsters", "csmenu.fastparm", NULL),
@@ -48,7 +51,7 @@ static mn_page_t csmenu_pages[] = {
 };
 
 mn_menu_t csmenu_menu = {
-    .title_text = "",
+    .title_text = "Custom Skill",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W,
     .layout = {.max_width = MN_PX(260),

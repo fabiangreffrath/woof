@@ -108,13 +108,14 @@ static const char *I_MP3_MusicFormat(void)
 
 stream_module_t stream_mp3_module =
 {
-    I_MP3_InitStream,
-    I_MP3_OpenStream,
-    I_MP3_FillStream,
-    I_MP3_PlayStream,
-    I_MP3_CloseStream,
-    I_MP3_ShutdownStream,
-    I_MP3_DeviceList,
-    I_MP3_BindVariables,
-    I_MP3_MusicFormat,
+    .module_name      = "minimp3",
+    .I_InitStream     = I_MP3_InitStream,
+    .I_OpenStream     = I_MP3_OpenStream,
+    .I_FillStream     = I_MP3_FillStream,
+    .I_PlayStream     = I_MP3_PlayStream,
+    .I_CloseStream    = I_MP3_CloseStream,
+    .I_ShutdownStream = I_MP3_ShutdownStream,
+    .I_DeviceList     = I_MP3_DeviceList,
+    .I_BindVariables  = I_MP3_BindVariables,
+    .I_MusicFormat    = I_MP3_MusicFormat,
 };

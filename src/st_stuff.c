@@ -1242,7 +1242,7 @@ static void UpdateString(sbarelem_t *elem)
     switch (string->type)
     {
         case sbstr_maptitle:
-            string->line.string = G_GetLevelTitle();
+            string->line.string = G_GetGameLevelTitle();
             break;
         case sbstr_label:
             if (gamemapinfo && gamemapinfo->label)

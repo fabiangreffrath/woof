@@ -31,11 +31,13 @@
 #include "mn_container.h"
 #include "mn_defs.h"
 #include "mn_options.h"
+#include "mn_midiplayer.h"
 #include "nw_defs.h"
 #include "r_data.h"
 #include "r_draw.h"
 #include "r_plane.h"
 #include "r_sky.h"
+#include "ws_stuff.h"
 
 #define MN_INPUT(lbl, id, grp) \
     {.label = (lbl),           \
@@ -61,17 +63,6 @@
      .get_choices = (getstrs),                          \
      .choice_size = MN_CHOICE_SIZE,                     \
      .action = (act),                                   \
-     .description = (desc)}
-
-#define MN_CHOICE_ACT_DEFER(lbl, key, strs, act, desc) \
-    {.label = (lbl),                                   \
-     .cfg = (key),                                     \
-     .type = ItemType_Choice,                          \
-     .choices = (strs),                                \
-     .num_choices = arrlen(strs),                      \
-     .choice_size = MN_CHOICE_SIZE,                    \
-     .action = (act),                                  \
-     .flags = MN_ITEM_DEFER_ACTION,                    \
      .description = (desc)}
 
 #define MN_SLIDER_INTERNAL(label_, cfg_, get_choices_, choices_, num_choices_, \
@@ -219,6 +210,9 @@ static mn_item_t video_graphics_items[] = {
         "Cylindrical: Panoramic cylindrical mapping."),
     MN_TITLE("Add-ons"),
     MN_TOGGLE("Voxels", "voxels_rendering", NULL),
+    MN_TOGGLE("Voxel Mipmapping", "voxel_mipmapping",
+        "Voxel Mipmapping\n\nUse mipmaps for distant voxel models.\n\n"
+        "Improves performance with minor fidelity loss."),
 };
 
 static const char *sound_module_strings[] = {
@@ -252,17 +246,13 @@ static mn_item_t audio_general_items[] = {
     MN_CHOICE_ACT("Extra Soundtrack", "extra_music", extra_music_strings,
                   MN_OptionsRestartMusic, NULL),
     {.label = "MIDI Player",
-     .cfg = "midi_player_menu",
-     .type = ItemType_Choice,
-     .get_choices = MN_GetMidiPlayerStrings,
-     .choice_size = MN_CHOICE_SIZE + 7,
-     .offset = 7 * 8,
-     .action = MN_OptionsSetMidiPlayer,
-     .flags = MN_ITEM_DEFER_ACTION | MN_ITEM_TWO_LINES},
+     .type = ItemType_WideButton,
+     .get_selection = MN_GetMidiPlayerLabel,
+     .reset = MN_MidiPlayerReset,
+     .action = MN_MidiPlayerOpen},
 };
 
 static const char *resampler_strings[] = {"Nearest", "Linear", "Spline"};
-static const char *native_midi_reset_strings[] = {"No SysEx", "GM", "GS", "XG"};
 
 static mn_item_t audio_advanced_items[] = {
     MN_TITLE("Sound"),
@@ -294,11 +284,6 @@ static mn_item_t audio_advanced_items[] = {
     MN_SLIDER_ACT_SUFFIX(
         "  OPL3 Gain", "opl_gain", MN_OptionsUpdateMusicVolume, "dB",
         "OPL3 Gain\n\nAdjusts OPL3 FM synthesis volume in decibels."),
-    MN_CHOICE_ACT_DEFER(
-        "MIDI Reset Type", "midi_reset_type", native_midi_reset_strings,
-        MN_OptionsSetMidiPlayer,
-        "MIDI Reset Type\n\nNo SysEx: No reset sent.\n\n"
-        "GM: General MIDI reset.\n\nGS: Roland GS reset.\n\nXG: Yamaha XG reset."),
 };
 
 static mn_page_t video_pages[] = {
@@ -363,6 +348,11 @@ static mn_item_t input_bindings_weapon_items[] = {
     MN_INPUT("SSG", input_weapon9, m_scrn),
     MN_INPUT("Best", input_weapontoggle, m_scrn),
     MN_INPUT("Last", input_lastweapon, m_scrn),
+    MN_TITLE("Weapon Groups"),
+    MN_INPUT("Group 1", input_weapon_group1, m_scrn),
+    MN_INPUT("Group 2", input_weapon_group2, m_scrn),
+    MN_INPUT("Group 3", input_weapon_group3, m_scrn),
+    MN_INPUT("Group 4", input_weapon_group4, m_scrn),
 };
 
 static mn_item_t input_bindings_misc_items[] = {
@@ -497,10 +487,8 @@ static const char *layout_strings[] = {
 static mn_item_t gamepad_items[] = {
     {.label = "Device",
      .cfg = "joy_device",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .get_choices = MN_GetGamepadDeviceStrings,
-     .choice_size = MN_CHOICE_SIZE + 4,
-     .offset = 4 * 8,
      .action = MN_OptionsUpdateGamepadDevice,
      .description = "Device\n\nSelects the active gamepad device."},
     MN_CHOICE_ACT(
@@ -599,50 +587,31 @@ static mn_item_t gyro_items[] = {
         "Gyro Smoothing\n\nAverages input under this threshold to reduce jitter."),
 };
 
-#define MN_WEAPON_SLOT(i, key)               \
-    {.label = slot_labels[i],                \
+#define MN_WEAPON_SLOT(slot_label, key)      \
+    {.label = (slot_label),                  \
      .cfg = (key),                           \
      .type = ItemType_Choice,                \
      .get_choices = MN_GetWeaponSlotStrings, \
-     .choice_size = MN_CHOICE_SIZE,          \
-     .action = MN_OptionsUpdateWeaponSlots}
+     .choice_size = 12,                      \
+     .action = WS_Init}
 
-static const char *weapon_slots_activation_strings[] = {
-    "Off", "Hold \"Last\"", "Always On"
-};
-static const char *weapon_slots_selection_strings[] = {
-    "D-Pad", "Face Buttons", "1-4 Keys"
-};
-
-static mn_item_t slots_items[] = {
-    MN_CHOICE_ACT(
-        "Enable Slots", "weapon_slots_activation",
-        weapon_slots_activation_strings, MN_OptionsUpdateWeaponSlotActivation,
-        "Enable Slots\n\nOff: Weapon slots disabled.\n\n"
-        "Hold \"Last\": Activate by holding Last Weapon key.\n\n"
-        "Always On: Slots always active."),
-    MN_CHOICE_ACT(
-        "Select Slots", "weapon_slots_selection",
-        weapon_slots_selection_strings, MN_OptionsUpdateWeaponSlotSelection,
-        "Select Slots\n\nD-Pad: Use D-Pad for slot selection.\n\n"
-        "Face Buttons: Use face buttons.\n\n"
-        "1-4 Keys: Use number keys 1-4."),
-    MN_TITLE("Group 1"),
-    MN_WEAPON_SLOT(0, "weapon_slots_1_1"),
-    MN_WEAPON_SLOT(1, "weapon_slots_1_2"),
-    MN_WEAPON_SLOT(2, "weapon_slots_1_3"),
-    MN_TITLE("Group 2"),
-    MN_WEAPON_SLOT(3, "weapon_slots_2_1"),
-    MN_WEAPON_SLOT(4, "weapon_slots_2_2"),
-    MN_WEAPON_SLOT(5, "weapon_slots_2_3"),
-    MN_TITLE("Group 3"),
-    MN_WEAPON_SLOT(6, "weapon_slots_3_1"),
-    MN_WEAPON_SLOT(7, "weapon_slots_3_2"),
-    MN_WEAPON_SLOT(8, "weapon_slots_3_3"),
-    MN_TITLE("Group 4"),
-    MN_WEAPON_SLOT(9, "weapon_slots_4_1"),
-    MN_WEAPON_SLOT(10, "weapon_slots_4_2"),
-    MN_WEAPON_SLOT(11, "weapon_slots_4_3"),
+static mn_item_t weapon_groups_items[] = {
+    MN_TITLE("Weapon Group 1"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_group1_slot1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_group1_slot2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_group1_slot3"),
+    MN_TITLE("Weapon Group 2"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_group2_slot1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_group2_slot2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_group2_slot3"),
+    MN_TITLE("Weapon Group 3"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_group3_slot1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_group3_slot2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_group3_slot3"),
+    MN_TITLE("Weapon Group 4"),
+    MN_WEAPON_SLOT("Slot 1", "weapon_group4_slot1"),
+    MN_WEAPON_SLOT("Slot 2", "weapon_group4_slot2"),
+    MN_WEAPON_SLOT("Slot 3", "weapon_group4_slot3"),
 };
 
 static mn_page_t controls_pages[] = {
@@ -675,10 +644,8 @@ static const char *stats_format_strings[] = {
 static mn_item_t hud_items[] = {
     {.label = "HUD Layout",
      .cfg = "hud_layout",
-     .type = ItemType_Choice,
+     .type = ItemType_WideChoice,
      .get_choices = MN_GetHudLayoutStrings,
-     .choice_size = MN_CHOICE_SIZE + 4,
-     .offset = 4 * 8,
      .action = MN_OptionsUpdateHudLayout,
      .description = "HUD Layout\n\nChoose alternative HUD."},
     MN_SLIDER_ACT(
@@ -874,7 +841,10 @@ static mn_item_t weapons_items[] = {
 static mn_page_t gameplay_pages[] = {
     MN_TAB("General", gameplay_items),
     MN_TAB("Weapons", weapons_items),
-    MN_TAB("Groups", slots_items),
+    {.tab = "Groups",
+     .items = weapon_groups_items,
+     .num_items = arrlen(weapon_groups_items),
+     .layout = {.value_column = MN_PX(136)}}
 };
 
 mn_menu_t gameplay_menu = {

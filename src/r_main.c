@@ -1495,6 +1495,10 @@ void R_RenderPlayerView(player_t *player)
 
     R_EnsureContextStamps(contexts);
 
+    // [MT] Rebuild the wide-sprite sector index once for the finalized tic,
+    // on the main thread, before the worker contexts read it.
+    R_UpdateSectMobjs();
+
     if (contexts > 1)
     {
         if (render_loadbalancing)
@@ -1601,6 +1605,8 @@ void R_BindRenderVariables(void)
     BIND_NUM(sky_projection, SKYPROJ_VANILLA, SKYPROJ_VANILLA, NUM_SKYPROJS - 1,
              "Sky projection (0 = Vanilla; 1 = Linear; 2 = Cylindrical)");
     BIND_BOOL(r_swirl, false, "Swirling animated flats");
+    M_BindBool("voxel_mipmapping", &voxel_mipmapping, NULL,
+               true, wad_no, "Use voxel mipmaps (faster, slightly lower fidelity)");
     BIND_NUM(invul_mode, INVUL_MBF, INVUL_VANILLA, INVUL_GRAY,
              "Invulnerability effect (0 = Vanilla; 1 = MBF; 2 = Gray)");
     BIND_BOOL(flashing_hom, true, "Enable flashing of the HOM indicator");

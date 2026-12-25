@@ -43,6 +43,7 @@ typedef enum
     ItemType_Toggle,
     ItemType_Number,
     ItemType_Choice,
+    ItemType_WideChoice,
     ItemType_Slider,
     ItemType_Input,
     ItemType_Text,
@@ -50,19 +51,19 @@ typedef enum
     ItemType_SubMenu,
     ItemType_Skip,
     ItemType_SaveSlot,
+    ItemType_WideButton,
 } mn_item_type_t;
 
 typedef enum
 {
     MN_ITEM_CENTER = (1u << 0),
     MN_ITEM_DEFER_ACTION = (1u << 1),
-    MN_ITEM_TWO_LINES = (1u << 2),
-    MN_ITEM_DRAW_CROSSHAIR = (1u << 3),
-    MN_ITEM_HIDE_VALUE = (1u << 4),
-    MN_ITEM_INVERTED = (1u << 5),
-    MN_ITEM_SKULL = (1u << 6),
-    MN_ITEM_SKULL_SAVELOAD = (1u << 7),
-    MN_ITEM_BIG_FONT = (1u << 8),
+    MN_ITEM_DRAW_CROSSHAIR = (1u << 2),
+    MN_ITEM_HIDE_VALUE = (1u << 3),
+    MN_ITEM_INVERTED = (1u << 4),
+    MN_ITEM_SKULL = (1u << 5),
+    MN_ITEM_SKULL_SAVELOAD = (1u << 6),
+    MN_ITEM_BIG_FONT = (1u << 7),
 } mn_item_flags_t;
 
 typedef struct mn_item_ops_s mn_item_ops_t;
@@ -92,8 +93,8 @@ typedef struct
     int value_x;
     int mouse_x;
     int color;
-    mn_item_part_t hover_part;
-    mn_item_part_t press_part;
+    int hover_part;
+    int press_part;
     boolean selected;
     boolean active;
     boolean disabled;
@@ -119,6 +120,8 @@ struct mn_item_s
     const char *cfg;
     mn_item_type_t type;
     void (*get_choices)(mn_item_t *item);
+    void (*get_selection)(mn_item_t *item);
+    void (*reset)(mn_item_t *item);
     const char **choices;
     int num_choices;
     union
@@ -127,7 +130,6 @@ struct mn_item_s
         int choice_size;
     };
     double slider_step; // 0 = item-type default
-    int offset;
     mn_item_flags_t flags;
     const char *description;
     const char *suffix;
@@ -146,6 +148,7 @@ struct mn_item_s
 
     // Runtime part.
     struct default_s *def;
+    const char *text;
     const mn_item_ops_t *ops;
     mrect_t rect;
     int height;
@@ -179,7 +182,7 @@ struct mn_item_ops_s
 {
     void (*draw)(const mn_item_t *item, const mn_draw_ctx_t *ctx);
     boolean (*respond)(mn_item_t *item, menu_action_t action, int ch);
-    void (*drag)(mn_item_t *item, int mouse_x);
+    void (*drag)(mn_item_t *item, float mouse_x);
     boolean (*click)(mn_item_t *item, int mouse_x, int mouse_y);
     void (*hover)(mn_item_t *item, int mouse_x, int mouse_y);
 
@@ -190,32 +193,6 @@ struct mn_item_ops_s
     // Called before the menu navigation keys, so it can consume them.
     boolean (*text)(mn_item_t *item, const struct event_s *ev,
                     menu_action_t action, int ch);
-};
-
-struct mn_page_s
-{
-    const char *tab;
-    mn_item_t *items;
-    int num_items;
-    int selected;
-    int scroll;
-    int scroll_target;
-    int scroll_start;
-    int scroll_anim_start_ms;
-    int scroll_anim_target;
-
-    int content_h;
-    int value_x;
-
-    // Empty space kept above the first row and below the last one, for
-    // item graphics that overhang their rect and would otherwise be clipped
-    // when the list is scrolled to either end.
-    int pad_top;
-    int pad_bottom;
-
-    // Draws page content that is not bound to a single item, e.g. a preview
-    // panel next to the list.
-    void (*draw)(const mn_menu_t *menu, const mn_page_t *page);
 };
 
 typedef enum
@@ -249,6 +226,43 @@ typedef struct
     mn_length_t items_max_width;
     int item_spacing;
 } mn_layout_t;
+
+struct mn_page_s
+{
+    const char *tab;
+    mn_item_t *items;
+    int num_items;
+    int selected;
+    int scroll;
+    int scroll_target;
+    int scroll_start;
+    int scroll_anim_start_ms;
+    int scroll_anim_target;
+
+    int content_h;
+    int value_x;
+
+    // Per-page overrides for the items column: value_column, items_min_width,
+    // items_max_width and item_spacing. Fields left zero-initialized
+    // (MN_UNIT_AUTO, item_spacing 0) inherit from mn_menu_t.layout; margins
+    // and max_width are always menu-level.
+    mn_layout_t layout;
+
+    // Resolved geometry of this page; the active page's geometry is mirrored
+    // into mn_menu_t.viewport and mn_menu_t.hint_rect.
+    mrect_t viewport;
+    mrect_t hint_rect;
+
+    // Empty space kept above the first row and below the last one, for
+    // item graphics that overhang their rect and would otherwise be clipped
+    // when the list is scrolled to either end.
+    int pad_top;
+    int pad_bottom;
+
+    // Draws page content that is not bound to a single item, e.g. a preview
+    // panel next to the list.
+    void (*draw)(const mn_menu_t *menu, const mn_page_t *page);
+};
 
 enum
 {
@@ -292,7 +306,7 @@ struct mn_menu_s
 
     // List offset and mouse y where a scrollbar drag started
     int drag_scroll;
-    int drag_y;
+    float drag_y;
 
     boolean confirm;
     const char *confirm_text;
@@ -318,7 +332,7 @@ mn_page_t *MN_ContainerCurrentPage(void);
 mn_container_result_t MN_ContainerResponder(menu_action_t action, int ch);
 boolean MN_ContainerTextInput(const struct event_s *ev, menu_action_t action,
                               int ch);
-void MN_ContainerMouseMove(int x, int y);
+void MN_ContainerMouseMove(float x, float y);
 mn_container_result_t MN_ContainerMouseButton(int button, boolean down);
 mn_container_result_t MN_ContainerWheel(int delta);
 
@@ -328,7 +342,6 @@ void MN_ContainerRelayout(void);
 
 void MN_ContainerConfirm(const char *text, void (*action)(void));
 void MN_ContainerEnsureVisible(mn_item_t *item);
-void MN_ContainerRefresh(void);
 void MN_ContainerEndEdit(void);
 void MN_ContainerBeginEdit(mn_item_t *item);
 

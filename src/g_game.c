@@ -61,6 +61,7 @@
 #include "i_printf.h"
 #include "i_richpresence.h"
 #include "i_rumble.h"
+#include "i_system.h"
 #include "i_timer.h"
 #include "i_video.h"
 #include "info.h"
@@ -841,9 +842,9 @@ void G_BuildTiccmd(ticcmd_t* cmd)
     boom_weapon_state_injection = false;
     newweapon = P_SwitchWeapon(&players[consoleplayer]);           // phares
   }
-  else if (WS_SlotSelected())
+  else if (WS_GroupSelected())
   {
-    newweapon = WS_SlotWeapon();
+    newweapon = WS_GetSlotWeapon();
   }
   else if (M_InputGameActive(input_lastweapon))
   {
@@ -884,7 +885,7 @@ void G_BuildTiccmd(ticcmd_t* cmd)
         G_NextWeaponReset(newweapon);
     }
 
-    WS_UpdateStateTic();
+    WS_ClearSelectedGroup();
 
   // [FG] double click acts as "use"
   if (dclick)
@@ -1045,7 +1046,7 @@ static void G_DoLoadLevel(boolean from_savegame)
   MN_OptionsUpdateFreeLook();
   HU_UpdateTurnFormat();
 
-  I_UpdateDiscordPresence(G_GetLevelTitle(), gamedescription);
+  I_UpdateDiscordPresence(G_GetGameLevelTitle(), gamedescription);
 
   // [Woof!] Do not reset chosen player view across levels in multiplayer
   // demo playback. However, it must be reset when starting a new game.
@@ -1381,13 +1382,11 @@ boolean G_MovementResponder(event_t *ev)
 
 boolean G_Responder(event_t* ev)
 {
-  WS_UpdateState(ev);
-
   // killough 9/29/98: reformatted
   if (gamestate == GS_LEVEL
       && (ST_Responder(ev) || // status window ate it
           AM_Responder(ev) || // automap ate it
-          WS_Responder(ev)))  // weapon slots ate it
+          WS_Responder(ev)))  // weapon groups ate it
   {
     return true;
   }
@@ -5443,64 +5442,74 @@ static boolean IsVanillaMap(int e, int m)
     }
 }
 
-static inline const char * GetVanillaMapname()
+static inline const char * GetVanillaMapname(int episode, int map)
 {
-    return (gamemode != commercial) ? mapnames[(gameepisode - 1) * 9 + gamemap - 1] :
-          (gamemission == pack_tnt) ? mapnamest[gamemap - 1] :
-         (gamemission == pack_plut) ? mapnamesp[gamemap - 1] :
-                                      mapnames2[gamemap - 1];
+    return (gamemode != commercial) ? mapnames[(episode - 1) * 9 + map - 1] :
+          (gamemission == pack_tnt) ? mapnamest[map - 1] :
+         (gamemission == pack_plut) ? mapnamesp[map - 1] :
+                                      mapnames2[map - 1];
 }
 
-static inline const char * GetVanillaMapnameOverflow()
+static inline const char * GetVanillaMapnameOverflow(int map)
 {
-    return (gamemission == doom2) ? mapnamesp[gamemap - 33] :
-       (gamemission == pack_plut) ? mapnamest[gamemap - 33] : "";
+    return (gamemission == doom2) ? mapnamesp[map - 33] :
+       (gamemission == pack_plut) ? mapnamest[map - 33] : "";
 }
 
-const char *G_GetLevelTitle(void)
+const char *G_GetLevelTitle(const mapentry_t *mapinfo, int episode, int map)
 {
-    const char *result = "";
+    const char *result;
 
-    if (gamemapinfo && gamemapinfo->levelname)
+    if (mapinfo && mapinfo->levelname)
     {
-        if (!(gamemapinfo->flags & MapInfo_LabelClear))
+        if (!(mapinfo->flags & MapInfo_LabelClear))
         {
             static char *string;
             if (string)
             {
                 free(string);
             }
-            string = M_StringJoin(gamemapinfo->label ? gamemapinfo->label
-                                                     : gamemapinfo->mapname,
-                                  ": ", gamemapinfo->levelname);
+            string = M_StringJoin(mapinfo->label ? mapinfo->label
+                                                 : mapinfo->mapname,
+                                  ": ", mapinfo->levelname);
             result = string;
         }
         else
         {
-            result = gamemapinfo->levelname;
+            result = mapinfo->levelname;
         }
     }
-    else if (gamestate == GS_LEVEL)
+    else
     {
-        if (IsVanillaMap(gameepisode, gamemap))
+        if (IsVanillaMap(episode, map))
         {
-            result = DEH_String(GetVanillaMapname());
+            result = DEH_String(GetVanillaMapname(episode, map));
         }
         // WADs like pl2.wad have a MAP33, and rely on the layout in the
         // Vanilla executable, where it is possible to overflow the end of one
         // array into the next.
-        else if (gamemode == commercial && gamemap >= 33 && gamemap <= 35)
+        else if (gamemode == commercial && map >= 33 && map <= 35)
         {
-            result = DEH_String(GetVanillaMapnameOverflow());
+            result = DEH_String(GetVanillaMapnameOverflow(map));
         }
         else
         {
             // initialize the map title widget with the generic map lump name
-            result = MapName(gameepisode, gamemap);
+            result = MapName(episode, map);
         }
     }
 
     return result;
+}
+
+const char *G_GetGameLevelTitle(void)
+{
+    if (gamestate == GS_LEVEL)
+    {
+        return G_GetLevelTitle(gamemapinfo, gameepisode, gamemap);
+    }
+
+    I_Error("Wrong game state");
 }
 
 void G_BindGameInputVariables(void)

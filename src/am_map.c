@@ -51,7 +51,6 @@
 #include "v_patch.h"
 #include "v_trans.h"
 #include "v_video.h"
-#include "ws_stuff.h"
 #include "z_zone.h"
 
 //jff 1/7/98 default automap colors added
@@ -942,7 +941,7 @@ boolean AM_Responder
 
   if (!automapactive)
   {
-    if (M_InputActivated(input_map) && !WS_Override())
+    if (M_InputActivated(input_map))
     {
       minimap.active = false;
       AM_Start();
@@ -959,22 +958,22 @@ boolean AM_Responder
     rc = true;
                                                                 // phares
     if (M_InputActivated(input_map_right))                      //    |
-      if (!followplayer && !WS_HoldOverride())                  //    V
+      if (!followplayer)                                        //    V
         buttons_state[PAN_RIGHT] = 1;
       else
         rc = false;
     else if (M_InputActivated(input_map_left))
-      if (!followplayer && !WS_HoldOverride())
+      if (!followplayer)
         buttons_state[PAN_LEFT] = 1;
       else
         rc = false;
     else if (M_InputActivated(input_map_up))
-      if (!followplayer && !WS_HoldOverride())
+      if (!followplayer)
         buttons_state[PAN_UP] = 1;
       else
         rc = false;
     else if (M_InputActivated(input_map_down))
-      if (!followplayer && !WS_HoldOverride())
+      if (!followplayer)
         buttons_state[PAN_DOWN] = 1;
       else
         rc = false;
@@ -1002,18 +1001,11 @@ boolean AM_Responder
     }
     else if (M_InputActivated(input_map))
     {
-      if (!WS_Override())
-      {
-        bigstate = 0;
-        viewactive = true;
-        am_refresh_background = true;
-        setsizeneeded = true;
-        AM_Stop ();
-      }
-      else
-      {
-        rc = false;
-      }
+      bigstate = 0;
+      viewactive = true;
+      am_refresh_background = true;
+      setsizeneeded = true;
+      AM_Stop ();
     }
     else if (M_InputActivated(input_map_gobig))
     {

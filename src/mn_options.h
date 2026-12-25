@@ -61,8 +61,7 @@ void MN_OptionsUpdateMusicVolume(void);
 void MN_OptionsSetSoundModule(void);
 void MN_OptionsRestartMusic(void);
 void MN_OptionsEqualizerPreset(void);
-void MN_GetMidiPlayerStrings(mn_item_t *item);
-void MN_OptionsSetMidiPlayer(void);
+void MN_GetMidiPlayerLabel(mn_item_t *item);
 void MN_OptionsResetAutoGain(void);
 void MN_OptionsUpdateAdvancedSoundItems(boolean toggle);
 
@@ -80,13 +79,6 @@ void MN_OptionsUpdateAllGamepadItems(void);
 
 void MN_DrawGyroPage(const mn_menu_t *menu, const mn_page_t *page);
 
-#include "ws_stuff.h"
-#define WS_BUF_SIZE 80
-extern char slot_labels[NUM_WS_SLOTS * NUM_WS_WEAPS][WS_BUF_SIZE];
-void MN_OptionsUpdateWeaponSlotLabels(void);
-void MN_OptionsUpdateWeaponSlotActivation(void);
-void MN_OptionsUpdateWeaponSlotSelection(void);
-void MN_OptionsUpdateWeaponSlots(void);
 void MN_GetWeaponSlotStrings(mn_item_t *item);
 
 void MN_GetHudLayoutStrings(mn_item_t *item);

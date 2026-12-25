@@ -590,14 +590,14 @@ void NW_Query_Init(void)
         NW_AddModule(query_context, &nw_sdl_query_module);
     }
 
-    // The socket may have been closed after a previous query, and the
-    // context is only created once.
+    // Start the new query on a fresh socket, so datagrams queued or still in
+    // flight for the previous query cannot be accepted as responses to this
+    // one, e.g. after switching from the Internet list to the LAN list.
+    nw_sdl_query_module.Shutdown();
     nw_sdl_query_module.InitClient();
 
-    free(targets);
-    targets = NULL;
-    num_targets = 0;
-
+    FreeTargets();
+    last_query_time = 0;
     printed_header = false;
 }
 

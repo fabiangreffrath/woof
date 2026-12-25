@@ -1446,8 +1446,8 @@ void D_SetMaxHealth(void)
 {
     if (demo_compatibility)
     {
-        deh_max_health = 100;
         deh_max_health_bonus = deh_set_maxhealth ? deh_max_health : 200;
+        deh_max_health = 100;
     }
     else
     {
