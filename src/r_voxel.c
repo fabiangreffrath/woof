@@ -43,7 +43,7 @@
 
 static boolean voxels_found;
 static boolean voxels_rendering, default_voxels_rendering;
-boolean voxel_mipmapping;
+static boolean voxel_mipmapping;
 
 struct Voxel
 {
@@ -61,6 +61,9 @@ struct Voxel
 
 #define MAX_MIPMAPS 5
 
+// Largest supported model dimension in any axis.
+#define VX_MAX_MODEL_SIZE 256
+
 struct VoxelBatch
 {
 	int num_mipmaps;
@@ -73,9 +76,6 @@ struct VoxelBatch
 	// bounding radius in three dimensions, used to pick the model/sprite
 	// switch distance (a tall model has a small circumradius)
 	fixed_t  lod_radius;
-
-	int  * offsets;
-	byte * data;
 };
 
 #define MAX_FRAMES  29
@@ -124,19 +124,26 @@ static void VX_CreateRemapTable (byte * p, byte * table)
 }
 
 
-static void VX_RemapSlabColors (struct Voxel * v, int x, int y, byte * table)
+static boolean VX_RemapSlabColors (struct Voxel * v, int x, int y,
+                                   byte * table, int data_size)
 {
 	int A = v->offsets[y     * v->x_size + x];
 	int B = v->offsets[(y+1) * v->x_size + x];
 
 	if (! (A < B))
-		return;
+		return true;
+
+	if (A < 0 || B > data_size)
+		return false;
 
 	byte * slab = &v->data[A];
 	byte * end  = &v->data[B];
 
 	while (slab < end)
 	{
+		if (end - slab < 3)
+			return false;
+
 		byte top  = *slab++;
 		byte len  = *slab++;
 		byte face = *slab++;
@@ -145,11 +152,16 @@ static void VX_RemapSlabColors (struct Voxel * v, int x, int y, byte * table)
 		(void) top;
 		(void) face;
 
+		if (len > end - slab)
+			return false;
+
 		for (i = 0 ; i < len ; i++, slab++)
 		{
 			*slab = table[*slab];
 		}
 	}
+
+	return true;
 }
 
 
@@ -163,63 +175,135 @@ static void VX_Decode (struct VoxelBatch *const batch, byte * p, int length)
 	byte remap_table[256];
 
 	// This is where the mipmaps end and the palette begins
-	byte * end_p = p + length - 768;
+	byte * const end_p = p + length - 768;
 
 	VX_CreateRemapTable (end_p, remap_table);
 
-	for (int i = 0; i < MAX_MIPMAPS && p < end_p; i++)
+	for (int i = 0; i < MAX_MIPMAPS && end_p - p >= 7 * 4; i++)
 	{
 		byte *const orig_p = p;
 
-		struct Voxel *const v = Z_Malloc (sizeof(struct Voxel), PU_STATIC, NULL);
-
 		int temp;
-
-		int numbytes;
 
 		// numbytes is a 4-byte little-endian integer
 		memcpy(&temp, p, sizeof(temp));
-		numbytes = LONG(temp);
+		int numbytes = LONG(temp);
 		p += 4;
+
+		// The chunk starts after the numbytes field and holds the 24-byte
+		// model header, the offset tables and the slab data.
+		if (numbytes < 6 * 4 ||
+		    (int64_t)numbytes > (int64_t)(end_p - orig_p) - 4)
+			break;
 
 		// Dimensions are 4-byte little-endian integers
-
 		memcpy(&temp, p, sizeof(temp));
-		v->x_size = LONG(temp);
+		int x_size = LONG(temp);
 		p += 4;
 
 		memcpy(&temp, p, sizeof(temp));
-		v->y_size = LONG(temp);
+		int y_size = LONG(temp);
 		p += 4;
 
 		memcpy(&temp, p, sizeof(temp));
-		v->z_size = LONG(temp);
+		int z_size = LONG(temp);
 		p += 4;
 
-		if (v->x_size == 0 || v->y_size == 0 || v->z_size == 0)
+		if (x_size <= 0 || x_size > VX_MAX_MODEL_SIZE ||
+		    y_size <= 0 || y_size > VX_MAX_MODEL_SIZE ||
+		    z_size <= 0 || z_size > VX_MAX_MODEL_SIZE)
+			break;
+
+		// Pivots are 4-byte little-endian 24.8 fixed-point values
+		memcpy(&temp, p, sizeof(temp));
+		fixed_t x_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		p += 4;
+
+		memcpy(&temp, p, sizeof(temp));
+		fixed_t y_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		p += 4;
+
+		memcpy(&temp, p, sizeof(temp));
+		fixed_t z_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		p += 4;
+
+		// The offset tables must fit between the header and chunk end.
+		const int64_t offset_table_size =
+			4 * (int64_t)(x_size + 1) + 2 * (int64_t)x_size * (y_size + 1);
+
+		if (offset_table_size > (int64_t)numbytes - 6 * 4)
+			break;
+
+		// decode the offset values...
+		int xoffsets[260];
+
+		int x;
+		for (x = 0 ; x <= x_size ; x++)
 		{
-			Z_Free(v);
+			xoffsets[x] = (int)p[0] | (p[1] << 8) | (p[2] << 16);
+			p += 4;
+		}
+
+		int num_offsets = x_size * (y_size + 1);
+
+		int min_offset = (1 << 30);
+		int max_offset = 0;
+
+		int *offsets = Z_Malloc (sizeof(int) * num_offsets, PU_STATIC, NULL);
+
+		for (x = 0 ; x < x_size ; x++)
+		{
+			int y;
+			for (y = 0 ; y <= y_size ; y++)
+			{
+				int offset = (int)p[0] | (p[1] << 8);
+				p += 2;
+
+				offset = offset + xoffsets[x];
+
+				offsets[y * x_size + x] = offset;
+
+				if (offset < min_offset) min_offset = offset;
+				if (offset > max_offset) max_offset = offset;
+			}
+		}
+
+		int data_size = max_offset - min_offset;
+		if (data_size <= 0 ||
+		    min_offset < 0 || max_offset > numbytes - 6 * 4)
+		{
+			Z_Free(offsets);
 			break;
 		}
 
-		// Pivots are 4-byte little-endian 24.8 fixed-point values
+		for (x = 0 ; x < num_offsets ; x++)
+			offsets[x] -= min_offset;
 
-		memcpy(&temp, p, sizeof(temp));
-		v->y_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
-		p += 4;
+		struct Voxel *const v = Z_Malloc (sizeof(struct Voxel), PU_STATIC, NULL);
 
-		memcpy(&temp, p, sizeof(temp));
-		v->z_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
-		p += 4;
+		v->x_size = x_size;
+		v->y_size = y_size;
+		v->z_size = z_size;
+		v->x_pivot = x_pivot;
+		v->y_pivot = y_pivot;
+		v->z_pivot = z_pivot;
+		v->offsets = offsets;
+
+		// copy the slab data
+		p = orig_p + 7 * 4 + min_offset;
+
+		v->data = Z_Malloc (data_size, PU_STATIC, NULL);
+
+		memcpy (v->data, p, data_size);
 
 		{
 			const fixed_t
-				x_size = IntToFixed(v->x_size),
-				y_size = IntToFixed(v->y_size);
+				fx_size = IntToFixed(v->x_size),
+				fy_size = IntToFixed(v->y_size);
 
 			const fixed_t
-				x_radius = MAX(v->x_pivot, x_size - v->x_pivot),
-				y_radius = MAX(v->y_pivot, y_size - v->y_pivot);
+				x_radius = MAX(v->x_pivot, fx_size - v->x_pivot),
+				y_radius = MAX(v->y_pivot, fy_size - v->y_pivot);
 
 			// [Alaux] Calculate the circumradius from the full model
 			if (i == 0)
@@ -228,70 +312,31 @@ static void VX_Decode (struct VoxelBatch *const batch, byte * p, int length)
 
 				const fixed_t z_radius = MAX(v->z_pivot, IntToFixed(v->z_size) - v->z_pivot);
 
-		        v->lod_radius = MAX(v->circumradius, z_radius);
+				batch->lod_radius = MAX(batch->circumradius, z_radius);
 			}
 		}
-
-		// decode the offset values...
-		int xoffsets[260];
-
-		int x;
-		for (x = 0 ; x <= v->x_size ; x++)
-		{
-			xoffsets[x] = (int)p[0] | (p[1] << 8) | (p[2] << 16);
-			p += 4;
-		}
-
-		int num_offsets = v->x_size * (v->y_size + 1);
-
-		int min_offset = (1 << 30);
-		int max_offset = 0;
-
-		v->offsets = Z_Malloc (sizeof(int) * num_offsets, PU_STATIC, NULL);
-
-		for (x = 0 ; x < v->x_size ; x++)
-		{
-			int y;
-			for (y = 0 ; y <= v->y_size ; y++)
-			{
-				int offset = (int)p[0] | (p[1] << 8);
-				p += 2;
-
-				offset = offset + xoffsets[x];
-
-				v->offsets[y * v->x_size + x] = offset;
-
-				if (offset < min_offset) min_offset = offset;
-				if (offset > max_offset) max_offset = offset;
-			}
-		}
-
-		int data_size = max_offset - min_offset;
-		if (data_size <= 0)
-		{
-			Z_Free(v->offsets);
-			Z_Free(v);
-			break;
-		}
-
-		for (x = 0 ; x < num_offsets ; x++)
-			v->offsets[x] -= min_offset;
-
-		// copy the slab data
-		p = orig_p + (7 * 4) + min_offset;
-
-		v->data = Z_Malloc (data_size, PU_STATIC, NULL);
-
-		memcpy (v->data, p, data_size);
 
 		// remap colors...
-		for (x = 0 ; x < v->x_size ; x++)
+		boolean valid = true;
+		for (x = 0 ; x < v->x_size && valid ; x++)
 		{
 			int y;
 			for (y = 0 ; y < v->y_size ; y++)
 			{
-				VX_RemapSlabColors (v, x, y, remap_table);
+				if (! VX_RemapSlabColors (v, x, y, remap_table, data_size))
+				{
+					valid = false;
+					break;
+				}
 			}
+		}
+
+		if (!valid)
+		{
+			Z_Free(v->data);
+			Z_Free(v->offsets);
+			Z_Free(v);
+			break;
 		}
 
 		batch->mipmaps[batch->num_mipmaps++] = v;
