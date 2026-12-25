@@ -213,8 +213,7 @@ static mn_item_t video_graphics_items[] = {
     MN_TOGGLE("  Voxel Mipmapping", "voxel_mipmapping",
         "Voxel Mipmapping\n\nUse mipmaps for distant voxel models.\n\n"
         "Improves performance with minor fidelity loss."),
-    MN_SLIDER("  LOD Budget", "voxel_budget_cells",
-        "Voxel cells budget, used for LOD calculation"),
+    MN_SLIDER_STEP("  LOD Distance", "voxel_budget_cells", 100, NULL),
 };
 
 static const char *sound_module_strings[] = {

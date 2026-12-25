@@ -433,7 +433,7 @@ void VX_Init (void)
 #define VX_MINZ         (   4 * FRACUNIT)
 
 // Upper bound of the model/sprite switch distance, in map units.
-#define VX_MAX_DIST     (2048 * FRACUNIT)
+#define VX_MAX_DIST     (8192 * FRACUNIT)
 
 // A model stays a voxel while the camera is closer than this many times its
 // bounding radius, i.e. while its angular radius is above ~1/48 rad.
@@ -1376,6 +1376,6 @@ void VX_BindVoxelVariables (void)
                true, wad_no, "Allow voxel models");
 	BIND_BOOL(voxel_mipmapping, true,
 			  "Use voxel mipmaps (faster, slightly lower fidelity)");
-	BIND_NUM(voxel_budget_cells, 500, 100, 1000,
+	BIND_NUM(voxel_budget_cells, 500, 100, 4000,
 			"Voxel cells budget, used for LOD calculation");
 }
