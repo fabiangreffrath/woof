@@ -454,6 +454,7 @@ static int fl_gain;
 #endif
 
 static int opl_gain;
+static int clap_gain;
 
 static void I_OAL_SetMusicVolume(int volume)
 {
@@ -476,6 +477,10 @@ static void I_OAL_SetMusicVolume(int volume)
             player.gain *= (ALfloat)DB_TO_GAIN(fl_gain);
         }
     #endif
+        else if (active_module == &stream_clap_module)
+        {
+            player.gain *= (ALfloat)DB_TO_GAIN(clap_gain);
+        }
 
         alSourcef(player.source, AL_GAIN, player.gain);
     }
@@ -636,6 +641,7 @@ static void I_OAL_BindVariables(void)
     BIND_NUM(fl_gain, 0, -20, 20, "[FluidSynth] Gain [dB]");
 #endif
     BIND_NUM(opl_gain, 0, -20, 20, "[OPL3 Emulation] Gain [dB]");
+    BIND_NUM(clap_gain, 0, -20, 20, "[CLAP Plugin] Gain [dB]");
     for (int i = 0; i < arrlen(midi_modules); ++i)
     {
         midi_modules[i]->I_BindVariables();

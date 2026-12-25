@@ -37,6 +37,7 @@
 #include "r_draw.h"
 #include "r_plane.h"
 #include "r_sky.h"
+#include "s_sound.h"
 #include "ws_stuff.h"
 
 #define MN_INPUT(lbl, id, grp) \
@@ -227,54 +228,16 @@ static const char *equalizer_preset_strings[] = {
     "Off", "Classical", "Rock", "Vocal"
 };
 
-static mn_item_t audio_general_items[] = {
-    MN_SLIDER_ACT("Sound Volume", "sfx_volume", MN_OptionsUpdateSfxVolume, NULL),
+static mn_item_t audio_volume_items[] = {
+    MN_SLIDER_ACT("SFX Volume", "sfx_volume", MN_OptionsUpdateSfxVolume, NULL),
     MN_SLIDER_ACT("Music Volume", "music_volume", MN_OptionsUpdateMusicVolume, NULL),
-    MN_TITLE("Output"),
-    MN_CHOICE_ACT(
-        "Sound Mode", "snd_module", sound_module_strings,
-        MN_OptionsSetSoundModule,
-        "Sound Mode\n\nStandard: Basic stereo output.\n\n"
-        "OpenAL 3D: 3D positional audio.\n\n"
-        "PC Speaker: Emulates PC speaker beeps."),
-    MN_TOGGLE_ACT(
-        "  Headphones Mode", "snd_hrtf", MN_OptionsSetSoundModule,
-        "Headphones Mode\n\nEnables HRTF for better 3D audio on headphones."),
-    MN_TOGGLE_ACT(
-        "  Doppler Effect", "snd_doppler", MN_OptionsSetSoundModule,
-        "Doppler Effect\n\nSimulates pitch shift from moving sound sources."),
-    MN_CHOICE_ACT("Extra Soundtrack", "extra_music", extra_music_strings,
-                  MN_OptionsRestartMusic, NULL),
-    {.label = "MIDI Player",
-     .type = ItemType_WideButton,
-     .get_selection = MN_GetMidiPlayerLabel,
-     .reset = MN_MidiPlayerReset,
-     .action = MN_MidiPlayerOpen},
-};
-
-static const char *resampler_strings[] = {"Nearest", "Linear", "Spline"};
-
-static mn_item_t audio_advanced_items[] = {
-    MN_TITLE("Sound"),
-    MN_TOGGLE("Pitch-Shifting", "pitched_sounds", NULL),
-    MN_TOGGLE("Disable Cutoffs", "full_sounds", NULL),
-    MN_SLIDER("SFX Channels", "snd_channels", NULL),
+    MN_TITLE("Advanced Volume"),
     MN_TOGGLE_ACT("Output Limiter", "snd_limiter", MN_OptionsSetSoundModule,
         "Output Limiter\n\nPrevents audio clipping by limiting peak volume."),
-    {.label = "Resampler",
-     .cfg = "snd_resampler",
-     .type = ItemType_Choice,
-     .choices = resampler_strings,
-     .num_choices = arrlen(resampler_strings),
-     .choice_size = MN_CHOICE_SIZE,
-     .action = I_OAL_SetResampler,
-     .description = "Resampler\n\nSelects the sample rate conversion algorithm."},
-    MN_CHOICE_ACT("Equalizer", "snd_equalizer",
-        equalizer_preset_strings, I_OAL_EqualizerPreset,
-        "Preset\n\nOff: No equalization.\n\nClassical: Enhanced dynamics.\n\n"
-        "Rock: Boosted lows and highs.\n\nVocal: Enhanced midrange."),
-    MN_TITLE("Music"),
-    MN_TOGGLE_ACT("Auto Gain", "auto_gain", MN_OptionsResetAutoGain,
+    MN_SLIDER_ACT("  SFX Limiter", "snd_channels_per_sfx", S_EvictChannels,
+        "SFX Limiter\n\nPrevents audio clipping by limiting "
+        "max number of channels to play the same sound."),
+    MN_TOGGLE_ACT("Music Auto Gain", "auto_gain", MN_OptionsResetAutoGain,
         "Auto Gain\n\nAutomatically normalizes music volume across tracks."),
 #if defined(HAVE_FLUIDSYNTH)
     MN_SLIDER_ACT_SUFFIX(
@@ -284,6 +247,75 @@ static mn_item_t audio_advanced_items[] = {
     MN_SLIDER_ACT_SUFFIX(
         "  OPL3 Gain", "opl_gain", MN_OptionsUpdateMusicVolume, "dB",
         "OPL3 Gain\n\nAdjusts OPL3 FM synthesis volume in decibels."),
+    MN_SLIDER_ACT_SUFFIX(
+        "  CLAP Gain", "clap_gain", MN_OptionsUpdateMusicVolume, "dB",
+        "CLAP Gain\n\nAdjusts CLAP plugin volume in decibels."),
+};
+
+static const char *resampler_strings[] = {"Nearest", "Linear", "Spline"};
+
+static mn_item_t audio_sound_items[] = {
+    MN_CHOICE_ACT(
+        "Sound Mode", "snd_module",
+        sound_module_strings, MN_OptionsSetSoundModule,
+        "Sound Mode\n\nStandard: Basic stereo output.\n\n"
+        "OpenAL 3D: 3D positional audio.\n\n"
+        "PC Speaker: Emulates PC speaker beeps."),
+    MN_TOGGLE_ACT(
+        "  Headphones Mode", "snd_hrtf", MN_OptionsSetSoundModule,
+        "Headphones Mode\n\nEnables HRTF for better 3D audio on headphones."),
+    MN_TOGGLE_ACT(
+        "  Doppler Effect", "snd_doppler", MN_OptionsSetSoundModule,
+        "Doppler Effect\n\nSimulates pitch shift from moving sound sources."),
+    MN_TOGGLE("Pitch-Shifting", "pitched_sounds", NULL),
+    MN_TOGGLE("Disable Cutoffs", "full_sounds", NULL),
+    MN_SLIDER("SFX Channels", "snd_channels", NULL),
+    MN_CHOICE_ACT(
+        "Resampler", "snd_resampler", resampler_strings, I_OAL_SetResampler,
+        "Resampler\n\nSelects the sample rate conversion algorithm."),
+    MN_CHOICE_ACT(
+        "Equalizer", "snd_equalizer",
+        equalizer_preset_strings, I_OAL_EqualizerPreset,
+        "Preset\n\nOff: No equalization.\n\nClassical: Enhanced dynamics.\n\n"
+        "Rock: Boosted lows and highs.\n\nVocal: Enhanced midrange."),
+};
+
+static const char *native_midi_reset_strings[] = {"No SysEx", "GM", "GS", "XG"};
+static const char *delay_after_reset_strings[] = {"Custom", "Auto"};
+static const char *midi_complevel_strings[] = {"Vanilla", "Standard", "Full"};
+
+static mn_item_t audio_music_items[] = {
+    {.label = "MIDI Player",
+     .type = ItemType_WideButton,
+     .get_selection = MN_GetMidiPlayerLabel,
+     .reset = MN_MidiPlayerReset,
+     .action = MN_MidiPlayerOpen},
+    MN_CHOICE_ACT(
+        "Extra Soundtrack", "extra_music",
+        extra_music_strings, MN_OptionsRestartMusic,
+        "Extra Soundtrack\n\nChoose extra soundtrack if available."),
+    MN_TITLE("Advanced MIDI"),
+    MN_CHOICE_ACT(
+        "MIDI Reset Type", "midi_reset_type",
+        native_midi_reset_strings, MN_OptionsRestartMusic,
+        "MIDI Reset Type\n\nNo SysEx: No reset sent.\n\n"
+        "GM: General MIDI reset.\n\nGS: Roland GS reset."
+        "\n\nXG: Yamaha XG reset."),
+    MN_CHOICE_ACT(
+        "Delay After Reset", "menu_reset_delay_auto",
+        delay_after_reset_strings, MN_OptionsUpdateDelayAfterReset, NULL),
+    MN_SLIDER_STEP_ACT(
+        "  Custom Delay", "menu_reset_delay", 100,
+        MN_OptionsUpdateDelayAfterReset, NULL),
+    MN_CHOICE_ACT(
+        "Compatibility", "midi_complevel",
+        midi_complevel_strings, MN_OptionsRestartMusic,
+        "Compatibility\n\nVanilla: Emulates Doom's DMX driver.\n\n"
+        "Standard: Emulates Microsoft GS Wavetable Synth.\n\n"
+        "Full: Sends all MIDI messages."),
+    MN_TOGGLE_ACT(
+        "  SC-55 CTF Fix", "midi_ctf", MN_OptionsRestartMusic,
+        "Fix invalid instruments by emulating SC-55 capital tone fallback (CTF)."),
 };
 
 static mn_page_t video_pages[] = {
@@ -301,8 +333,9 @@ mn_menu_t video_menu = {
 };
 
 static mn_page_t audio_pages[] = {
-    MN_TAB("General", audio_general_items),
-    MN_TAB("Advanced", audio_advanced_items),
+    MN_TAB("Volume", audio_volume_items),
+    MN_TAB("Sound", audio_sound_items),
+    MN_TAB("Music", audio_music_items),
 };
 
 mn_menu_t audio_menu = {

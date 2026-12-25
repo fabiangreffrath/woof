@@ -54,6 +54,10 @@ void MIDIDevice_SetVolumeFactor(float factor);
 
 void MIDIDevice_UpdateVolume(void);
 
+void MIDIDevice_SetResetDelay(int delay);
+
+int MIDIDevice_GetResetDelay(void);
+
 void MIDIDevice_BindVariables(void);
 
 #endif

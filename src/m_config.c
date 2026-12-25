@@ -110,9 +110,9 @@ void M_BindMenuNum(const char *name, void *location, int default_val,
     array_push(defaults, item);
 }
 
-void M_BindMenuBool(const char *name, boolean *location)
+void M_BindMenuBool(const char *name, boolean *location, boolean default_val)
 {
-    M_BindMenuNum(name, location, 0, 0, 1);
+    M_BindMenuNum(name, location, default_val, 0, 1);
 }
 
 void M_BindBool(const char *name, boolean *location, boolean *current,
