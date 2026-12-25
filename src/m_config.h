@@ -36,7 +36,7 @@ typedef union
     char **s;
     int *i;
     const char *string;
-    int number;
+    int ivalue;
     double *d;
     double dvalue;
 } config_t;

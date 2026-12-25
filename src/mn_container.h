@@ -218,6 +218,8 @@ typedef struct
 // distance from the right edge of the items box to the item values.
 typedef struct
 {
+    int top;
+    int bottom;
     mn_length_t margin_left;
     mn_length_t margin_right;
     mn_length_t max_width;

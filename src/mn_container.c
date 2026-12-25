@@ -350,8 +350,8 @@ static void ComputePageGeometry(const mn_menu_t *menu,
                                 const mn_layout_t *layout, mrect_t *viewport,
                                 mrect_t *hint_rect)
 {
-    const int top = 28;
-    const int height = SCREENHEIGHT - top - 18;
+    const int top = menu->layout.top;
+    const int height = SCREENHEIGHT - top - menu->layout.bottom;
 
     // Coordinates are logical: the whole widescreen width is available,
     // with the non-widescreen part centered by video.deltaw.
@@ -836,7 +836,7 @@ static void ResetItem(mn_menu_t *menu, int index)
     {
         if (def->type == cfg_number || def->type == cfg_menu)
         {
-            *def->location.i = def->defaultvalue.number;
+            *def->location.i = def->defaultvalue.ivalue;
 
             if (def->current.i)
             {

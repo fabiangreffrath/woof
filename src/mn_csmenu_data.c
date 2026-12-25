@@ -54,9 +54,7 @@ mn_menu_t csmenu_menu = {
     .title_text = "Custom Skill",
     .background = "FLOOR4_6",
     .flags = MN_MENU_CENTER_W,
-    .layout = {.max_width = MN_PX(260),
-               .value_column = MN_PX(118),
-               .item_spacing = 1},
+    .layout = MN_LAYOUT,
     .pages = csmenu_pages,
     .num_pages = arrlen(csmenu_pages),
 };
