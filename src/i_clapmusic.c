@@ -30,6 +30,7 @@
 #include "i_system.h"
 #include "m_array.h"
 #include "m_misc.h"
+#include "m_io.h"
 #include "mididevice.h"
 #include "midifile.h"
 #include "midiseq.h"
@@ -337,6 +338,22 @@ static void ScanPluginsDir(const char *dir)
     I_EndGlob(glob);
 }
 
+static char *env_paths = NULL;
+
+static void BuildEnv(const char *path)
+{
+    if (env_paths == NULL)
+    {
+        env_paths = M_StringJoin(path, DIR_SEPARATOR_S, "roms");
+    }
+    else
+    {
+        char *tmp = env_paths;
+        env_paths = M_StringJoin(tmp, PATH_SEPARATOR_S, path, DIR_SEPARATOR_S, "roms");
+        free(tmp);
+    }
+}
+
 static void GetClapPlugins(void)
 {
     if (array_size(clap_plugins))
@@ -371,15 +388,18 @@ static void GetClapPlugins(void)
         {
             char *dir = M_StringJoin(d.func(), DIR_SEPARATOR_S, d.dir);
             ScanPluginsDir(dir);
+            BuildEnv(dir);
             free(dir);
         }
         else if (d.dir)
         {
             ScanPluginsDir(d.dir);
+            BuildEnv(d.dir);
         }
         else if (d.func)
         {
             ScanPluginsDir(d.func());
+            BuildEnv(d.func());
         }
     }
 }
@@ -708,7 +728,7 @@ static void ClapEventListAddMsg(clap_event_list_t *list,
     memcpy(ev->data, msg, len);
     ev->len = len;
 
-    if (msg[0] == 0xF0)
+    if (msg[0] == MIDI_EVENT_SYSEX)
     {
         clap_event_midi_sysex_t *sev = &ev->event.sysex;
         memset(sev, 0, sizeof(*sev));
@@ -765,7 +785,7 @@ ClapInputEventsGet(const struct clap_input_events *list, uint32_t index)
 
     clap_midi_event_t *ev = &evlist->events[index];
 
-    if (ev->data[0] == 0xF0)
+    if (ev->data[0] == MIDI_EVENT_SYSEX)
     {
         return (const clap_event_header_t *)&ev->event.sysex;
     }
@@ -841,6 +861,8 @@ static boolean I_CLAP_InitStream(int device)
     }
 
     GetClapPlugins();
+
+    M_setenv("SOUNDCANVAS_ROM_PATH", env_paths, false);
 
     if (device >= array_size(clap_plugins))
     {
