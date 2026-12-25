@@ -391,83 +391,73 @@ fixed_t P_FindHighestFloorSurrounding(sector_t *sec)
 // Rewritten by Lee Killough to avoid fixed array and to be faster
 //
 
-fixed_t P_FindNextHighestFloor(sector_t *sec, int currentheight)
+// Andrey Budko
+// Original P_FindNextHighestFloor is restored for demo_compatibility
+
+// 20 adjoining sectors max!
+#define MAX_ADJOINING_SECTORS     20
+
+static fixed_t FindNextHighestFloor_Vanilla(sector_t *sec, int currentheight)
 {
-  sector_t *other;
-  int i;
-
-  // Andrey Budko
-  // Original P_FindNextHighestFloor is restored for demo_compatibility
-  if (demo_compatibility)
-  {
-    int h;
-    int min;
-    static fixed_t *heightlist = NULL;
-    static int heightlist_size = 0;
-    line_t* check;
+    int h = 0;
     fixed_t height = currentheight;
+    fixed_t heightlist[MAX_ADJOINING_SECTORS + 2];
 
-    // 20 adjoining sectors max!
-    static const int MAX_ADJOINING_SECTORS = 20;
+    for (int i = 0; i < sec->linecount; i++)
+    {
+        line_t *check = sec->lines[i];
+        sector_t *other = getNextSector(check, sec);
 
-    if (sec->linecount > heightlist_size)
-    {
-      do
-      {
-        heightlist_size = heightlist_size ? heightlist_size * 2 : 128;
-      } while (sec->linecount > heightlist_size);
-      heightlist = I_Realloc(heightlist, heightlist_size * sizeof(heightlist[0]));
-    }
-    
-    for (i = 0, h = 0; i < sec->linecount; i++)
-    {
-      check = sec->lines[i];
-      other = getNextSector(check,sec);
-      
-      if (!other)
-        continue;
-      
-      if (other->floorheight > height)
-      {
-        // Andrey Budko
-        // Emulation of stack overflow.
-        // 20: overflow affects nothing - just a luck;
-        // 21: can be emulated;
-        // 22..26: overflow affects saved registers - unpredictable behaviour, can crash;
-        // 27: overflow affects return address - crash with high probability;
-        if (h >= MAX_ADJOINING_SECTORS)
+        if (!other)
         {
-          I_Printf(VB_WARNING, "P_FindNextHighestFloor: Overflow of heightlist[%d] array is detected.", MAX_ADJOINING_SECTORS);
-
-          if (h == MAX_ADJOINING_SECTORS + 1)
-            height = other->floorheight;
-
-          if (h <= MAX_ADJOINING_SECTORS + 1)
-            I_Printf(VB_WARNING, " successfully emulated.");
-          else if (h <= MAX_ADJOINING_SECTORS + 6)
-            I_Printf(VB_WARNING, " cannot be emulated - unpredictable behaviour.");
-          else
-            I_Printf(VB_WARNING, " cannot be emulated - crash with high probability.");
+            continue;
         }
-        heightlist[h++] = other->floorheight;
-      }
+        
+        if (other->floorheight > height)
+        {
+            // Emulation of memory (stack) overflow
+            if (h == MAX_ADJOINING_SECTORS + 1)
+            {
+                height = other->floorheight;
+            }
+            else if (h == MAX_ADJOINING_SECTORS + 2)
+            {
+                // Fatal overflow: game crashes at 22 sectors
+                I_Error("Sector with more than 22 adjoining sectors. "
+                        "Vanilla will crash here");
+            }
+
+            heightlist[h++] = other->floorheight;
+        }
     }
     
     // Find lowest height in list
     if (!h)
-      return currentheight;
-    
-    min = heightlist[0];
-    
-    // Range checking?
-    for (i = 1; i < h; i++)
     {
-      if (heightlist[i] < min)
-        min = heightlist[i];
+        return currentheight;
     }
-      
+        
+    int min = heightlist[0];
+    
+    // Range checking? 
+    for (int i = 1; i < h; i++)
+    {
+        if (heightlist[i] < min)
+        {
+            min = heightlist[i];
+        }
+    }
+
     return min;
-  }
+}
+
+fixed_t P_FindNextHighestFloor(sector_t *sec, int currentheight)
+{
+  if (demo_compatibility)
+    return FindNextHighestFloor_Vanilla(sec, currentheight);
+
+  sector_t *other;
+  int i;
 
   for (i=0 ;i < sec->linecount ; i++)
     if ((other = getNextSector(sec->lines[i],sec)) &&
