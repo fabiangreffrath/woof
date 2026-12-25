@@ -16,6 +16,8 @@
 #define __R_VOXEL__
 
 #include "doomtype.h"
+#include "m_fixed.h"
+#include "tables.h"
 
 void VX_Init (void);
 
@@ -25,12 +27,14 @@ void VX_ClearVoxels (void);
 fixed_t VX_SpriteRadius (int sprite);
 
 struct mobj_s;
-boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override);
+boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override,
+                         fixed_t gx, fixed_t gy, fixed_t gz, angle_t angle,
+                         fixed_t tran_x, fixed_t tran_y);
 
 struct vissprite_s;
 void VX_DrawVoxel (struct vissprite_s * vis);
 
-void VX_UpdateBudget (int contexts);
+void VX_UpdateBudget (void);
 
 boolean VX_Enabled (void);
 
