@@ -210,9 +210,11 @@ static mn_item_t video_graphics_items[] = {
         "Cylindrical: Panoramic cylindrical mapping."),
     MN_TITLE("Add-ons"),
     MN_TOGGLE("Voxels", "voxels_rendering", NULL),
-    MN_TOGGLE("Voxel Mipmapping", "voxel_mipmapping",
+    MN_TOGGLE("  Voxel Mipmapping", "voxel_mipmapping",
         "Voxel Mipmapping\n\nUse mipmaps for distant voxel models.\n\n"
         "Improves performance with minor fidelity loss."),
+    MN_SLIDER("  LOD Budget", "voxel_budget_cells",
+        "Voxel cells budget, used for LOD calculation"),
 };
 
 static const char *sound_module_strings[] = {
