@@ -2,7 +2,7 @@
 //
 //  Copyright (c) 2018-2021 Julian "Jibb" Smart
 //  Copyright (c) 2021-2024 Nicolas Lessard
-//  Copyright (c) 2024 ceski
+//  Copyright (c) 2024-2026 ceski
 //
 //  Permission is hereby granted, free of charge, to any person obtaining
 //  a copy of this software and associated documentation files (the
@@ -32,17 +32,11 @@
 #include "i_printf.h"
 #include "g_game.h"
 #include "i_gamepad.h"
-#include "i_rumble.h"
 #include "i_timer.h"
 #include "i_video.h"
 #include "m_config.h"
 #include "m_input.h"
 #include "m_vector.h"
-
-#define CALBITS 24 // 8.24 fixed-point.
-#define CALUNIT (1 << CALBITS)
-#define CAL2CFG(x) ((x) * (double)CALUNIT)
-#define CFG2CAL(x) ((x) / (double)CALUNIT)
 
 #define DEFAULT_ACCEL 1.0f // Default accelerometer magnitude.
 
@@ -81,38 +75,47 @@ typedef enum
 
 typedef enum
 {
-    ACTION_NONE,
-    ACTION_DISABLE,
-    ACTION_ENABLE,
-    ACTION_INVERT,
-    ACTION_RESET,
-    ACTION_RESET_DISABLE,
-    ACTION_RESET_ENABLE,
-    ACTION_RESET_INVERT,
-} action_t;
+    BUTTON_MODE_DISABLE,
+    BUTTON_MODE_ENABLE,
+    BUTTON_MODE_INVERT,
+} button_mode_t;
+
+typedef enum
+{
+    STICK_EFFECT_NONE,
+    STICK_EFFECT_DISABLE,
+    STICK_EFFECT_ENABLE,
+} stick_effect_t;
 
 static boolean gyro_enable;
 static space_t gyro_space;
 static roll_t gyro_local_roll;
-static int gyro_button_action;
-static int gyro_stick_action;
+static button_mode_t gyro_button_mode;
+static boolean gyro_tap_reset;
+static stick_effect_t gyro_stick_effect;
 static double gyro_turn_sensitivity;
 static double gyro_look_sensitivity;
-static double gyro_acceleration;
+static boolean gyro_acceleration;
+static double gyro_accel_multiplier;
 static int gyro_accel_min_threshold;
 static int gyro_accel_max_threshold;
 static double gyro_steadying_threshold;
 static double gyro_smoothing_threshold;
 static double gyro_smoothing_time;
-static fixed_t gyro_calibration_a;
-static fixed_t gyro_calibration_x;
-static fixed_t gyro_calibration_y;
-static fixed_t gyro_calibration_z;
+static double gyro_calibration_a;
+static double gyro_calibration_x;
+static double gyro_calibration_y;
+static double gyro_calibration_z;
+
+typedef struct
+{
+    boolean tap;   // Gyro button is in a tapped state.
+    boolean press; // Gyro button is in a pressed state.
+    int time;      // When the gyro button was pressed (tics).
+} shared_mode_t;
 
 #define GYRO_TICS 7 // 200 ms
-static boolean gyro_tap;
-static boolean gyro_press;
-static int gyro_time;
+static shared_mode_t shared_mode;
 
 float gyro_axes[NUM_GYRO_AXES];
 
@@ -133,8 +136,9 @@ typedef struct motion_s
     float pitch_samples[NUM_SAMPLES];   // Pitch smoothing samples.
     float yaw_samples[NUM_SAMPLES];     // Yaw smoothing samples.
 
-    action_t button_action;             // Gyro button action.
-    action_t stick_action;              // Camera stick action.
+    button_mode_t button_mode;          // Gyro button mode.
+    boolean tap_reset;                  // Tap to reset camera.
+    stick_effect_t stick_effect;        // Camera stick effect.
     float smooth_time;                  // Smoothing window (seconds);
     float lower_smooth;                 // Lower smoothing threshold (rad/s).
     float upper_smooth;                 // Upper smoothing threshold (rad/s).
@@ -153,7 +157,6 @@ typedef struct
 {
     gyro_calibration_state_t state;
     int start_time;
-    int finish_time;
     int accel_count;
     int gyro_count;
     float accel_sum;
@@ -172,18 +175,18 @@ static void ClearGyroCalibration(void)
     memset(&cal, 0, sizeof(cal));
     motion.accel_magnitude = DEFAULT_ACCEL;
     motion.gyro_offset = (vec){0.0f, 0.0f, 0.0f};
-    gyro_calibration_a = 0;
-    gyro_calibration_x = 0;
-    gyro_calibration_y = 0;
-    gyro_calibration_z = 0;
+    gyro_calibration_a = 0.0;
+    gyro_calibration_x = 0.0;
+    gyro_calibration_y = 0.0;
+    gyro_calibration_z = 0.0;
 }
 
 void I_LoadGyroCalibration(void)
 {
-    motion.accel_magnitude = CFG2CAL(gyro_calibration_a) + DEFAULT_ACCEL;
-    motion.gyro_offset.x = CFG2CAL(gyro_calibration_x);
-    motion.gyro_offset.y = CFG2CAL(gyro_calibration_y);
-    motion.gyro_offset.z = CFG2CAL(gyro_calibration_z);
+    motion.accel_magnitude = gyro_calibration_a + DEFAULT_ACCEL;
+    motion.gyro_offset.x = gyro_calibration_x;
+    motion.gyro_offset.y = gyro_calibration_y;
+    motion.gyro_offset.z = gyro_calibration_z;
 
     I_Printf(VB_DEBUG, "Gyro calibration loaded: a: %f x: %f y: %f z: %f",
              motion.accel_magnitude, motion.gyro_offset.x, motion.gyro_offset.y,
@@ -192,10 +195,10 @@ void I_LoadGyroCalibration(void)
 
 static void SaveCalibration(void)
 {
-    gyro_calibration_a = CAL2CFG(motion.accel_magnitude - DEFAULT_ACCEL);
-    gyro_calibration_x = CAL2CFG(motion.gyro_offset.x);
-    gyro_calibration_y = CAL2CFG(motion.gyro_offset.y);
-    gyro_calibration_z = CAL2CFG(motion.gyro_offset.z);
+    gyro_calibration_a = motion.accel_magnitude - DEFAULT_ACCEL;
+    gyro_calibration_x = motion.gyro_offset.x;
+    gyro_calibration_y = motion.gyro_offset.y;
+    gyro_calibration_z = motion.gyro_offset.z;
 }
 
 static void ProcessAccelCalibration(void)
@@ -232,18 +235,20 @@ static void PostProcessCalibration(void)
              motion.gyro_offset.z, cal.accel_count, cal.gyro_count);
 }
 
-void I_UpdateGyroCalibrationState(void)
+int I_UpdateGyroCalibrationState(void)
 {
+    int progress = 0;
+
     switch (cal.state)
     {
         case GYRO_CALIBRATION_INACTIVE:
-            I_DisableRumble();
             cal.state = GYRO_CALIBRATION_STARTING;
             cal.start_time = I_GetTimeMS();
             break;
 
         case GYRO_CALIBRATION_STARTING:
-            if (I_GetTimeMS() - cal.start_time > 1500)
+            progress = 100 * (I_GetTimeMS() - cal.start_time) / 2000;
+            if (progress >= 100)
             {
                 motion.calibrating = true;
                 ClearGyroCalibration();
@@ -253,23 +258,26 @@ void I_UpdateGyroCalibrationState(void)
             break;
 
         case GYRO_CALIBRATION_ACTIVE:
-            if (I_GetTimeMS() - cal.start_time > 3000)
+            progress = 100 * (I_GetTimeMS() - cal.start_time) / 5000;
+            if (progress >= 100)
             {
                 motion.calibrating = false;
                 PostProcessCalibration();
                 cal.state = GYRO_CALIBRATION_COMPLETE;
-                cal.finish_time = I_GetTimeMS();
+                cal.start_time = I_GetTimeMS();
             }
             break;
 
         case GYRO_CALIBRATION_COMPLETE:
-            if (I_GetTimeMS() - cal.finish_time > 1500)
+            progress = 100 * (I_GetTimeMS() - cal.start_time) / 1000;
+            if (progress >= 100)
             {
                 cal.state = GYRO_CALIBRATION_INACTIVE;
-                I_UpdateRumbleEnabled();
             }
             break;
     }
+
+    return CLAMP(progress, 0, 100);
 }
 
 boolean I_GyroEnabled(void)
@@ -284,7 +292,7 @@ boolean I_GyroLocalSpace(void)
 
 boolean I_GyroAcceleration(void)
 {
-    return (gyro_acceleration - 1.0) > 1.0e-6;
+    return gyro_acceleration;
 }
 
 void I_SetStickMoving(boolean condition)
@@ -292,96 +300,65 @@ void I_SetStickMoving(boolean condition)
     motion.stick_moving = condition;
 }
 
-static void ResetCameraPress(void)
-{
-    if (M_InputGameActive(input_gyro))
-    {
-        if (!gyro_press)
-        {
-            players[consoleplayer].centering = true;
-            gyro_press = true;
-        }
-    }
-    else
-    {
-        gyro_press = false;
-    }
-}
-
 static void ResetCameraTap(void)
 {
     if (M_InputGameActive(input_gyro))
     {
-        if (!gyro_tap && !gyro_press)
+        if (!shared_mode.tap && !shared_mode.press)
         {
-            gyro_time = I_GetTime();
-            gyro_tap = true;
-            gyro_press = true;
+            shared_mode.time = I_GetTime();
+            shared_mode.tap = true;
+            shared_mode.press = true;
         }
-        else if (gyro_tap && gyro_press && I_GetTime() - gyro_time > GYRO_TICS)
+        else if (shared_mode.tap && shared_mode.press
+                 && I_GetTime() - shared_mode.time > GYRO_TICS)
         {
-            gyro_tap = false;
+            shared_mode.tap = false;
         }
     }
     else
     {
-        gyro_press = false;
+        shared_mode.press = false;
 
-        if (gyro_tap)
+        if (shared_mode.tap)
         {
-            if (I_GetTime() - gyro_time <= GYRO_TICS)
+            if (I_GetTime() - shared_mode.time <= GYRO_TICS)
             {
                 players[consoleplayer].centering = true;
             }
 
-            gyro_tap = false;
+            shared_mode.tap = false;
         }
     }
 }
 
 static boolean GyroActive(void)
 {
-    // Camera stick action has priority over gyro button action.
+    // Camera stick effect has priority over gyro button mode.
     if (motion.stick_moving)
     {
-        switch (motion.stick_action)
+        switch (motion.stick_effect)
         {
-            case ACTION_DISABLE:
+            case STICK_EFFECT_DISABLE:
                 return false;
 
-            case ACTION_ENABLE:
+            case STICK_EFFECT_ENABLE:
                 return true;
 
-            default:
+            default: // STICK_EFFECT_NONE
                 break;
         }
     }
 
-    switch (motion.button_action)
+    switch (motion.button_mode)
     {
-        case ACTION_DISABLE:
+        case BUTTON_MODE_DISABLE:
             return !M_InputGameActive(input_gyro);
 
-        case ACTION_ENABLE:
+        case BUTTON_MODE_ENABLE:
             return M_InputGameActive(input_gyro);
 
-        case ACTION_RESET_DISABLE:
-            ResetCameraTap();
-            return !M_InputGameActive(input_gyro);
-
-        case ACTION_RESET_ENABLE:
-            ResetCameraTap();
-            return M_InputGameActive(input_gyro);
-
-        case ACTION_RESET:
-            ResetCameraPress();
-            break;
-
-        case ACTION_RESET_INVERT:
-            ResetCameraTap();
-            break;
-
-        default:
+        default: // BUTTON_MODE_INVERT
             break;
     }
 
@@ -394,6 +371,11 @@ static boolean GyroActive(void)
 
 void I_CalcGyroAxes(boolean strafe)
 {
+    if (motion.tap_reset)
+    {
+        ResetCameraTap();
+    }
+
     if (GyroActive())
     {
         gyro_axes[GYRO_TURN] = !strafe ? RAD2TIC(gyro_axes[GYRO_TURN]) : 0.0f;
@@ -412,8 +394,7 @@ void I_CalcGyroAxes(boolean strafe)
             gyro_axes[GYRO_LOOK] = 0.0f;
         }
 
-        if ((motion.button_action == ACTION_INVERT
-             || motion.button_action == ACTION_RESET_INVERT)
+        if (motion.button_mode == BUTTON_MODE_INVERT
             && M_InputGameActive(input_gyro))
         {
             gyro_axes[GYRO_TURN] = -gyro_axes[GYRO_TURN];
@@ -538,21 +519,6 @@ static void SmoothGyro_Full(void)
 
     motion.gyro.x = raw_pitch + smooth_pitch;
     motion.gyro.y = raw_yaw + smooth_yaw;
-}
-
-static float raw[2];
-
-void I_GetRawGyroScaleMenu(float *scale, float *limit)
-{
-    const float deg_per_sec = LENGTH_F(raw[0], raw[1]) * 180.0f / PI_F;
-    *scale = CLAMP(deg_per_sec, 0.0f, 50.0f) / 50.0f;
-    *limit = gyro_smoothing_threshold / 50.0f;
-}
-
-static void SaveRawGyroData(void)
-{
-    raw[0] = motion.gyro.x;
-    raw[1] = motion.gyro.y;
 }
 
 //
@@ -711,8 +677,6 @@ void I_UpdateGyroData(const event_t *ev)
     CalcGravityVector();
     ApplyGyroSpace();
 
-    SaveRawGyroData();
-
     SmoothGyro();
     SteadyGyro();
     AccelerateGyro();
@@ -760,9 +724,7 @@ void I_ResetGyro(void)
     motion.index = 0;
     memset(motion.pitch_samples, 0, sizeof(motion.pitch_samples));
     memset(motion.yaw_samples, 0, sizeof(motion.yaw_samples));
-    gyro_tap = false;
-    gyro_press = false;
-    gyro_time = 0;
+    memset(&shared_mode, 0, sizeof(shared_mode));
 }
 
 void I_RefreshGyroSettings(void)
@@ -778,15 +740,18 @@ void I_RefreshGyroSettings(void)
         ApplyGyroSpace = ApplyGyroSpace_Local;
     }
 
-    motion.button_action = gyro_button_action;
-    motion.stick_action = gyro_stick_action;
+    motion.button_mode = gyro_button_mode;
+    motion.tap_reset = gyro_tap_reset;
+    motion.stick_effect = gyro_stick_effect;
 
     AccelerateGyro =
-        I_GyroAcceleration() ? AccelerateGyro_Full : AccelerateGyro_Skip;
+        (gyro_acceleration && (gyro_accel_multiplier - 1.0) > 1.0e-6)
+            ? AccelerateGyro_Full
+            : AccelerateGyro_Skip;
     motion.min_pitch_sens = gyro_look_sensitivity;
     motion.min_yaw_sens = gyro_turn_sensitivity;
-    motion.max_pitch_sens = motion.min_pitch_sens * gyro_acceleration;
-    motion.max_yaw_sens = motion.min_yaw_sens * gyro_acceleration;
+    motion.max_pitch_sens = motion.min_pitch_sens * gyro_accel_multiplier;
+    motion.max_yaw_sens = motion.min_yaw_sens * gyro_accel_multiplier;
     gyro_accel_max_threshold =
         MAX(gyro_accel_max_threshold, gyro_accel_min_threshold);
     motion.accel_min_thresh = gyro_accel_min_threshold * PI_F / 180.0f;
@@ -814,17 +779,21 @@ void I_BindGyroVaribales(void)
     BIND_NUM(gyro_local_roll,
         ROLL_ON, ROLL_OFF, ROLL_INVERT,
         "Local gyro space uses roll (0 = Off; 1 = On; 2 = Invert)");
-    BIND_NUM(gyro_button_action,
-        ACTION_ENABLE, ACTION_NONE, ACTION_RESET_INVERT,
-        "Gyro button action (0 = None; 1 = Disable Gyro; 2 = Enable Gyro; "
-        "3 = Invert Gyro; 4 = Reset Camera; 5 = Reset / Disable Gyro; "
-        "6 = Reset / Enable Gyro; 7 = Reset / Invert Gyro)");
-    BIND_NUM(gyro_stick_action,
-        ACTION_NONE, ACTION_NONE, ACTION_ENABLE,
-        "Camera stick action (0 = None; 1 = Disable Gyro; 2 = Enable Gyro)");
+    BIND_NUM(gyro_button_mode,
+        BUTTON_MODE_ENABLE, BUTTON_MODE_DISABLE, BUTTON_MODE_INVERT,
+        "Gyro button mode (0 = Disable Gyro; 1 = Enable Gyro; "
+        "3 = Invert Gyro)");
+    BIND_BOOL(gyro_tap_reset, false,
+        "Tap gyro button to reset camera.");
+    BIND_NUM(gyro_stick_effect,
+        STICK_EFFECT_NONE, STICK_EFFECT_NONE, STICK_EFFECT_ENABLE,
+        "Camera stick effect (0 = None; 1 = Disable Gyro; 2 = Enable Gyro)");
     BIND_FLOAT(gyro_turn_sensitivity, 2.5, 0.0, 20.0, "Gyro turn sensitivity");
     BIND_FLOAT(gyro_look_sensitivity, 2.5, 0.0, 20.0, "Gyro look sensitivity");
-    BIND_FLOAT(gyro_acceleration, 1.0, 1.0, 20.0, "Gyro acceleration multiplier");
+    BIND_BOOL(gyro_acceleration, false,
+        "Enable gyro acceleration.");
+    BIND_FLOAT(gyro_accel_multiplier, 2.0, 1.0, 20.0,
+        "Gyro acceleration multiplier.");
     BIND_NUM(gyro_accel_min_threshold, 0, 0, 300,
         "Lower threshold for applying gyro acceleration [degrees/second]");
     BIND_NUM(gyro_accel_max_threshold, 75, 0, 300,
@@ -836,8 +805,8 @@ void I_BindGyroVaribales(void)
     BIND_FLOAT(gyro_smoothing_time, 0.125, 0.0, 0.5,
         "Gyro smoothing time [seconds]");
 
-    BIND_NUM(gyro_calibration_a, 0, UL, UL, "Accelerometer calibration");
-    BIND_NUM(gyro_calibration_x, 0, UL, UL, "Gyro calibration (x-axis)");
-    BIND_NUM(gyro_calibration_y, 0, UL, UL, "Gyro calibration (y-axis)");
-    BIND_NUM(gyro_calibration_z, 0, UL, UL, "Gyro calibration (z-axis)");
+    BIND_FLOAT(gyro_calibration_a, 0.0, 0.0, 2.0, "Accelerometer calibration");
+    BIND_FLOAT(gyro_calibration_x, 0.0, -1.0, 1.0, "Gyro calibration (x-axis)");
+    BIND_FLOAT(gyro_calibration_y, 0.0, -1.0, 1.0, "Gyro calibration (y-axis)");
+    BIND_FLOAT(gyro_calibration_z, 0.0, -1.0, 1.0, "Gyro calibration (z-axis)");
 }

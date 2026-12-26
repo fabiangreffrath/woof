@@ -2150,13 +2150,13 @@ static void UpdateGyroItems(void)
     const boolean condition = (!gamepad || !gyro);
 
     MN_DisableItem(!gamepad || !I_GyroSupported(), "gyro_enable");
-    MN_DisableItem(condition, "gyro_button_action", "gyro_stick_action",
-                   "gyro_local_roll", "gyro_turn_sensitivity",
-                   "gyro_look_sensitivity", "Calibrate");
-    MN_DisableItem(condition, "gyro_space", "gyro_acceleration",
-                   "gyro_steadying_threshold", "gyro_smoothing_threshold");
-    MN_DisableItem(!acceleration, "gyro_accel_min_threshold",
-                   "gyro_accel_max_threshold");
+    MN_DisableItem(condition, "Calibrate", "gyro_button_mode", "gyro_tap_reset",
+                   "gyro_stick_effect", "gyro_space", "gyro_local_roll",
+                   "gyro_turn_sensitivity", "gyro_look_sensitivity",
+                   "gyro_acceleration", "gyro_steadying_threshold",
+                   "gyro_smoothing_threshold");
+    MN_DisableItem(!acceleration, "gyro_accel_multiplier",
+                   "gyro_accel_min_threshold", "gyro_accel_max_threshold");
     MN_DisableItem(!local_roll, "gyro_local_roll");
 }
 
@@ -2180,16 +2180,26 @@ void MN_OptionsUpdateGyroAcceleration(void)
     I_ResetGamepad();
 }
 
+void MN_OptionsStartGyroCalibration(void)
+{
+    M_StartSound(sfx_mnuact);
+    I_DisableRumble();
+    I_SetSensorEventState(true);
+    I_UpdateGyroCalibrationState();
+}
+
 static void DrawGyroCalibration(void)
 {
+    int progress;
+
     switch (I_GetGyroCalibrationState())
     {
         case GYRO_CALIBRATION_INACTIVE:
             break;
 
         case GYRO_CALIBRATION_STARTING:
-            MN_DrawNotification("Starting calibration...", CR_GRAY, false);
-            I_UpdateGyroCalibrationState();
+            progress = I_UpdateGyroCalibrationState();
+            MN_DrawProgress("Prepare for calibration...", progress);
             if (I_GetGyroCalibrationState() == GYRO_CALIBRATION_ACTIVE)
             {
                 M_StartSound(sfx_mnumov);
@@ -2197,17 +2207,19 @@ static void DrawGyroCalibration(void)
             break;
 
         case GYRO_CALIBRATION_ACTIVE:
-            MN_DrawNotification("Calibrating, please wait...", CR_GRAY, false);
-            I_UpdateGyroCalibrationState();
+            progress = I_UpdateGyroCalibrationState();
+            MN_DrawProgress("Calibrating, please wait...", progress);
             if (I_GetGyroCalibrationState() == GYRO_CALIBRATION_COMPLETE)
             {
+                I_SetSensorEventState(false);
+                I_UpdateRumbleEnabled();
                 M_StartSound(sfx_mnumov);
             }
             break;
 
         case GYRO_CALIBRATION_COMPLETE:
-            MN_DrawNotification("Calibration complete!", CR_GREEN, false);
             I_UpdateGyroCalibrationState();
+            MN_DrawNotification("Calibration complete!", CR_GREEN, false);
             if (I_GetGyroCalibrationState() == GYRO_CALIBRATION_INACTIVE)
             {
                 M_StartSound(sfx_mnucls);

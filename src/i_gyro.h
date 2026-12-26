@@ -2,7 +2,7 @@
 //
 //  Copyright (c) 2018-2021 Julian "Jibb" Smart
 //  Copyright (c) 2021-2024 Nicolas Lessard
-//  Copyright (c) 2024 ceski
+//  Copyright (c) 2024-2026 ceski
 //
 //  Permission is hereby granted, free of charge, to any person obtaining
 //  a copy of this software and associated documentation files (the
@@ -45,13 +45,12 @@ typedef enum gyro_calibration_state_e
 
 gyro_calibration_state_t I_GetGyroCalibrationState(void);
 void I_LoadGyroCalibration(void);
-void I_UpdateGyroCalibrationState(void);
+int I_UpdateGyroCalibrationState(void);
 
 boolean I_GyroEnabled(void);
 boolean I_GyroLocalSpace(void);
 boolean I_GyroAcceleration(void);
 void I_SetStickMoving(boolean condition);
-void I_GetRawGyroScaleMenu(float *scale, float *limit);
 void I_CalcGyroAxes(boolean strafe);
 void I_UpdateGyroData(const struct event_s *ev);
 void I_UpdateAccelData(const float *data);
