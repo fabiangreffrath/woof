@@ -63,13 +63,15 @@ typedef byte lighttable_t;
 #endif
 
 #ifdef _WIN32
-  #define DIR_SEPARATOR   '\\'
-  #define DIR_SEPARATOR_S "\\"
-  #define PATH_SEPARATOR  ';'
+  #define DIR_SEPARATOR    '\\'
+  #define DIR_SEPARATOR_S  "\\"
+  #define PATH_SEPARATOR   ';'
+  #define PATH_SEPARATOR_S ";"
 #else
-  #define DIR_SEPARATOR   '/'
-  #define DIR_SEPARATOR_S "/"
-  #define PATH_SEPARATOR  ':'
+  #define DIR_SEPARATOR    '/'
+  #define DIR_SEPARATOR_S  "/"
+  #define PATH_SEPARATOR   ':'
+  #define PATH_SEPARATOR_S ":"
 #endif
 
 #define arrlen(array) (sizeof(array) / sizeof(*array))

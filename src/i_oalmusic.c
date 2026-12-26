@@ -29,6 +29,7 @@
 #include "m_array.h"
 #include "m_config.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,6 +38,15 @@
 // queue last for about half second at 44.1khz.
 #define NUM_BUFFERS    4
 #define BUFFER_SAMPLES 4096
+
+// Auto gain tuning.
+#define AUTO_GAIN_TARGET_LUFS     -18.0f
+#define AUTO_GAIN_CEILING         0.891251f // -1 dBFS sample peak
+#define AUTO_GAIN_MIN_GAIN        0.01f
+#define AUTO_GAIN_MAX_GAIN        10.0f
+#define AUTO_GAIN_MIN_GAIN_FLOOR  0.0001f
+#define AUTO_GAIN_DEADBAND_LU     0.5f
+#define AUTO_GAIN_SLEW_DB_PER_SEC 5.0f
 
 static stream_module_t *all_modules[] =
 {
@@ -94,7 +104,11 @@ typedef struct
     ALsizei freq;
     ALsizei frame_size;
     int channels;
-    int total_frames;
+
+    uint64_t total_frames;
+    uint64_t last_analysis_frame;
+    double peak_max;
+    boolean auto_gain_playing;
 } stream_player_t;
 
 static stream_player_t player;
@@ -107,6 +121,11 @@ static boolean music_initialized;
 static ebur128_state *ebur_state;
 boolean auto_gain;
 
+static void ApplySourceGain(void)
+{
+    alSourcef(player.source, AL_GAIN, player.gain * player.auto_gain);
+}
+
 static void ShutdownAutoGain(void)
 {
     if (ebur_state)
@@ -117,7 +136,8 @@ static void ShutdownAutoGain(void)
 
 static void InitAutoGain(void)
 {
-    if (player.format == AL_FORMAT_MONO16 || player.format == AL_FORMAT_MONO_FLOAT32)
+    if (player.format == AL_FORMAT_MONO16
+        || player.format == AL_FORMAT_MONO_FLOAT32)
     {
         player.channels = 1;
     }
@@ -126,110 +146,175 @@ static void InitAutoGain(void)
         player.channels = 2;
     }
 
-    ebur_state = ebur128_init(player.channels, player.freq, EBUR128_MODE_S
-        | EBUR128_MODE_I | EBUR128_MODE_SAMPLE_PEAK | EBUR128_MODE_HISTOGRAM);
+    ShutdownAutoGain();
 
     player.auto_gain = 1.0f;
     player.total_frames = 0;
+    player.last_analysis_frame = 0;
+    player.peak_max = 0.0;
+    player.auto_gain_playing = false;
+
+    ebur_state = ebur128_init(player.channels, player.freq,
+        EBUR128_MODE_I | EBUR128_MODE_SAMPLE_PEAK | EBUR128_MODE_HISTOGRAM);
+
+    if (ebur_state == NULL)
+    {
+        I_Printf(VB_WARNING, "InitAutoGain: Failed to initialize EBU R128 state");
+        return;
+    }
+
+    if (player.channels == 1
+        && ebur128_set_channel(ebur_state, 0, EBUR128_DUAL_MONO)
+               != EBUR128_SUCCESS)
+    {
+        I_Printf(VB_WARNING, "InitAutoGain: Failed to set dual-mono channel");
+    }
 }
 
 static void AutoGain(uint32_t frames)
 {
-    if (!auto_gain)
+    if (!auto_gain || !ebur_state)
     {
         return;
     }
 
+    int result;
+
     if (player.format == AL_FORMAT_MONO16 || player.format == AL_FORMAT_STEREO16)
     {
-        ebur128_add_frames_short(ebur_state, (int16_t *)player.data, frames);
+        result = ebur128_add_frames_short(ebur_state, (int16_t *)player.data, frames);
     }
     else
     {
-        ebur128_add_frames_float(ebur_state, (float *)player.data, frames);
+        result = ebur128_add_frames_float(ebur_state, (float *)player.data, frames);
+    }
+
+    if (result != EBUR128_SUCCESS)
+    {
+        I_Printf(VB_ERROR, "AutoGain: Failed to analyze audio frames");
+        ShutdownAutoGain();
+        player.auto_gain = 1.0f;
+        ApplySourceGain();
+        return;
     }
 
     player.total_frames += frames;
 
-    const float target = -23.0f; // UFS
-
-    boolean failed = false;
-    double momentary = 0.0;
-    double shortterm = 0.0;
-    double global = 0.0;
-    double relative = 0.0;
-
-    if (EBUR128_SUCCESS != ebur128_loudness_momentary(ebur_state, &momentary))
+    // Track the maximum sample peak over the whole stream.
+    double peak_max = player.peak_max;
+    for (int c = 0; c < player.channels; ++c)
     {
-        failed = true;
-    }
-
-    if (EBUR128_SUCCESS != ebur128_loudness_shortterm(ebur_state, &shortterm))
-    {
-        failed = true;
-    }
-
-    if (EBUR128_SUCCESS != ebur128_loudness_global(ebur_state, &global))
-    {
-        failed = true;
-    }
-
-    if (EBUR128_SUCCESS != ebur128_relative_threshold(ebur_state, &relative))
-    {
-        failed = true;
-    }
-
-    if (player.total_frames < 3 * BUFFER_SAMPLES && !failed)
-    {
-        if (momentary > -70.0)
+        double peak = 0.0;
+        if (ebur128_prev_sample_peak(ebur_state, c, &peak) == EBUR128_SUCCESS
+            && peak > peak_max)
         {
-            float diff = target - momentary;
-            player.auto_gain = DB_TO_GAIN(diff);
+            peak_max = peak;
+        }
+    }
+    player.peak_max = peak_max;
+
+    boolean gain_changed = false;
+
+    // Clamp immediately so a stale gain can never exceed the peak ceiling.
+    if (player.peak_max > 0.0)
+    {
+        const float peak_limit =
+            (float)(AUTO_GAIN_CEILING / player.peak_max);
+        if (player.auto_gain > peak_limit)
+        {
+            player.auto_gain = MAX(peak_limit, AUTO_GAIN_MIN_GAIN_FLOOR);
+            gain_changed = true;
         }
     }
 
-    if (relative > -70.0 && momentary > relative && !failed)
-    {
-        double peak_L = 0.0;
-        double peak_R = 0.0;
+    const uint64_t analysis_frames = (player.freq + 5) / 10;
 
-        if (EBUR128_SUCCESS != ebur128_prev_sample_peak(ebur_state, 0, &peak_L))
+    if (player.total_frames - player.last_analysis_frame < analysis_frames)
+    {
+        if (gain_changed)
         {
-            failed = true;
+            ApplySourceGain();
+        }
+        return;
+    }
+
+    const uint64_t elapsed_frames = player.total_frames - player.last_analysis_frame;
+    player.last_analysis_frame = player.total_frames;
+
+    // For a partially filled 400 ms window, ebur128 still divides the
+    // accumulated energy by the full window length; undo that bias.
+    const uint64_t window_frames = analysis_frames * 4;
+
+    double loudness = 0.0;
+    boolean have_loudness = false;
+
+    if (player.total_frames < window_frames)
+    {
+        double momentary = 0.0;
+        if (ebur128_loudness_momentary(ebur_state, &momentary) == EBUR128_SUCCESS
+            && momentary > -70.0)
+        {
+            loudness =
+                momentary
+                + 10.0 * log10((double)window_frames / player.total_frames);
+            have_loudness = true;
+        }
+    }
+    else
+    {
+        double global = 0.0;
+        if (ebur128_loudness_global(ebur_state, &global) == EBUR128_SUCCESS
+            && global > -70.0)
+        {
+            loudness = global;
+            have_loudness = true;
+        }
+    }
+
+    if (have_loudness)
+    {
+        float target_gain =
+            DB_TO_GAIN(AUTO_GAIN_TARGET_LUFS - (float)loudness);
+        target_gain = CLAMP(target_gain, AUTO_GAIN_MIN_GAIN, AUTO_GAIN_MAX_GAIN);
+
+        if (player.peak_max > 0.0)
+        {
+            target_gain = MIN(
+                target_gain, (float)(AUTO_GAIN_CEILING / player.peak_max));
+            target_gain = MAX(target_gain, AUTO_GAIN_MIN_GAIN_FLOOR);
         }
 
-        if (player.channels == 2)
+        if (!player.auto_gain_playing)
         {
-            if (EBUR128_SUCCESS
-                != ebur128_prev_sample_peak(ebur_state, 1, &peak_R))
+            // Pre-buffered audio is inaudible yet, so snap to the estimate.
+            if (player.auto_gain != target_gain)
             {
-                failed = true;
+                player.auto_gain = target_gain;
+                gain_changed = true;
             }
         }
-
-        if (!failed)
+        else
         {
-            const float weight_m = 0.1f;
-            const float weight_s = 1.0f;
-            const float weight_i = 1.0f;
-            float loudness = (weight_m * momentary + weight_s * shortterm
-                              + weight_i * global)
-                             / (weight_m + weight_s + weight_i);
+            const float current_db = 20.0f * log10f(player.auto_gain);
+            const float target_db = 20.0f * log10f(target_gain);
+            const float diff_db = target_db - current_db;
 
-            float diff = target - loudness;
-
-            float gain = DB_TO_GAIN(diff);
-
-            double peak = (peak_L > peak_R) ? peak_L : peak_R;
-
-            if (peak >= 0.00001 && gain * peak < 1.0f)
+            if (fabsf(diff_db) > AUTO_GAIN_DEADBAND_LU)
             {
-                player.auto_gain = gain;
+                const float max_step =
+                    AUTO_GAIN_SLEW_DB_PER_SEC * (float)elapsed_frames
+                    / (float)player.freq;
+                const float step = CLAMP(diff_db, -max_step, max_step);
+                player.auto_gain *= DB_TO_GAIN(step);
+                gain_changed = true;
             }
         }
     }
 
-    alSourcef(player.source, AL_GAIN, player.gain * player.auto_gain);
+    if (gain_changed)
+    {
+        ApplySourceGain();
+    }
 }
 
 static boolean UpdatePlayer(void)
@@ -308,6 +393,7 @@ static boolean StartPlayer(void)
     int i;
 
     player.data = malloc(BUFFER_SAMPLES * player.frame_size);
+    player.auto_gain_playing = false;
 
     // Rewind the source position and clear the buffer queue.
     alSourceRewind(player.source);
@@ -346,6 +432,8 @@ static boolean StartPlayer(void)
     }
 
     alSourceQueueBuffers(player.source, i, player.buffers);
+    ApplySourceGain();
+    player.auto_gain_playing = true;
 
     return true;
 }
@@ -421,6 +509,8 @@ void I_OAL_ShutdownStream(void)
         stream_modules[i]->I_ShutdownStream();
     }
 
+    ShutdownAutoGain();
+
     alDeleteSources(1, &player.source);
     alDeleteBuffers(NUM_BUFFERS, player.buffers);
     if (alGetError() != AL_NO_ERROR)
@@ -454,6 +544,7 @@ static int fl_gain;
 #endif
 
 static int opl_gain;
+static int clap_gain;
 
 static void I_OAL_SetMusicVolume(int volume)
 {
@@ -476,9 +567,13 @@ static void I_OAL_SetMusicVolume(int volume)
             player.gain *= (ALfloat)DB_TO_GAIN(fl_gain);
         }
     #endif
-
-        alSourcef(player.source, AL_GAIN, player.gain);
+        else if (active_module == &stream_clap_module)
+        {
+            player.gain *= (ALfloat)DB_TO_GAIN(clap_gain);
+        }
     }
+
+    ApplySourceGain();
 }
 
 static void I_OAL_PauseSong(void *handle)
@@ -636,6 +731,7 @@ static void I_OAL_BindVariables(void)
     BIND_NUM(fl_gain, 0, -20, 20, "[FluidSynth] Gain [dB]");
 #endif
     BIND_NUM(opl_gain, 0, -20, 20, "[OPL3 Emulation] Gain [dB]");
+    BIND_NUM(clap_gain, 0, -20, 20, "[CLAP Plugin] Gain [dB]");
     for (int i = 0; i < arrlen(midi_modules); ++i)
     {
         midi_modules[i]->I_BindVariables();

@@ -13,7 +13,6 @@
 
 #include "s_trakinfo.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include "i_printf.h"

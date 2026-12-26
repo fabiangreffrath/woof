@@ -31,6 +31,7 @@
 #include "i_rumble.h"
 #include "m_array.h"
 #include "m_misc.h"
+#include "mn_menu.h"
 #include "mn_options.h"
 #include "p_mobj.h"
 #include "s_sound.h"
@@ -623,6 +624,8 @@ void I_SetSoundModule(void)
 
     CacheSounds();
     MN_OptionsUpdateAdvancedSoundItems(snd_module != SND_MODULE_3D);
+
+    MN_DisableItem(!snd_limiter, "snd_channels_per_sfx");
 }
 
 boolean I_SetMidiPlayer(const char *module_name, int device)
