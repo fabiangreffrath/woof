@@ -16,7 +16,6 @@
 #include <math.h>
 #include <string.h>
 
-#include "d_event.h"
 #include "d_player.h"
 #include "deh_strings.h"
 #include "doomdef.h"
@@ -621,11 +620,10 @@ static void UpdateRate(sbe_widget_t *widget, player_t *player)
     }
     ST_AddLine(widget, line1);
 
-    if (voxels_rendering)
+    if (VX_Enabled())
     {
-        static char line2[60];
-        M_snprintf(line2, sizeof(line2), "%s Voxels %4d", xlat[CR_GRAY].str,
-                   rendered_voxels);
+        static char line2[80];
+        M_snprintf(line2, sizeof(line2), GRAY_S " Voxels %4d", rendered_voxels);
         ST_AddLine(widget, line2);
     }
 }

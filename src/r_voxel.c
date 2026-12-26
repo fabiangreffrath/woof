@@ -23,6 +23,7 @@
 #include "i_system.h"
 #include "i_video.h"
 #include "info.h"
+#include "m_config.h"
 #include "m_fixed.h"
 #include "m_misc.h"
 #include "m_swap.h"
@@ -41,8 +42,8 @@
 #include "z_zone.h"
 
 static boolean voxels_found;
-boolean voxels_rendering, default_voxels_rendering;
-boolean voxel_mipmapping;
+static boolean voxels_rendering, default_voxels_rendering;
+static boolean voxel_mipmapping;
 
 struct Voxel
 {
@@ -60,6 +61,9 @@ struct Voxel
 
 #define MAX_MIPMAPS 5
 
+// Largest supported model dimension in any axis.
+#define VX_MAX_MODEL_SIZE 256
+
 struct VoxelBatch
 {
 	int num_mipmaps;
@@ -68,6 +72,10 @@ struct VoxelBatch
 	// [Alaux] How far the model can go behind the view plane
 	// before it's completely out of view
 	fixed_t  circumradius;
+
+	// bounding radius in three dimensions, used to pick the model/sprite
+	// switch distance (a tall model has a small circumradius)
+	fixed_t  lod_radius;
 };
 
 #define MAX_FRAMES  29
@@ -116,19 +124,26 @@ static void VX_CreateRemapTable (byte * p, byte * table)
 }
 
 
-static void VX_RemapSlabColors (struct Voxel * v, int x, int y, byte * table)
+static boolean VX_RemapSlabColors (struct Voxel * v, int x, int y,
+                                   byte * table, int data_size)
 {
 	int A = v->offsets[y     * v->x_size + x];
 	int B = v->offsets[(y+1) * v->x_size + x];
 
 	if (! (A < B))
-		return;
+		return true;
+
+	if (A < 0 || B > data_size)
+		return false;
 
 	byte * slab = &v->data[A];
 	byte * end  = &v->data[B];
 
 	while (slab < end)
 	{
+		if (end - slab < 3)
+			return false;
+
 		byte top  = *slab++;
 		byte len  = *slab++;
 		byte face = *slab++;
@@ -137,11 +152,16 @@ static void VX_RemapSlabColors (struct Voxel * v, int x, int y, byte * table)
 		(void) top;
 		(void) face;
 
+		if (len > end - slab)
+			return false;
+
 		for (i = 0 ; i < len ; i++, slab++)
 		{
 			*slab = table[*slab];
 		}
 	}
+
+	return true;
 }
 
 
@@ -155,103 +175,93 @@ static void VX_Decode (struct VoxelBatch *const batch, byte * p, int length)
 	byte remap_table[256];
 
 	// This is where the mipmaps end and the palette begins
-	byte * end_p = p + length - 768;
+	byte * const end_p = p + length - 768;
 
 	VX_CreateRemapTable (end_p, remap_table);
 
-	for (int i = 0; i < MAX_MIPMAPS && p < end_p; i++)
+	for (int i = 0; i < MAX_MIPMAPS && end_p - p >= 7 * 4; i++)
 	{
 		byte *const orig_p = p;
 
-		struct Voxel *const v = Z_Malloc (sizeof(struct Voxel), PU_STATIC, NULL);
-
 		int temp;
-
-		int numbytes;
 
 		// numbytes is a 4-byte little-endian integer
 		memcpy(&temp, p, sizeof(temp));
-		numbytes = LONG(temp);
+		int numbytes = LONG(temp);
 		p += 4;
+
+		// The chunk starts after the numbytes field and holds the 24-byte
+		// model header, the offset tables and the slab data.
+		if (numbytes < 6 * 4 ||
+		    (int64_t)numbytes > (int64_t)(end_p - orig_p) - 4)
+			break;
 
 		// Dimensions are 4-byte little-endian integers
-
 		memcpy(&temp, p, sizeof(temp));
-		v->x_size = LONG(temp);
+		int x_size = LONG(temp);
 		p += 4;
 
 		memcpy(&temp, p, sizeof(temp));
-		v->y_size = LONG(temp);
+		int y_size = LONG(temp);
 		p += 4;
 
 		memcpy(&temp, p, sizeof(temp));
-		v->z_size = LONG(temp);
+		int z_size = LONG(temp);
 		p += 4;
 
-		if (v->x_size == 0 || v->y_size == 0 || v->z_size == 0)
-		{
-			Z_Free(v);
+		if (x_size <= 0 || x_size > VX_MAX_MODEL_SIZE ||
+		    y_size <= 0 || y_size > VX_MAX_MODEL_SIZE ||
+		    z_size <= 0 || z_size > VX_MAX_MODEL_SIZE)
 			break;
-		}
 
 		// Pivots are 4-byte little-endian 24.8 fixed-point values
-
 		memcpy(&temp, p, sizeof(temp));
-		v->x_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		fixed_t x_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
 		p += 4;
 
 		memcpy(&temp, p, sizeof(temp));
-		v->y_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		fixed_t y_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
 		p += 4;
 
 		memcpy(&temp, p, sizeof(temp));
-		v->z_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
+		fixed_t z_pivot = shiftleft32(LONG(temp), FRACBITS - 8);
 		p += 4;
 
-		{
-			const fixed_t
-				x_size = IntToFixed(v->x_size),
-				y_size = IntToFixed(v->y_size);
+		// The offset tables must fit between the header and chunk end.
+		const int64_t offset_table_size =
+			4 * (int64_t)(x_size + 1) + 2 * (int64_t)x_size * (y_size + 1);
 
-			const fixed_t
-				x_radius = MAX(v->x_pivot, x_size - v->x_pivot),
-				y_radius = MAX(v->y_pivot, y_size - v->y_pivot);
-
-			// [Alaux] Calculate the circumradius from the full model
-			if (i == 0)
-			{
-				batch->circumradius = sqrt((int64_t) x_radius * x_radius + (int64_t) y_radius * y_radius);
-			}
-		}
+		if (offset_table_size > (int64_t)numbytes - 6 * 4)
+			break;
 
 		// decode the offset values...
 		int xoffsets[260];
 
 		int x;
-		for (x = 0 ; x <= v->x_size ; x++)
+		for (x = 0 ; x <= x_size ; x++)
 		{
 			xoffsets[x] = (int)p[0] | (p[1] << 8) | (p[2] << 16);
 			p += 4;
 		}
 
-		int num_offsets = v->x_size * (v->y_size + 1);
+		int num_offsets = x_size * (y_size + 1);
 
 		int min_offset = (1 << 30);
 		int max_offset = 0;
 
-		v->offsets = Z_Malloc (sizeof(int) * num_offsets, PU_STATIC, NULL);
+		int *offsets = Z_Malloc (sizeof(int) * num_offsets, PU_STATIC, NULL);
 
-		for (x = 0 ; x < v->x_size ; x++)
+		for (x = 0 ; x < x_size ; x++)
 		{
 			int y;
-			for (y = 0 ; y <= v->y_size ; y++)
+			for (y = 0 ; y <= y_size ; y++)
 			{
 				int offset = (int)p[0] | (p[1] << 8);
 				p += 2;
 
 				offset = offset + xoffsets[x];
 
-				v->offsets[y * v->x_size + x] = offset;
+				offsets[y * x_size + x] = offset;
 
 				if (offset < min_offset) min_offset = offset;
 				if (offset > max_offset) max_offset = offset;
@@ -259,31 +269,74 @@ static void VX_Decode (struct VoxelBatch *const batch, byte * p, int length)
 		}
 
 		int data_size = max_offset - min_offset;
-		if (data_size <= 0)
+		if (data_size <= 0 ||
+		    min_offset < 0 || max_offset > numbytes - 6 * 4)
 		{
-			Z_Free(v->offsets);
-			Z_Free(v);
+			Z_Free(offsets);
 			break;
 		}
 
 		for (x = 0 ; x < num_offsets ; x++)
-			v->offsets[x] -= min_offset;
+			offsets[x] -= min_offset;
+
+		struct Voxel *const v = Z_Malloc (sizeof(struct Voxel), PU_STATIC, NULL);
+
+		v->x_size = x_size;
+		v->y_size = y_size;
+		v->z_size = z_size;
+		v->x_pivot = x_pivot;
+		v->y_pivot = y_pivot;
+		v->z_pivot = z_pivot;
+		v->offsets = offsets;
 
 		// copy the slab data
-		p = orig_p + (7 * 4) + min_offset;
+		p = orig_p + 7 * 4 + min_offset;
 
 		v->data = Z_Malloc (data_size, PU_STATIC, NULL);
 
 		memcpy (v->data, p, data_size);
 
+		{
+			const fixed_t
+				fx_size = IntToFixed(v->x_size),
+				fy_size = IntToFixed(v->y_size);
+
+			const fixed_t
+				x_radius = MAX(v->x_pivot, fx_size - v->x_pivot),
+				y_radius = MAX(v->y_pivot, fy_size - v->y_pivot);
+
+			// [Alaux] Calculate the circumradius from the full model
+			if (i == 0)
+			{
+				batch->circumradius = sqrt((int64_t) x_radius * x_radius + (int64_t) y_radius * y_radius);
+
+				const fixed_t z_radius = MAX(v->z_pivot, IntToFixed(v->z_size) - v->z_pivot);
+
+				batch->lod_radius = MAX(batch->circumradius, z_radius);
+			}
+		}
+
 		// remap colors...
-		for (x = 0 ; x < v->x_size ; x++)
+		boolean valid = true;
+		for (x = 0 ; x < v->x_size && valid ; x++)
 		{
 			int y;
 			for (y = 0 ; y < v->y_size ; y++)
 			{
-				VX_RemapSlabColors (v, x, y, remap_table);
+				if (! VX_RemapSlabColors (v, x, y, remap_table, data_size))
+				{
+					valid = false;
+					break;
+				}
 			}
+		}
+
+		if (!valid)
+		{
+			Z_Free(v->data);
+			Z_Free(v->offsets);
+			Z_Free(v);
+			break;
 		}
 
 		batch->mipmaps[batch->num_mipmaps++] = v;
@@ -314,7 +367,7 @@ static boolean VX_Load (int spr, int frame)
 	byte *buf = W_CacheLumpNum(lumpnum, PU_STATIC);
 	int len   = W_LumpLength(lumpnum);
 
-  struct VoxelBatch *const batch = &all_voxels[spr][frame];
+	struct VoxelBatch *const batch = &all_voxels[spr][frame];
 
 	VX_Decode (batch, buf, len);
 
@@ -378,18 +431,148 @@ void VX_Init (void)
 //------------------------------------------------------------------------
 
 #define VX_MINZ         (   4 * FRACUNIT)
-#define VX_MAX_DIST     (2048 * FRACUNIT)
-#define VX_MIN_DIST     ( 512 * FRACUNIT)
-#define VX_DIST_STEP    ( 512 * FRACUNIT)
 
-static int vx_max_dist = VX_MAX_DIST;
+// Upper bound of the model/sprite switch distance, in map units.
+#define VX_MAX_DIST     (8192 * FRACUNIT)
 
-void VX_SetMaxDistForHeight(int height, int max_height)
+// A model stays a voxel while the camera is closer than this many times its
+// bounding radius, i.e. while its angular radius is above ~1/48 rad.
+#define VX_LOD_K        (  48 * FRACUNIT)
+
+// Distance at which a model is given up to the sprite path: proportional to
+// its bounding radius, capped by VX_MAX_DIST.
+static fixed_t VX_ModelMaxDist (const struct VoxelBatch *v)
 {
-	const int steps = MAX(0, max_height - height) / (SCREENHEIGHT / 2);
+	const int64_t scaled = ((int64_t)v->lod_radius * VX_LOD_K) >> FRACBITS;
 
-	vx_max_dist = CLAMP(VX_MAX_DIST - steps * VX_DIST_STEP,
-	                    VX_MIN_DIST, VX_MAX_DIST);
+	return (fixed_t)MIN((int64_t)VX_MAX_DIST, scaled);
+}
+
+// Per-frame allowance for voxel rasterization, in model cells (a cell is one
+// model column of one voxel height).
+static int voxel_budget_cells = 500; // * 1000 cells
+
+// A model also costs a fixed amount of work per draw (projection, vissprite,
+// per-column setup), so every model is charged this many cell-equivalents.
+#define VX_BUDGET_MODEL_COST  64
+
+// Bucket width of the budget histogram.
+#define VX_BUDGET_STEP   (32 * FRACUNIT)
+#define VX_BUDGET_BUCKETS ((VX_MAX_DIST) / (VX_BUDGET_STEP))
+
+// However dense the scene, models closer than this stay voxels.
+#define VX_BUDGET_MIN_DIST (256 * FRACUNIT)
+
+static fixed_t vx_budget_dist = VX_MAX_DIST;
+
+static const fixed_t vx_mipmap_scale_mult[MAX_MIPMAPS] = {
+	FRACUNIT, FRACUNIT * 2, FRACUNIT * 4, FRACUNIT * 8, FRACUNIT * 16
+};
+
+// Chooses the mipmap level for a given projected scale (screen pixels per
+// model unit). Shared by the pre-frame budget pass and VX_ProjectVoxel so
+// both use the same level.
+static int VX_SelectMipmap (const struct VoxelBatch *batch, fixed_t xscale)
+{
+	if (!voxel_mipmapping)
+		return 0;
+
+	const int mipmap = (xscale > FRACUNIT/2)  ? 0
+	                 : (xscale > FRACUNIT/4)  ? 1
+	                 : (xscale > FRACUNIT/8)  ? 2
+	                 : (xscale > FRACUNIT/16) ? 3
+	                 :                          4;
+
+	return MIN(mipmap, batch->num_mipmaps - 1);
+}
+
+// Charges the scene's voxel models to a Chebyshev-distance histogram and cuts
+// the distance where the running cost would exceed vx_budget_cells. Runs once
+// per frame on the main thread, before the render contexts are dispatched.
+// Models are charged the cell count of the mipmap level they would draw.
+void VX_UpdateBudget (void)
+{
+	vx_budget_dist = VX_MAX_DIST;
+
+	if (! STRICTMODE(voxels_rendering))
+		return;
+
+	int64_t cost[VX_BUDGET_BUCKETS] = {0};
+
+	for (int i = 0 ; i < numsectors ; i++)
+	{
+		for (mobj_t *thing = sectors[i].thinglist ; thing ; thing = thing->snext)
+		{
+			if (thing == viewplayer->mo)
+				continue;
+
+			const struct VoxelBatch *const batch =
+				&all_voxels[thing->sprite][thing->frame & FF_FRAMEMASK];
+
+			if (!batch->num_mipmaps)
+				continue;
+
+			// the same rejections as VX_ProjectVoxel: only models that would
+			// be drawn are charged to the budget
+			const fixed_t dx = thing->x - viewx;
+			const fixed_t dy = thing->y - viewy;
+			const fixed_t limit = VX_ModelMaxDist (batch);
+
+			if (abs (dx) > limit || abs (dy) > limit)
+				continue;
+
+			const fixed_t tx = FixedMul (dx, viewsin) - FixedMul (dy, viewcos);
+			const fixed_t ty = FixedMul (dx, viewcos) + FixedMul (dy, viewsin);
+
+			int mipmap;
+
+			if (ty < VX_MINZ)
+			{
+				if (ty < -batch->circumradius)
+					continue;
+
+				mipmap = 0;
+			}
+			else
+			{
+				if (ty > batch->circumradius && abs (tx) / max_project_slope > ty)
+					continue;
+
+				mipmap = VX_SelectMipmap (batch, FixedDiv (projection, ty));
+			}
+
+			const struct Voxel *const v = batch->mipmaps[mipmap];
+			const fixed_t dist = MAX (abs (dx), abs (dy));
+			const int bucket = MIN (dist / VX_BUDGET_STEP, VX_BUDGET_BUCKETS - 1);
+			const int64_t model_cost =
+				(int64_t)v->x_size * v->y_size + VX_BUDGET_MODEL_COST;
+
+			cost[bucket] += model_cost;
+		}
+	}
+
+	int64_t total = 0;
+	fixed_t cap = VX_MAX_DIST;
+	const int64_t budget_cells = voxel_budget_cells * 1000;
+
+	for (int i = 0 ; i < VX_BUDGET_BUCKETS ; i++)
+	{
+		if (total + cost[i] > budget_cells && cost[i] > 0)
+		{
+			// models of this bucket and farther ones become sprites
+			cap = i * VX_BUDGET_STEP;
+			break;
+		}
+
+		total += cost[i];
+	}
+
+	vx_budget_dist = MAX (cap, VX_BUDGET_MIN_DIST);
+}
+
+boolean VX_Enabled (void)
+{
+	return voxels_rendering;
 }
 
 struct VisVoxel
@@ -560,17 +743,13 @@ static boolean VX_CheckFrustum (fixed_t x1, fixed_t y1, fixed_t x2, fixed_t y2,
 }
 
 
-boolean VX_ProjectVoxel(
-	mobj_t *thing,
-	int lightlevel_override,
-	fixed_t gx,
-	fixed_t gy,
-	fixed_t gz,
-	angle_t angle,
-	fixed_t tran_x,
-	fixed_t tran_y
-)
+boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override,
+                         fixed_t gx, fixed_t gy, fixed_t gz, angle_t angle,
+                         fixed_t tran_x, fixed_t tran_y)
 {
+	if (! STRICTMODE(voxels_rendering))
+		return false;
+
 	// skip the player thing we are viewing from
 	if (thing == viewplayer->mo)
 		return true;
@@ -584,8 +763,10 @@ boolean VX_ProjectVoxel(
 	if (!batch->num_mipmaps)
 		return false;
 
-	// too far away?
-	if (abs (tran_x) > vx_max_dist || abs (tran_y) > vx_max_dist)
+	// too far away? the per-frame budget can only tighten this limit
+	const fixed_t max_dist = MIN (VX_ModelMaxDist (batch), vx_budget_dist);
+
+	if (abs (tran_x) > max_dist || abs (tran_y) > max_dist)
 		return false;
 
 	fixed_t tx = FixedMul (tran_x, viewsin) - FixedMul (tran_y, viewcos);
@@ -611,22 +792,11 @@ boolean VX_ProjectVoxel(
 
 		xscale = FixedDiv (projection, ty);
 
-		mipmap = !voxel_mipmapping      ? 0
-		       : (xscale > FRACUNIT/2)  ? 0
-		       : (xscale > FRACUNIT/4)  ? 1
-		       : (xscale > FRACUNIT/8)  ? 2
-		       : (xscale > FRACUNIT/16) ? 3
-		       :                          4;
-
-		mipmap = MIN(mipmap, batch->num_mipmaps - 1);
+		mipmap = VX_SelectMipmap (batch, xscale);
 	}
 
-	static const fixed_t MIPMAP_SCALE_MULT[] = {
-		FRACUNIT, FRACUNIT * 2, FRACUNIT * 4, FRACUNIT * 8, FRACUNIT * 16
-	};
-
 	struct Voxel * v = batch->mipmaps[mipmap];
-	fixed_t scale_mult = MIPMAP_SCALE_MULT[mipmap];
+	fixed_t scale_mult = vx_mipmap_scale_mult[mipmap];
 
 	fixed_t yscale = xscale;
 
@@ -1197,4 +1367,15 @@ void VX_DrawVoxel (vissprite_t * spr)
 	vx_eye_y = v->y_pivot + FixedMul (delta_x, s) - FixedMul (delta_y, c);
 
 	VX_RecursiveDraw (spr, 0, 0, v->x_size, v->y_size);
+}
+
+
+void VX_BindVoxelVariables (void)
+{
+	M_BindBool("voxels_rendering", &default_voxels_rendering, &voxels_rendering,
+               true, wad_no, "Allow voxel models");
+	BIND_BOOL(voxel_mipmapping, true,
+			  "Use voxel mipmaps (faster, slightly lower fidelity)");
+	BIND_NUM(voxel_budget_cells, 500, 100, 4000,
+			"Voxel cells budget, used for LOD calculation");
 }

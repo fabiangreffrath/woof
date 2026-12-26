@@ -58,6 +58,7 @@
 #include "mn_newgame.h"
 #include "mn_options.h"
 #include "r_main.h"
+#include "r_voxel.h"
 #include "s_sound.h"
 #include "st_stuff.h"
 #include "st_widgets.h"
@@ -171,6 +172,7 @@ void M_InitConfig(void)
 
     I_BindVideoVariables();
     R_BindRenderVariables();
+    VX_BindVoxelVariables();
 
     I_BindSoundVariables();
     S_BindSoundVariables();

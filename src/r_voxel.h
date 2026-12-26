@@ -26,23 +26,18 @@ void VX_ClearVoxels (void);
 // Widest circumradius of a sprite's voxel frames, or 0 when it has none.
 fixed_t VX_SpriteRadius (int sprite);
 
-boolean VX_ProjectVoxel(
-	struct mobj_s *thing,
-	int lightlevel_override,
-	fixed_t gx,
-	fixed_t gy,
-	fixed_t gz,
-	angle_t angle,
-	fixed_t tran_x,
-	fixed_t tran_y
-);
+struct mobj_s;
+boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override,
+                         fixed_t gx, fixed_t gy, fixed_t gz, angle_t angle,
+                         fixed_t tran_x, fixed_t tran_y);
 
 struct vissprite_s;
 void VX_DrawVoxel (struct vissprite_s * vis);
 
-extern boolean voxels_rendering, default_voxels_rendering;
-extern boolean voxel_mipmapping;
+void VX_UpdateBudget (void);
 
-void VX_SetMaxDistForHeight(int height, int max_height);
+boolean VX_Enabled (void);
+
+void VX_BindVoxelVariables (void);
 
 #endif  /* __R_VOXEL__ */
