@@ -19,7 +19,7 @@
 #include <string.h>
 
 #include "d_main.h"
-#include "d_rollback.h"
+#include "rb_rollback.h"
 #include "g_game.h"
 #include "i_gamepad.h"
 #include "i_timer.h"

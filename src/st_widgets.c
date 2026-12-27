@@ -40,6 +40,7 @@
 #include "p_spec.h"
 #include "r_main.h"
 #include "r_voxel.h"
+#include "rb_present.h"
 #include "st_sbardef.h"
 #include "st_stuff.h"
 #include "v_video.h"
@@ -206,6 +207,7 @@ void ST_ResetMessages(void)
 
     HU_ResetMessages();
     HU_ResetChat();
+    RB_ResetPresentation();
 }
 
 static char title_string[HU_MAXLINELENGTH];

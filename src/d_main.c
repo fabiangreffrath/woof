@@ -90,6 +90,7 @@
 #include "r_main.h"
 #include "r_state.h"
 #include "r_voxel.h"
+#include "rb_present.h"
 #include "s_sound.h"
 #include "s_trakinfo.h"
 #include "st_stuff.h"
@@ -312,6 +313,8 @@ void D_Display(void)
         ST_Erase();
     }
 
+    RB_BeginPresentedView();
+
     switch (gamestate) // do buffered drawing
     {
         case GS_LEVEL:
@@ -411,6 +414,8 @@ void D_Display(void)
     M_Drawer();  // menu is drawn even on top of everything
 
     MP_DrawWaitScreen();
+
+    RB_EndPresentedView();
 
     NetUpdate(); // send out any new accumulation
 

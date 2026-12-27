@@ -21,7 +21,7 @@
 #include "d_event.h"
 #include "d_loop.h"
 #include "d_net.h"
-#include "d_rollback.h"
+#include "rb_rollback.h"
 #include "d_ticcmd.h"
 #include "doomdef.h"
 #include "doomstat.h"

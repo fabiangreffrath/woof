@@ -18,7 +18,7 @@
 #include <string.h>
 
 #include "d_event.h"
-#include "d_rollback.h"
+#include "rb_rollback.h"
 #include "doomdef.h"
 #include "doomstat.h"
 #include "hu_message.h"
@@ -29,6 +29,7 @@
 #include "nw_common.h"
 #include "nw_defs.h"
 #include "p_keyframe.h"
+#include "rb_present.h"
 
 // How many tics we are allowed to run ahead of the confirmed data.
 
@@ -290,7 +291,7 @@ void RB_ReceiveTic(int tic, ticcmd_t *ticcmds, boolean *players_mask)
 
         if (i < MAXPLAYERS && ticcmds[i].chatchar)
         {
-            HU_ChatChar(tic, i, ticcmds[i].chatchar);
+            RB_ChatChar(tic, i, ticcmds[i].chatchar);
         }
     }
 

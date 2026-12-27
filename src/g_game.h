@@ -43,6 +43,13 @@ boolean G_MovementResponder(struct event_s *ev);
 boolean G_Responder(struct event_s *ev);
 boolean G_CheckDemoStatus(void);
 void G_CheckDemoRecordingStatus(void);
+
+// Commit actions requested by simulation (special ticcmd buttons, demo end):
+// the presentation layer calls these once the requesting tic is confirmed.
+
+void G_ConfirmedSaveGame(int slot);
+void G_ConfirmedReloadLevel(void);
+void G_ConfirmedEndDemo(int demo_offset);
 void G_DeathMatchSpawnPlayer(int playernum);
 void G_InitNew(skill_t skill, int episode, int map, boolean from_savegame);
 void G_SimplifiedInitNew(int episode, int map);

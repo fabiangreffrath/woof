@@ -2215,13 +2215,23 @@ void A_Scream(mobj_t *actor)
 
 void A_XScream(mobj_t *actor)
 {
-  S_StartSoundEx(actor, sfx_slop);
+  // A player death is simulated ahead of its confirmation: the sound waits
+  // for the tic, so a mispredicted death is neither heard nor lost.
+  if (actor->player)
+    S_StartSoundConfirmed(actor, sfx_slop);
+  else
+    S_StartSoundEx(actor, sfx_slop);
 }
 
 void A_Pain(mobj_t *actor)
 {
   if (actor->info->painsound)
-    S_StartSoundPain(actor, actor->info->painsound);
+    {
+      if (actor->player)
+        S_StartSoundPainConfirmed(actor, actor->info->painsound);
+      else
+        S_StartSoundPain(actor, actor->info->painsound);
+    }
 }
 
 void A_Fall(mobj_t *actor)
@@ -2745,7 +2755,9 @@ void A_PlayerScream(mobj_t *mo)
   int sound = sfx_pldeth;  // Default death sound.
   if (gamemode != shareware && mo->health < -50) // killough 12/98
     sound = sfx_pdiehi;   // IF THE PLAYER DIES LESS THAN -50% WITHOUT GIBBING
-  S_StartSoundEx(mo, sound);
+  // The scream presents simulated state (health and the death state that
+  // chose it): hold it until the tic is confirmed.
+  S_StartSoundConfirmed(mo, sound);
 }
 
 //

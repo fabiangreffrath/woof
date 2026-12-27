@@ -15,8 +15,8 @@
 //     Rollback netcode for multiplayer games.
 //
 
-#ifndef D_ROLLBACK_H
-#define D_ROLLBACK_H
+#ifndef RB_ROLLBACK_H
+#define RB_ROLLBACK_H
 
 #include "d_ticcmd.h"
 #include "doomtype.h"

@@ -53,6 +53,7 @@
 #include "p_user.h"
 #include "hu_crosshair.h"
 #include "r_data.h"
+#include "rb_present.h"
 #include "r_defs.h"
 #include "r_draw.h"
 #include "r_main.h"
@@ -2322,7 +2323,7 @@ void ST_Ticker(void)
     // Release the messages and chat characters of the tics that can no
     // longer be rolled back.
 
-    HU_DispatchEvents();
+    RB_DispatchEvents();
 
     if (!sbardef)
     {

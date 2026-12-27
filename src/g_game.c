@@ -31,23 +31,22 @@
 #include "d_iwad.h"
 #include "d_main.h"
 #include "d_player.h"
-#include "d_rollback.h"
 #include "d_ticcmd.h"
 #include "deh_bex_partimes.h"
 #include "deh_main.h"
-#include "deh_strings.h"
 #include "deh_misc.h"
+#include "deh_strings.h"
 #include "doomdata.h"
 #include "doomdef.h"
 #include "doomkeys.h"
 #include "doomstat.h"
 #include "doomtype.h"
 #include "f_finale.h"
-#include "g_game.h"
-#include "g_skillinfo.h"
 #include "f_wipe.h"
+#include "g_game.h"
 #include "g_nextweapon.h"
 #include "g_rewind.h"
+#include "g_skillinfo.h"
 #include "g_umapinfo.h"
 #include "hu_chat.h"
 #include "hu_command.h"
@@ -85,9 +84,9 @@
 #include "p_inter.h"
 #include "p_keyframe.h"
 #include "p_map.h"
-#include "p_overunder.h"
 #include "p_maputl.h"
 #include "p_mobj.h"
+#include "p_overunder.h"
 #include "p_pspr.h"
 #include "p_saveg.h"
 #include "p_setup.h"
@@ -99,6 +98,8 @@
 #include "r_main.h"
 #include "r_sky.h"
 #include "r_state.h"
+#include "rb_present.h"
+#include "rb_rollback.h"
 #include "s_musinfo.h"
 #include "s_sound.h"
 #include "sounds.h"
@@ -620,7 +621,12 @@ static void AdjustWeaponSelection(int *newweapon)
 
 static boolean FilterDeathUseAction(void)
 {
-    if (players[consoleplayer].playerstate == PST_DEAD && gamestate == GS_LEVEL)
+    // The local death is simulated ahead of its confirmation; the death
+    // actions must not consume input before the death is final.
+    const boolean dead = players[consoleplayer].playerstate == PST_DEAD
+                         && (!rollback_enabled || RB_LocalDeathConfirmed());
+
+    if (dead && gamestate == GS_LEVEL)
     {
         switch (death_use_action)
         {
@@ -1660,7 +1666,19 @@ static void G_WriteDemoTiccmd(ticcmd_t* cmd)
   // rewrites the bytes of the tics it replays.
 
   if (!rollback_resim && M_InputGameActive(input_demo_quit)) // press to end demo recording
-    G_CheckDemoStatus();
+  {
+    // With rollback the recording cannot end until the tic carrying the
+    // request is confirmed; the tics written past it would be predicted.
+    if (!rollback_enabled || !RB_RecordEndDemo())
+    {
+      G_CheckDemoStatus();
+
+      if (!demorecording)
+      {
+        return;
+      }
+    }
+  }
 
   demo_p[0] = cmd->forwardmove;
   demo_p[1] = cmd->sidemove;
@@ -3511,7 +3529,7 @@ void G_Ticker(void)
 	      // carrying it can no longer be rolled back.
 
 	      if (netgame && i != consoleplayer)
-		HU_ChatChar(gametic / ticdup, i, cmd->chatchar);
+		RB_ChatChar(gametic / ticdup, i, cmd->chatchar);
 
 	      // check for turbo cheats
 	      // killough 2/14/98, 2/20/98 -- only warn in netgames and demos
@@ -3554,6 +3572,13 @@ void G_Ticker(void)
 	    }
 	}
 
+      // The demo bytes of the tic end here. A confirmed demo end truncates
+      // the recording to this offset, dropping the predicted tics written
+      // past the confirmed one.
+
+      if (rollback_enabled && demorecording && !demoplayback)
+        RB_RecordDemoOffset(G_DemoPointerOffset());
+
       if (demoplayback)
         ++playback_tic;
 
@@ -3568,10 +3593,9 @@ void G_Ticker(void)
 	    case BTS_RELOAD:
 	      if (!demoplayback) // ignore in demos
 	      {
-	        gameaction = ga_reloadlevel;
-	        if (demorecording)
+	        if (!RB_RecordReloadLevel())
 	        {
-	          quickstart_queued = true;
+	          G_ConfirmedReloadLevel();
 	        }
 	      }
 	      break;
@@ -3590,11 +3614,15 @@ void G_Ticker(void)
 	      break;
 
 	    case BTS_SAVEGAME:
-		if (!savedescription[0])
-		  strcpy(savedescription, "NET GAME");
-		savegameslot =
+	      {
+		const int slot =
 		  (players[i].cmd.buttons & BTS_SAVEMASK)>>BTS_SAVESHIFT;
-		gameaction = ga_savegame;
+
+		if (!RB_RecordSaveGame(slot))
+		{
+		  G_ConfirmedSaveGame(slot);
+		}
+	      }
 	      break;
 
 	    default:
@@ -3903,6 +3931,49 @@ void G_DoReborn(int playernum)
 void G_ScreenShot(void)
 {
   gameaction = ga_screenshot;
+}
+
+// Commit actions requested from simulation are performed by the presentation
+// layer once the requesting tic is confirmed: a predicted tic must not
+// reload the level, save a game or end the demo recording.
+
+void G_ConfirmedReloadLevel(void)
+{
+    gameaction = ga_reloadlevel;
+
+    if (demorecording)
+    {
+        quickstart_queued = true;
+    }
+}
+
+void G_ConfirmedSaveGame(int slot)
+{
+    if (!savedescription[0])
+    {
+        strcpy(savedescription, "NET GAME");
+    }
+
+    savegameslot = slot;
+    gameaction = ga_savegame;
+}
+
+void G_ConfirmedEndDemo(int demo_offset)
+{
+    if (!demorecording)
+    {
+        return;
+    }
+
+    // Drop the tics recorded after the confirmed one: their inputs may still
+    // have been predicted.
+
+    if (demo_offset >= 0)
+    {
+        G_SetDemoPointerOffset(demo_offset);
+    }
+
+    G_CheckDemoStatus();
 }
 
 //

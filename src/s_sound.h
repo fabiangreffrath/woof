@@ -77,6 +77,14 @@ void S_StartSoundPreset(const struct mobj_s *origin, int sfx_id,
 void S_StartSoundPain(const struct mobj_s *origin, int sfx_id);
 void S_StartSoundHitFloor(const struct mobj_s *origin, int sfx_id);
 
+void S_StartSoundConfirmed(const struct mobj_s *origin, int sfx_id);
+void S_StartSoundPainConfirmed(const struct mobj_s *origin, int sfx_id);
+
+// Play a sound recorded by RB_RecordSound() once its tic is confirmed.
+
+void S_PlayRecordedSound(const struct mobj_s *origin, int sfx_id,
+                         int pitch_range, int rumble_type);
+
 // Thing at <source> causes sound. Thing at <origin> emits sound.
 // Rumbles if displayplayer is <source>.
 void S_StartSoundSource(const struct mobj_s *source,

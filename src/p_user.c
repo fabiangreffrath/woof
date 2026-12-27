@@ -23,6 +23,7 @@
 
 #include "d_event.h"
 #include "d_player.h"
+#include "rb_rollback.h"
 #include "d_ticcmd.h"
 #include "doomdef.h"
 #include "doomstat.h"
@@ -326,7 +327,9 @@ void P_DeathThink (player_t* player)
     player->playerstate = PST_REBORN;
   }
 
-  if (death_use_state == DEATH_USE_STATE_PENDING)
+  if (death_use_state == DEATH_USE_STATE_PENDING
+      && !rollback_resim
+      && (!rollback_enabled || RB_TicConfirmed(gametic / ticdup)))
   {
     death_use_state = DEATH_USE_STATE_ACTIVE;
 
