@@ -416,11 +416,11 @@ void VX_Init (void)
 
 	voxels_rendering = default_voxels_rendering;
 
-	if (!voxels_found)
+	if (! voxels_found)
 	{
 		voxels_rendering = false;
-		MN_DisableItem(true, "voxels_rendering");
-		I_Printf(VB_INFO, "not found.");
+		MN_DisableItem (true, "voxels_rendering", "voxel_budget_cells");
+		I_Printf (VB_INFO, "not found.");
 	}
 	else
 	{
