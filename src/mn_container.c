@@ -2566,6 +2566,27 @@ static void DrawFooter(mn_menu_t *menu)
     }
 }
 
+void MN_DrawProgress(const char *text, int progress)
+{
+    // Draw window background.
+    patch_t *patch = V_CachePatchName("M_VBOX", PU_CACHE);
+    int x = (SCREENWIDTH - patch->width) / 2;
+    int y = (SCREENHEIGHT - patch->height) / 2;
+    V_DrawPatch(x, y, patch);
+
+    // Draw progress bar.
+    const int prog_x = x + 3 + video.deltaw;
+    const int prog_y = y + 3;
+    const int prog_w = (patch->width - 6) * progress / 100;
+    const int prog_h = patch->height - 6;
+    V_FillRect(prog_x, prog_y, MAX(0, prog_w), MAX(0, prog_h), mn_dark_gray);
+
+    // Draw notification text.
+    x = (SCREENWIDTH - MN_GetPixelWidth(text)) / 2;
+    y = (SCREENHEIGHT - MN_StringHeight(text)) / 2;
+    MN_DrawString(x, y, CR_GRAY, text);
+}
+
 void MN_DrawNotification(const char *text, int color, boolean blink)
 {
     patch_t *patch = V_CachePatchName("M_VBOX", PU_CACHE);
@@ -2679,14 +2700,14 @@ void MN_ContainerDrawer(void)
     DrawHints(menu);
     V_ResetClipY();
 
+    UpdateScrollbar(menu);
+    DrawScrollbar(menu);
+    DrawFooter(menu);
+
     if (menu->pages[menu->page].draw)
     {
         menu->pages[menu->page].draw(menu, &menu->pages[menu->page]);
     }
-
-    UpdateScrollbar(menu);
-    DrawScrollbar(menu);
-    DrawFooter(menu);
 
     if (menu->confirm)
     {

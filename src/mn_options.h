@@ -75,6 +75,7 @@ void MN_OptionsUpdateRumble(void);
 void MN_OptionsUpdateGyroAiming(void);
 void MN_OptionsUpdateGyroOrientation(void);
 void MN_OptionsUpdateGyroAcceleration(void);
+void MN_OptionsStartGyroCalibration(void);
 void MN_OptionsUpdateAllGamepadItems(void);
 
 void MN_DrawGyroPage(const mn_menu_t *menu, const mn_page_t *page);

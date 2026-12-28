@@ -1269,7 +1269,6 @@ static void M_ClearMenus(void)
     customskill_active = false;
     MN_ContainerClose();
 
-    I_SetSensorEventState(false);
     G_ClearInput();
     M_ResumeSound();
 }
@@ -2447,7 +2446,6 @@ void MN_StartControlPanel(void)
     itemOn = currentMenu->lastOn;        // JDC
     highlight_item = 0;
 
-    I_SetSensorEventState(true);
     G_ClearInput();
 
     M_PauseSound();
