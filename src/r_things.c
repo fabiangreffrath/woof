@@ -718,8 +718,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   tr_y = interpy - viewy;
 
   // andrewj: voxel support
-  if (STRICTMODE(voxels_rendering) &&
-      VX_ProjectVoxel(thing, lightlevel_override,
+  if (VX_ProjectVoxel(thing, lightlevel_override,
                       interpx, interpy, interpz, interpangle, tr_x, tr_y))
   {
     return;

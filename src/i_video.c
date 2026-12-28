@@ -58,7 +58,6 @@
 #include "r_draw.h"
 #include "r_main.h"
 #include "r_plane.h"
-#include "r_voxel.h"
 #include "s_sound.h"
 #include "st_stuff.h"
 #include "v_palette.h"
@@ -1413,8 +1412,6 @@ static void ResetResolution(int height)
     video.deltaw = (video.unscaledw - NONWIDEWIDTH) / 2;
 
     adjust_aspect = video.aspect_v_factor != FRACUNIT;
-
-    VX_SetMaxDistForHeight(video.height, current_video_height);
 
     V_Init();
     R_InitVisplanesRes();
