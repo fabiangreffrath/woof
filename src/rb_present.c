@@ -30,6 +30,7 @@
 #include "m_misc.h"
 #include "p_mobj.h"
 #include "s_sound.h"
+#include "st_stuff.h"
 
 #define RB_EVENT_TICS   16
 #define RB_EVENT_SOUNDS 8
@@ -56,6 +57,9 @@ typedef struct
 
     int num_sounds;
     rb_sound_t sounds[RB_EVENT_SOUNDS];
+
+    boolean palette;
+    int palette_layer;
 
     boolean automap_stop;
     boolean reload_level;
@@ -238,6 +242,20 @@ boolean RB_RecordSound(const struct mobj_s *origin, int sfx_id,
     return true;
 }
 
+boolean RB_RecordPalette(int layer)
+{
+    rb_event_t *event = CurrentEvent();
+
+    if (!event)
+    {
+        return false;
+    }
+
+    event->palette = true;
+    event->palette_layer = layer;
+    return true;
+}
+
 boolean RB_RecordAutomapStop(void)
 {
     rb_event_t *event = CurrentEvent();
@@ -331,6 +349,11 @@ static void PresentEvent(rb_event_t *event)
     if (event->announce)
     {
         HU_QueueAnnouncement(event->secret);
+    }
+
+    if (event->palette)
+    {
+        ST_SetPaletteLayer(event->palette_layer);
     }
 
     if (event->automap_stop)

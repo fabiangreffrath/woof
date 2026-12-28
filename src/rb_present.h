@@ -53,6 +53,7 @@ void RB_ChatChar(int tic, int player, char ch);
 
 boolean RB_RecordSound(const struct mobj_s *origin, int sfx_id,
                        int pitch_range, int rumble_type);
+boolean RB_RecordPalette(int layer);
 boolean RB_RecordAutomapStop(void);
 boolean RB_RecordReloadLevel(void);
 boolean RB_RecordSaveGame(int slot);
