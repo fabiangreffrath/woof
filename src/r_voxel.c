@@ -571,10 +571,6 @@ boolean VX_ProjectVoxel(
 	fixed_t tran_y
 )
 {
-	// skip the player thing we are viewing from
-	if (thing == viewplayer->mo)
-		return true;
-
 	// does the voxel model exist?
 	int spr   = thing->sprite;
 	int frame = thing->frame & FF_FRAMEMASK;

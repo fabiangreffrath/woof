@@ -30,6 +30,7 @@ struct mobj_s;
 // back.
 
 void RB_BeginTic(int tic);
+void RB_EndTic(void);
 void RB_DispatchEvents(void);
 void RB_ResetPresentation(void);
 

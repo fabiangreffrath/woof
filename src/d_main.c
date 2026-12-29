@@ -417,8 +417,6 @@ void D_Display(void)
 
     RB_EndPresentedView();
 
-    NetUpdate(); // send out any new accumulation
-
     if (demobar && demoplayback)
     {
         ST_DemoProgressBar(true);

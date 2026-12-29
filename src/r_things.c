@@ -691,6 +691,15 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   fixed_t tr_x, tr_y, gxt, gyt, tz;
   fixed_t interpx, interpy, interpz, interpangle;
 
+  // The camera sits inside the viewer's own mobj, so it is never drawn. The
+  // old near-plane rejection is not enough when the camera and the mobj are
+  // interpolated from different states (raw stall, rollback, death view).
+
+  if (thing == viewplayer->mo)
+  {
+      return;
+  }
+
   // [AM] Interpolate between current and last position,
   //      if prudent.
   if (uncapped &&
@@ -1222,6 +1231,12 @@ static void R_SortMobj(mobj_t *mobj)
     // MF_NOSECTOR things live in nosectorthinglist; sec->thinglist never
     // contains them, so neither should this index (they are invisible).
     if (mobj->flags & MF_NOSECTOR)
+    {
+        return;
+    }
+
+    // The viewer's own mobj is never projected.
+    if (mobj == viewplayer->mo)
     {
         return;
     }

@@ -114,6 +114,11 @@ void D_RunTic(ticcmd_t *cmds, boolean *ingame)
     // A rollback overwrites the slot with the corrected state.
 
     RB_RecordView(gametic / ticdup);
+
+    // Presentation recorded anywhere in the tic (including the palette at
+    // the end of ST_Ticker) belongs to this tic's slot until here.
+
+    RB_EndTic();
 }
 
 // Load game settings from the specified structure and

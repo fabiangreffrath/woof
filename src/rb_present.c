@@ -76,7 +76,7 @@ static rb_event_t events[RB_EVENT_TICS];
 
 static int present_tic = -1;
 
-// Set while a tic is being simulated; presentation of a level tic is
+// Set between RB_BeginTic() and RB_EndTic(); presentation of a level tic is
 // collected into its slot, everything outside a tic is shown at once.
 
 static boolean in_tic;
@@ -331,6 +331,11 @@ void RB_BeginTic(int tic)
     in_tic = true;
 }
 
+void RB_EndTic(void)
+{
+    in_tic = false;
+}
+
 static void PresentEvent(rb_event_t *event)
 {
     for (int i = 0; i < event->num_sounds; ++i)
@@ -390,8 +395,6 @@ static void PresentEvent(rb_event_t *event)
 void RB_DispatchEvents(void)
 {
     const int curtic = CurrentTic();
-
-    in_tic = false;
 
     // A resimulation is not a new tic: its events are released afterwards,
     // when the tics it replayed are final.

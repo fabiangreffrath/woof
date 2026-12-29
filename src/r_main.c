@@ -1486,11 +1486,6 @@ void R_RenderPlayerView(player_t *player)
         AutoDetectHOM();
     }
 
-    // check for new console commands.
-    // [MT] kept before the parallel render starts; the NetUpdate() calls that
-    // used to sit between the render phases are gone.
-    NetUpdate();
-
     const int contexts = R_ActiveContexts();
 
     R_EnsureContextStamps(contexts);
@@ -1528,9 +1523,6 @@ void R_RenderPlayerView(player_t *player)
     }
 
     R_AggregateStats(contexts);
-
-    // Check for new console commands.
-    NetUpdate();
 }
 
 //
