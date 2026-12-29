@@ -750,10 +750,6 @@ boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override,
 	if (! STRICTMODE(voxels_rendering))
 		return false;
 
-	// skip the player thing we are viewing from
-	if (thing == viewplayer->mo)
-		return true;
-
 	// does the voxel model exist?
 	int spr   = thing->sprite;
 	int frame = thing->frame & FF_FRAMEMASK;
