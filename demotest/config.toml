@@ -47,3 +47,16 @@ demo_url = "https://dsdarchive.com/files/demos/longdays/76921/lodam642.zip"
 wad = "longdays.wad"
 wad_url = "https://dsdarchive.com/files/wads/doom2/1879/longdays.zip"
 levelstat = "longdays.txt"
+
+[[demo]]
+demo = "utep1-756.lmp"
+demo_url = "https://dsdarchive.com/files/demos/utakata/119433/utep1-756.zip"
+wad = "UTAKATA.wad"
+wad_url = "https://dsdarchive.com/files/wads/doom2/5259/utakata.zip"
+levelstat = "utakataep1.txt"
+
+[[demo]]
+demo = "utep2-711.lmp"
+demo_url = "https://dsdarchive.com/files/demos/utakata/120448/utep2-711.zip"
+wad = "UTAKATA.wad"
+levelstat = "utakataep2.txt"

@@ -269,7 +269,7 @@ jobs:
       - name: Test
         run: |
           cd demotest
-          python demotest --jobs 4 --port ../build/src/woof
+          python demotest.py --jobs 4 --port ../build/src/woof
 
       - name: Save demotest cache
         if: steps.cache-demotest.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
