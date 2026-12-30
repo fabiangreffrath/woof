@@ -110,11 +110,12 @@
 
 #include "miniz.h"
 
-#define SAVEGAMESIZE  0x20000
-#define SAVESTRINGSIZE  24
+#define SAVEGAMESIZE   0x20000
+#define SAVESTRINGSIZE 24
 #define MIN_MAXPLAYERS 32
 
 size_t savegamesize = SAVEGAMESIZE; // killough
+
 static byte     consistancy[MAXPLAYERS][BACKUPTICS];
 
 gameaction_t    gameaction;
@@ -124,14 +125,16 @@ int             gameepisode;
 int             gamemap;
 mapentry_t*     gamemapinfo;
 
+boolean         secretexit;
+
 // If non-zero, exit the level after this number of minutes.
 int             timelimit;
 
 int             paused;
-boolean         sendpause;     // send a pause event next tic
-boolean         sendsave;      // send a save event next tic
-boolean         sendreload;    // send a reload level event next tic
-boolean         sendjoin;      // send a join demo event next tic
+static boolean  sendpause;     // send a pause event next tic
+static boolean  sendsave;      // send a save event next tic
+static boolean  sendreload;    // send a reload level event next tic
+static boolean  sendjoin;      // send a join demo event next tic
 boolean         usergame;      // ok to save / end game
 boolean         nodrawers;     // for comparative timing purposes
 boolean         noblit;        // for comparative timing purposes
@@ -146,7 +149,7 @@ int             consoleplayer; // player taking events and displaying
 int             displayplayer; // view being displayed
 int             gametic;
 int             levelstarttic; // gametic at level start
-int             boom_basetic;       // killough 9/29/98: for demo sync
+int             boom_basetic;  // killough 9/29/98: for demo sync
 int             true_basetic;
 int             totalkills, totalitems, totalsecret;    // for intermission
 int             max_kill_requirement; // DSDA UV Max category requirements
@@ -169,48 +172,48 @@ boolean reset_inventory = false;
 //
 // controls (have defaults)
 //
-int     key_escape = KEY_ESCAPE;                           // phares 4/13/98
-int     key_help = KEY_F1;                                 // phares 4/13/98
+int key_escape = KEY_ESCAPE; // phares 4/13/98
+int key_help = KEY_F1;       // phares 4/13/98
 
 // [FG] double click acts as "use"
 static boolean dclick_use;
 
-#define MAXPLMOVE   (forwardmove[1])
-#define TURBOTHRESHOLD  0x32
-#define SLOWTURNTICS  6
-#define QUICKREVERSE 32768 // 180 degree reverse                    // phares
+#define MAXPLMOVE      (forwardmove[1])
+#define TURBOTHRESHOLD 0x32
+#define SLOWTURNTICS   6
+#define QUICKREVERSE   32768 // 180 degree reverse                    // phares
 
 fixed_t forwardmove[2] = {0x19, 0x32};
 fixed_t default_sidemove[2] = {0x18, 0x28};
 fixed_t *sidemove = default_sidemove;
-const fixed_t angleturn[3] = {640, 1280, 320};  // + slow turn
+static const fixed_t angleturn[3] = {640, 1280, 320}; // + slow turn
 
 boolean gamekeydown[NUMKEYS];
-int     turnheld;       // for accelerative turning
+static int turnheld; // for accelerative turning
 
 boolean mousebuttons[NUM_MOUSE_BUTTONS];
 
 // mouse values are used once
 static float mousex;
 static float mousey;
-boolean dclick;
+static boolean dclick;
 
 static ticcmd_t basecmd;
 
 boolean joybuttons[NUM_GAMEPAD_BUTTONS];
 
-static int   savegameslot = -1;
-static int   savegamepage;
-char  savedescription[SAVESTRINGSIZE];
+static int savegameslot = -1;
+static int savegamepage;
+static char savedescription[SAVESTRINGSIZE];
 
 static boolean save_autosave;
 static boolean autosave;
 
-//jff 3/24/98 declare startskill external, define defaultskill here
-int default_skill;               //note 1-based
+// jff 3/24/98 declare startskill external, define defaultskill here
+int default_skill; // note 1-based
 
 // killough 2/8/98: make corpse queue variable in size
-int    bodyqueslot, bodyquesize, default_bodyquesize; // killough 2/8/98, 10/98
+int bodyqueslot, bodyquesize, default_bodyquesize; // killough 2/8/98, 10/98
 
 // Player corpse queue, indexed modulo bodyquesize. This is part of the
 // simulation state that rollback must be able to restore.
@@ -234,8 +237,7 @@ static weapontype_t LastWeapon(void)
 {
     const weapontype_t weapon = players[consoleplayer].lastweapon;
 
-    if (weapon < wp_fist || weapon >= NUMWEAPONS
-        || !G_WeaponSelectable(weapon))
+    if (weapon < wp_fist || weapon >= NUMWEAPONS || !G_WeaponSelectable(weapon))
     {
         return wp_nochange;
     }
@@ -302,32 +304,32 @@ void G_SetTimeScale(void)
 
 static void ClearLocalView(void)
 {
-  memset(&localview, 0, sizeof(localview));
+    memset(&localview, 0, sizeof(localview));
 }
 
 static void UpdateLocalView_FakeLongTics(void)
 {
-  localview.angle -= localview.angleoffset << FRACBITS;
-  localview.rawangle -= localview.angleoffset;
-  localview.angleoffset = 0;
-  localview.pitch = 0;
-  localview.rawpitch = 0.0;
-  localview.oldlerpangle = localview.lerpangle;
-  localview.lerpangle = localview.angle;
+    localview.angle -= localview.angleoffset << FRACBITS;
+    localview.rawangle -= localview.angleoffset;
+    localview.angleoffset = 0;
+    localview.pitch = 0;
+    localview.rawpitch = 0.0;
+    localview.oldlerpangle = localview.lerpangle;
+    localview.lerpangle = localview.angle;
 }
 
 static void (*UpdateLocalView)(void);
 
 void G_UpdateLocalViewFunction(void)
 {
-  if (lowres_turn && fake_longtics)
-  {
-    UpdateLocalView = UpdateLocalView_FakeLongTics;
-  }
-  else
-  {
-    UpdateLocalView = ClearLocalView;
-  }
+    if (lowres_turn && fake_longtics)
+    {
+        UpdateLocalView = UpdateLocalView_FakeLongTics;
+    }
+    else
+    {
+        UpdateLocalView = ClearLocalView;
+    }
 }
 
 //
@@ -344,136 +346,136 @@ static float mousex_tic;
 
 static void ClearQuickstartTic(void)
 {
-  axis_turn_tic = 0.0f;
-  gyro_turn_tic = 0.0f;
-  mousex_tic = 0.0f;
+    axis_turn_tic = 0.0f;
+    gyro_turn_tic = 0.0f;
+    mousex_tic = 0.0f;
 }
 
 static void ApplyQuickstartCache(ticcmd_t *cmd, boolean strafe)
 {
-  static float axis_turn_cache[TICRATE];
-  static float gyro_turn_cache[TICRATE];
-  static float mousex_cache[TICRATE];
-  static short angleturn_cache[TICRATE];
-  static int index;
+    static float axis_turn_cache[TICRATE];
+    static float gyro_turn_cache[TICRATE];
+    static float mousex_cache[TICRATE];
+    static short angleturn_cache[TICRATE];
+    static int index;
 
-  if (quickstart_cache_tics < 1)
-  {
-    return;
-  }
-
-  if (quickstart_queued)
-  {
-    axes[AXIS_TURN] = 0.0f;
-    gyro_axes[GYRO_TURN] = 0.0f;
-    mousex = 0.0f;
-
-    if (strafe)
+    if (quickstart_cache_tics < 1)
     {
-      for (int i = 0; i < quickstart_cache_tics; i++)
-      {
-        axes[AXIS_TURN] += axis_turn_cache[i];
-        gyro_axes[GYRO_TURN] += gyro_turn_cache[i];
-        mousex += mousex_cache[i];
-      }
+        return;
+    }
 
-      cmd->angleturn = 0;
-      localview.rawangle = 0.0;
+    if (quickstart_queued)
+    {
+        axes[AXIS_TURN] = 0.0f;
+        gyro_axes[GYRO_TURN] = 0.0f;
+        mousex = 0.0f;
+
+        if (strafe)
+        {
+            for (int i = 0; i < quickstart_cache_tics; i++)
+            {
+                axes[AXIS_TURN] += axis_turn_cache[i];
+                gyro_axes[GYRO_TURN] += gyro_turn_cache[i];
+                mousex += mousex_cache[i];
+            }
+
+            cmd->angleturn = 0;
+            localview.rawangle = 0.0;
+        }
+        else
+        {
+            short result = 0;
+
+            for (int i = 0; i < quickstart_cache_tics; i++)
+            {
+                result += angleturn_cache[i];
+            }
+
+            cmd->angleturn = G_CarryAngleTic(result);
+            localview.rawangle = cmd->angleturn;
+        }
+
+        memset(axis_turn_cache, 0, sizeof(axis_turn_cache));
+        memset(gyro_turn_cache, 0, sizeof(gyro_turn_cache));
+        memset(mousex_cache, 0, sizeof(mousex_cache));
+        memset(angleturn_cache, 0, sizeof(angleturn_cache));
+        index = 0;
+
+        quickstart_queued = false;
     }
     else
     {
-      short result = 0;
-
-      for (int i = 0; i < quickstart_cache_tics; i++)
-      {
-        result += angleturn_cache[i];
-      }
-
-      cmd->angleturn = G_CarryAngleTic(result);
-      localview.rawangle = cmd->angleturn;
+        axis_turn_cache[index] = axis_turn_tic;
+        gyro_turn_cache[index] = gyro_turn_tic;
+        mousex_cache[index] = mousex_tic;
+        angleturn_cache[index] = cmd->angleturn;
+        index = (index + 1) % quickstart_cache_tics;
     }
-
-    memset(axis_turn_cache, 0, sizeof(axis_turn_cache));
-    memset(gyro_turn_cache, 0, sizeof(gyro_turn_cache));
-    memset(mousex_cache, 0, sizeof(mousex_cache));
-    memset(angleturn_cache, 0, sizeof(angleturn_cache));
-    index = 0;
-
-    quickstart_queued = false;
-  }
-  else
-  {
-    axis_turn_cache[index] = axis_turn_tic;
-    gyro_turn_cache[index] = gyro_turn_tic;
-    mousex_cache[index] = mousex_tic;
-    angleturn_cache[index] = cmd->angleturn;
-    index = (index + 1) % quickstart_cache_tics;
-  }
 }
 
 void G_PrepMouseTiccmd(void)
 {
-  if (mousex && !M_InputGameActive(input_strafe))
-  {
-    localview.rawangle -= G_CalcMouseAngle(mousex);
-    basecmd.angleturn = G_CarryAngle(localview.rawangle);
-    mousex = 0.0f;
-  }
+    if (mousex && !M_InputGameActive(input_strafe))
+    {
+        localview.rawangle -= G_CalcMouseAngle(mousex);
+        basecmd.angleturn = G_CarryAngle(localview.rawangle);
+        mousex = 0.0f;
+    }
 
-  if (mousey && freelook)
-  {
-    localview.rawpitch += G_CalcMousePitch(mousey);
-    basecmd.pitch = G_CarryPitch(localview.rawpitch);
-    mousey = 0.0f;
-  }
+    if (mousey && freelook)
+    {
+        localview.rawpitch += G_CalcMousePitch(mousey);
+        basecmd.pitch = G_CarryPitch(localview.rawpitch);
+        mousey = 0.0f;
+    }
 }
 
 void G_PrepGamepadTiccmd(void)
 {
-  if (I_UseGamepad())
-  {
-    const boolean strafe = M_InputGameActive(input_strafe);
-
-    I_CalcGamepadAxes(strafe);
-    axis_turn_tic = axes[AXIS_TURN];
-
-    if (axes[AXIS_TURN] && !strafe)
+    if (I_UseGamepad())
     {
-      localview.rawangle -= G_CalcGamepadAngle();
-      basecmd.angleturn = G_CarryAngle(localview.rawangle);
-      axes[AXIS_TURN] = 0.0f;
-    }
+        const boolean strafe = M_InputGameActive(input_strafe);
 
-    if (axes[AXIS_LOOK] && freelook)
-    {
-      localview.rawpitch -= G_CalcGamepadPitch();
-      basecmd.pitch = G_CarryPitch(localview.rawpitch);
-      axes[AXIS_LOOK] = 0.0f;
+        I_CalcGamepadAxes(strafe);
+        axis_turn_tic = axes[AXIS_TURN];
+
+        if (axes[AXIS_TURN] && !strafe)
+        {
+            localview.rawangle -= G_CalcGamepadAngle();
+            basecmd.angleturn = G_CarryAngle(localview.rawangle);
+            axes[AXIS_TURN] = 0.0f;
+        }
+
+        if (axes[AXIS_LOOK] && freelook)
+        {
+            localview.rawpitch -= G_CalcGamepadPitch();
+            basecmd.pitch = G_CarryPitch(localview.rawpitch);
+            axes[AXIS_LOOK] = 0.0f;
+        }
     }
-  }
 }
 
 void G_PrepGyroTiccmd(void)
 {
-  if (I_UseGamepad())
-  {
-    I_CalcGyroAxes(M_InputGameActive(input_strafe));
-    gyro_turn_tic = gyro_axes[GYRO_TURN];
-
-    if (gyro_axes[GYRO_TURN])
+    if (I_UseGamepad())
     {
-      localview.rawangle += gyro_axes[GYRO_TURN];
-      basecmd.angleturn = G_CarryAngle(localview.rawangle);
-      gyro_axes[GYRO_TURN] = 0.0f;
-    }
+        I_CalcGyroAxes(M_InputGameActive(input_strafe));
+        gyro_turn_tic = gyro_axes[GYRO_TURN];
 
-    if (gyro_axes[GYRO_LOOK])
-    {
-      localview.rawpitch += gyro_axes[GYRO_LOOK];
-      basecmd.pitch = G_CarryPitch(localview.rawpitch);
-      gyro_axes[GYRO_LOOK] = 0.0f;
+        if (gyro_axes[GYRO_TURN])
+        {
+            localview.rawangle += gyro_axes[GYRO_TURN];
+            basecmd.angleturn = G_CarryAngle(localview.rawangle);
+            gyro_axes[GYRO_TURN] = 0.0f;
+        }
+
+        if (gyro_axes[GYRO_LOOK])
+        {
+            localview.rawpitch += gyro_axes[GYRO_LOOK];
+            basecmd.pitch = G_CarryPitch(localview.rawpitch);
+            gyro_axes[GYRO_LOOK] = 0.0f;
+        }
     }
-  }
 }
 
 static void AdjustWeaponSelection(int *newweapon)
@@ -499,11 +501,9 @@ static void AdjustWeaponSelection(int *newweapon)
     // the fist is already in use, or the player does not
     // have the berserker strength.
 
-    if (*newweapon == wp_fist
-        && player->weaponowned[wp_chainsaw]
+    if (*newweapon == wp_fist && player->weaponowned[wp_chainsaw]
         && player->readyweapon != wp_chainsaw
-        && (player->readyweapon == wp_fist
-            || !player->powers[pw_strength]
+        && (player->readyweapon == wp_fist || !player->powers[pw_strength]
             || P_WeaponPreferred(wp_chainsaw, wp_fist)))
     {
         *newweapon = wp_chainsaw;
@@ -564,160 +564,188 @@ static boolean FilterDeathUseAction(void)
 // If recording a demo, write it out
 //
 
-void G_BuildTiccmd(ticcmd_t* cmd)
+void G_BuildTiccmd(ticcmd_t *cmd)
 {
-  const boolean strafe = M_InputGameActive(input_strafe);
-  const boolean turnleft = M_InputGameActive(input_turnleft);
-  const boolean turnright = M_InputGameActive(input_turnright);
-  // [FG] speed key inverts autorun
-  const int speed = autorun ^ M_InputGameActive(input_speed); // phares
-  int angle = 0;
-  int forward = 0;
-  int side = 0;
-  int newweapon;                                          // phares
+    const boolean strafe = M_InputGameActive(input_strafe);
+    const boolean turnleft = M_InputGameActive(input_turnleft);
+    const boolean turnright = M_InputGameActive(input_turnright);
+    // [FG] speed key inverts autorun
+    const int speed = autorun ^ M_InputGameActive(input_speed); // phares
+    int angle = 0;
+    int forward = 0;
+    int side = 0;
+    int newweapon; // phares
 
-  static boolean done_autoswitch = false;
+    static boolean done_autoswitch = false;
 
-  G_DemoSkipTics();
+    G_DemoSkipTics();
 
-  if (!G_RawInputActive())
-  {
-    G_PrepMouseTiccmd();
-    G_PrepGamepadTiccmd();
-    G_PrepGyroTiccmd();
-  }
-
-  memcpy(cmd, &basecmd, sizeof(*cmd));
-  memset(&basecmd, 0, sizeof(basecmd));
-
-  ApplyQuickstartCache(cmd, strafe);
-
-  cmd->consistancy = consistancy[consoleplayer][maketic%BACKUPTICS];
-
-  // Composite input
-
-  // turn 180 degrees in one keystroke?                           // phares
-  if (compat.allow_reverse && M_InputGameActive(input_reverse))
-  {
-    angle += QUICKREVERSE;
-    M_InputGameDeactivate(input_reverse);
-  }
-
-  // let movement keys cancel each other out
-  if (turnleft || turnright)
-  {
-    turnheld += ticdup;
-
-    if (strafe)
+    if (!G_RawInputActive())
     {
-      if (!cmd->angleturn)
-      {
-        if (turnright)
-          side += sidemove[speed];
-        if (turnleft)
-          side -= sidemove[speed];
-      }
+        G_PrepMouseTiccmd();
+        G_PrepGamepadTiccmd();
+        G_PrepGyroTiccmd();
+    }
+
+    memcpy(cmd, &basecmd, sizeof(*cmd));
+    memset(&basecmd, 0, sizeof(basecmd));
+
+    ApplyQuickstartCache(cmd, strafe);
+
+    cmd->consistancy = consistancy[consoleplayer][maketic % BACKUPTICS];
+
+    // Composite input
+
+    // turn 180 degrees in one keystroke?                           // phares
+    if (compat.allow_reverse && M_InputGameActive(input_reverse))
+    {
+        angle += QUICKREVERSE;
+        M_InputGameDeactivate(input_reverse);
+    }
+
+    // let movement keys cancel each other out
+    if (turnleft || turnright)
+    {
+        turnheld += ticdup;
+
+        if (strafe)
+        {
+            if (!cmd->angleturn)
+            {
+                if (turnright)
+                {
+                    side += sidemove[speed];
+                }
+                if (turnleft)
+                {
+                    side -= sidemove[speed];
+                }
+            }
+        }
+        else
+        {
+            // use two stage accelerative turning on the keyboard and joystick
+            const int tspeed = ((turnheld < SLOWTURNTICS) ? 2 : speed);
+
+            if (turnright)
+            {
+                angle -= angleturn[tspeed];
+            }
+            if (turnleft)
+            {
+                angle += angleturn[tspeed];
+            }
+        }
     }
     else
     {
-      // use two stage accelerative turning on the keyboard and joystick
-      const int tspeed = ((turnheld < SLOWTURNTICS) ? 2 : speed);
-
-      if (turnright)
-        angle -= angleturn[tspeed];
-      if (turnleft)
-        angle += angleturn[tspeed];
-    }
-  }
-  else
-  {
-    turnheld = 0;
-  }
-
-  if (M_InputGameActive(input_forward))
-    forward += forwardmove[speed];
-  if (M_InputGameActive(input_backward))
-    forward -= forwardmove[speed];
-  if (M_InputGameActive(input_straferight))
-    side += sidemove[speed];
-  if (M_InputGameActive(input_strafeleft))
-    side -= sidemove[speed];
-
-  // Gamepad
-
-  if (I_UseGamepad())
-  {
-    if (axes[AXIS_TURN] && strafe && !cmd->angleturn)
-    {
-      side += G_CalcGamepadSideTurn(speed);
+        turnheld = 0;
     }
 
-    if (axes[AXIS_STRAFE])
+    if (M_InputGameActive(input_forward))
     {
-      side += G_CalcGamepadSideStrafe(speed);
+        forward += forwardmove[speed];
+    }
+    if (M_InputGameActive(input_backward))
+    {
+        forward -= forwardmove[speed];
+    }
+    if (M_InputGameActive(input_straferight))
+    {
+        side += sidemove[speed];
+    }
+    if (M_InputGameActive(input_strafeleft))
+    {
+        side -= sidemove[speed];
     }
 
-    if (axes[AXIS_FORWARD])
+    // Gamepad
+
+    if (I_UseGamepad())
     {
-      forward -= G_CalcGamepadForward(speed);
+        if (axes[AXIS_TURN] && strafe && !cmd->angleturn)
+        {
+            side += G_CalcGamepadSideTurn(speed);
+        }
+
+        if (axes[AXIS_STRAFE])
+        {
+            side += G_CalcGamepadSideStrafe(speed);
+        }
+
+        if (axes[AXIS_FORWARD])
+        {
+            forward -= G_CalcGamepadForward(speed);
+        }
     }
-  }
 
-  // Mouse
+    // Mouse
 
-  if (mousex && strafe && !cmd->angleturn)
-  {
-    const double mouseside = G_CalcMouseSide(mousex);
-    side += G_CarrySide(mouseside);
-  }
-
-  if (mousey && !freelook && !novert)
-  {
-    const double mousevert = G_CalcMouseVert(mousey);
-    forward += G_CarryVert(mousevert);
-  }
-
-  // Update/reset
-
-  if (angle)
-  {
-    const short old_angleturn = cmd->angleturn;
-    cmd->angleturn = G_CarryAngleTic(localview.rawangle + angle);
-    cmd->ticangleturn = cmd->angleturn - old_angleturn;
-  }
-
-  if (forward > MAXPLMOVE)
-    forward = MAXPLMOVE;
-  else if (forward < -MAXPLMOVE)
-    forward = -MAXPLMOVE;
-  if (side > MAXPLMOVE)
-    side = MAXPLMOVE;
-  else if (side < -MAXPLMOVE)
-    side = -MAXPLMOVE;
-
-  cmd->forwardmove = forward;
-  cmd->sidemove = side;
-
-  ClearQuickstartTic();
-  I_ResetGamepadAxes();
-  I_ResetGyroAxes();
-  mousex = mousey = 0.0f;
-  UpdateLocalView();
-  G_UpdateCarry();
-
-  // Buttons
-
-  cmd->chatchar = HU_DequeueChatChar();
-
-  if (M_InputGameActive(input_fire))
-    cmd->buttons |= BT_ATTACK;
-
-  if (M_InputGameActive(input_use)) // [FG] mouse button for "use"
+    if (mousex && strafe && !cmd->angleturn)
     {
-      if (!FilterDeathUseAction())
-        cmd->buttons |= BT_USE;
-      // clear double clicks if hit use button
-      dclick = false;
+        const double mouseside = G_CalcMouseSide(mousex);
+        side += G_CarrySide(mouseside);
+    }
+
+    if (mousey && !freelook && !novert)
+    {
+        const double mousevert = G_CalcMouseVert(mousey);
+        forward += G_CarryVert(mousevert);
+    }
+
+    // Update/reset
+
+    if (angle)
+    {
+        const short old_angleturn = cmd->angleturn;
+        cmd->angleturn = G_CarryAngleTic(localview.rawangle + angle);
+        cmd->ticangleturn = cmd->angleturn - old_angleturn;
+    }
+
+    if (forward > MAXPLMOVE)
+    {
+        forward = MAXPLMOVE;
+    }
+    else if (forward < -MAXPLMOVE)
+    {
+        forward = -MAXPLMOVE;
+    }
+    if (side > MAXPLMOVE)
+    {
+        side = MAXPLMOVE;
+    }
+    else if (side < -MAXPLMOVE)
+    {
+        side = -MAXPLMOVE;
+    }
+
+    cmd->forwardmove = forward;
+    cmd->sidemove = side;
+
+    ClearQuickstartTic();
+    I_ResetGamepadAxes();
+    I_ResetGyroAxes();
+    mousex = mousey = 0.0f;
+    UpdateLocalView();
+    G_UpdateCarry();
+
+    // Buttons
+
+    cmd->chatchar = HU_DequeueChatChar();
+
+    if (M_InputGameActive(input_fire))
+    {
+        cmd->buttons |= BT_ATTACK;
+    }
+
+    if (M_InputGameActive(input_use)) // [FG] mouse button for "use"
+    {
+        if (!FilterDeathUseAction())
+        {
+            cmd->buttons |= BT_USE;
+        }
+        // clear double clicks if hit use button
+        dclick = false;
     }
 
     // Jumping is not part of the demo format, so it must never be active in
@@ -727,127 +755,135 @@ void G_BuildTiccmd(ticcmd_t* cmd)
         cmd->jump = 1;
     }
 
-  // Toggle between the top 2 favorite weapons.                   // phares
-  // If not currently aiming one of these, switch to              // phares
-  // the favorite. Only switch if you possess the weapon.         // phares
+    // Toggle between the top 2 favorite weapons.                   // phares
+    // If not currently aiming one of these, switch to              // phares
+    // the favorite. Only switch if you possess the weapon.         // phares
 
-  // killough 3/22/98:
-  //
-  // Perform automatic weapons switch here rather than in p_pspr.c,
-  // except in demo_compatibility mode.
-  //
-  // killough 3/26/98, 4/2/98: fix autoswitch when no weapons are left
+    // killough 3/22/98:
+    //
+    // Perform automatic weapons switch here rather than in p_pspr.c,
+    // except in demo_compatibility mode.
+    //
+    // killough 3/26/98, 4/2/98: fix autoswitch when no weapons are left
 
-  if (!players[consoleplayer].attackdown)
-  {
-    done_autoswitch = false;
-  }
+    if (!players[consoleplayer].attackdown)
+    {
+        done_autoswitch = false;
+    }
 
-  G_NextWeaponResendCmd();
-  boolean nextweapon_cmd = false;
+    G_NextWeaponResendCmd();
+    boolean nextweapon_cmd = false;
 
-  if ((!demo_compatibility && players[consoleplayer].attackdown &&
-       !P_CheckAmmo(&players[consoleplayer]) &&
-       ((boom_weapon_state_injection && !done_autoswitch) ||
-       (cmd->buttons & BT_ATTACK && players[consoleplayer].pendingweapon == wp_nochange))) ||
-       M_InputGameActive(input_weapontoggle))
-  {
-    done_autoswitch = true;
-    boom_weapon_state_injection = false;
-    newweapon = P_SwitchWeapon(&players[consoleplayer]);           // phares
-  }
-  else if (WS_GroupSelected())
-  {
-    newweapon = WS_GetSlotWeapon();
-  }
-  else if (M_InputGameActive(input_lastweapon))
-  {
-    newweapon = LastWeapon();
-  }
-  else if (G_NextWeaponDeactivate())
-  {
-    newweapon = demo_compatibility
-                    ? nextweapon_translate[players[consoleplayer].nextweapon]
-                    : players[consoleplayer].nextweapon;
-    nextweapon_cmd = true;
-  }
-  else
-    {                                 // phares 02/26/98: Added gamemode checks
-      newweapon =
-        M_InputGameActive(input_weapon1) ? wp_fist :    // killough 5/2/98: reformatted
-        M_InputGameActive(input_weapon2) ? wp_pistol :
-        M_InputGameActive(input_weapon3) ? wp_shotgun :
-        M_InputGameActive(input_weapon4) ? wp_chaingun :
-        M_InputGameActive(input_weapon5) ? wp_missile :
-        M_InputGameActive(input_weapon6) && gamemode != shareware ? wp_plasma :
-        M_InputGameActive(input_weapon7) && gamemode != shareware ? wp_bfg :
-        M_InputGameActive(input_weapon8) ? wp_chainsaw :
-        M_InputGameActive(input_weapon9) ? WeaponSSG() :
-        wp_nochange;
+    if ((!demo_compatibility && players[consoleplayer].attackdown
+         && !P_CheckAmmo(&players[consoleplayer])
+         && ((boom_weapon_state_injection && !done_autoswitch)
+             || (cmd->buttons & BT_ATTACK
+                 && players[consoleplayer].pendingweapon == wp_nochange)))
+        || M_InputGameActive(input_weapontoggle))
+    {
+        done_autoswitch = true;
+        boom_weapon_state_injection = false;
+        newweapon = P_SwitchWeapon(&players[consoleplayer]); // phares
+    }
+    else if (WS_GroupSelected())
+    {
+        newweapon = WS_GetSlotWeapon();
+    }
+    else if (M_InputGameActive(input_lastweapon))
+    {
+        newweapon = LastWeapon();
+    }
+    else if (G_NextWeaponDeactivate())
+    {
+        newweapon =
+            demo_compatibility
+                ? nextweapon_translate[players[consoleplayer].nextweapon]
+                : players[consoleplayer].nextweapon;
+        nextweapon_cmd = true;
+    }
+    else
+    { // phares 02/26/98: Added gamemode checks
+      // killough 5/2/98: reformatted
+        newweapon =
+            M_InputGameActive(input_weapon1)   ? wp_fist
+            : M_InputGameActive(input_weapon2) ? wp_pistol
+            : M_InputGameActive(input_weapon3) ? wp_shotgun
+            : M_InputGameActive(input_weapon4) ? wp_chaingun
+            : M_InputGameActive(input_weapon5) ? wp_missile
+            : (M_InputGameActive(input_weapon6) && gamemode != shareware) ? wp_plasma
+            : (M_InputGameActive(input_weapon7) && gamemode != shareware) ? wp_bfg
+            : M_InputGameActive(input_weapon8) ? wp_chainsaw
+            : M_InputGameActive(input_weapon9) ? WeaponSSG()
+                                               : wp_nochange;
 
-      if (!demo_compatibility && doom_weapon_toggles)
+        if (!demo_compatibility && doom_weapon_toggles)
         {
-          AdjustWeaponSelection(&newweapon);
+            AdjustWeaponSelection(&newweapon);
         }
     }
 
-  if (newweapon != wp_nochange)
+    if (newweapon != wp_nochange)
     {
-      cmd->buttons |= BT_CHANGE;
-      cmd->buttons |= newweapon<<BT_WEAPONSHIFT;
-      if (!nextweapon_cmd)
-        G_NextWeaponReset(newweapon);
+        cmd->buttons |= BT_CHANGE;
+        cmd->buttons |= (newweapon << BT_WEAPONSHIFT);
+        if (!nextweapon_cmd)
+        {
+            G_NextWeaponReset(newweapon);
+        }
     }
 
     WS_ClearSelectedGroup();
 
-  // [FG] double click acts as "use"
-  if (dclick)
-  {
-    dclick = false;
-    if (!FilterDeathUseAction())
-      cmd->buttons |= BT_USE;
-  }
-
-  // special buttons
-  if (sendpause && gameaction != ga_newgame)
+    // [FG] double click acts as "use"
+    if (dclick)
     {
-      sendpause = false;
-      cmd->buttons = BT_SPECIAL | (BTS_PAUSE & BT_SPECIALMASK);
+        dclick = false;
+        if (!FilterDeathUseAction())
+        {
+            cmd->buttons |= BT_USE;
+        }
     }
 
-  // killough 10/6/98: suppress savegames in demos
-  if (sendsave && !demoplayback)
+    // special buttons
+    if (sendpause && gameaction != ga_newgame)
     {
-      sendsave = false;
-      cmd->buttons = BT_SPECIAL | (BTS_SAVEGAME & BT_SPECIALMASK) | (savegameslot<<BTS_SAVESHIFT);
+        sendpause = false;
+        cmd->buttons = BT_SPECIAL | (BTS_PAUSE & BT_SPECIALMASK);
     }
 
-  if (sendreload)
-  {
-    sendreload = false;
-    cmd->buttons = BT_SPECIAL | (BTS_RELOAD & BT_SPECIALMASK);
-  }
+    // killough 10/6/98: suppress savegames in demos
+    if (sendsave && !demoplayback)
+    {
+        sendsave = false;
+        cmd->buttons = BT_SPECIAL | (BTS_SAVEGAME & BT_SPECIALMASK)
+                       | (savegameslot << BTS_SAVESHIFT);
+    }
 
-  if (sendjoin)
-  {
-    sendjoin = false;
-    cmd->buttons |= BT_JOIN;
-  }
+    if (sendreload)
+    {
+        sendreload = false;
+        cmd->buttons = BT_SPECIAL | (BTS_RELOAD & BT_SPECIALMASK);
+    }
+
+    if (sendjoin)
+    {
+        sendjoin = false;
+        cmd->buttons |= BT_JOIN;
+    }
 }
 
 void G_ClearInput(void)
 {
-  ClearQuickstartTic();
-  I_ResetGamepadState();
-  I_FlushGamepadSensorEvents();
-  mousex = mousey = 0.0f;
-  ClearLocalView();
-  G_ClearCarry();
-  memset(&basecmd, 0, sizeof(basecmd));
-  I_ResetRelativeMouseState();
-  I_ResetAllRumbleChannels();
-  WS_Reset();
+    ClearQuickstartTic();
+    I_ResetGamepadState();
+    I_FlushGamepadSensorEvents();
+    mousex = mousey = 0.0f;
+    ClearLocalView();
+    G_ClearCarry();
+    memset(&basecmd, 0, sizeof(basecmd));
+    I_ResetRelativeMouseState();
+    I_ResetAllRumbleChannels();
+    WS_Reset();
 }
 
 //
@@ -856,279 +892,292 @@ void G_ClearInput(void)
 
 static void G_DoLoadLevel(boolean from_savegame)
 {
-  int i;
+    S_StopAmbientSounds();
+    ST_ResetMessages();
 
-  S_StopAmbientSounds();
-  ST_ResetMessages();
+    // Set the sky map.
+    // First thing, we have a dummy sky texture name,
+    //  a flat. The data is in the WAD only because
+    //  we look for an actual index, instead of simply
+    //  setting one.
 
-  // Set the sky map.
-  // First thing, we have a dummy sky texture name,
-  //  a flat. The data is in the WAD only because
-  //  we look for an actual index, instead of simply
-  //  setting one.
+    R_ClearLevelskies();
 
-  R_ClearLevelskies();
-
-  int skytexture;
-  if (gamemapinfo && gamemapinfo->skytexture[0])
-  {
-    skytexture = R_TextureNumForName(gamemapinfo->skytexture);
-  }
-  else
-  // DOOM determines the sky texture to be used
-  // depending on the current episode, and the game version.
-  if (gamemode == commercial)
-    // || gamemode == pack_tnt   //jff 3/27/98 sorry guys pack_tnt,pack_plut
-    // || gamemode == pack_plut) //aren't gamemodes, this was matching retail
+    int skytexture;
+    if (gamemapinfo && gamemapinfo->skytexture[0])
     {
-      skytexture = R_TextureNumForName ("SKY3");
-      if (gamemap < 12)
-        skytexture = R_TextureNumForName ("SKY1");
-      else
-        if (gamemap < 21)
-          skytexture = R_TextureNumForName ("SKY2");
+        skytexture = R_TextureNumForName(gamemapinfo->skytexture);
     }
-  else //jff 3/27/98 and lets not forget about DOOM and Ultimate DOOM huh?
-    switch (gameepisode)
-      {
-      default:
-      case 1:
-        skytexture = R_TextureNumForName ("SKY1");
-        break;
-      case 2:
-	// killough 10/98: beta version had different sky orderings
-        skytexture = R_TextureNumForName (beta_emulation ? "SKY1" : "SKY2");
-        break;
-      case 3:
-        skytexture = R_TextureNumForName ("SKY3");
-        break;
-      case 4: // Special Edition sky
-        skytexture = R_TextureNumForName ("SKY4");
-        break;
-      }//jff 3/27/98 end sky setting fix
-
-  R_AddLevelsky(skytexture);
-
-  levelstarttic = gametic;        // for time calculation
-
-  G_DemoLevelStart();
-
-  if (!demo_compatibility && demo_version < DV_MBF)   // killough 9/29/98
-    boom_basetic = gametic;
-
-  if (wipegamestate == GS_LEVEL)
-    F_SetWipe(); // force a wipe
-
-  gamestate = GS_LEVEL;
-
-  for (i=0 ; i<MAXPLAYERS ; i++)
+    // DOOM determines the sky texture to be used
+    // depending on the current episode, and the game version.
+    else if (gamemode == commercial)
+        // || gamemode == pack_tnt   //jff 3/27/98 sorry guys pack_tnt,pack_plut
+        // || gamemode == pack_plut) //aren't gamemodes, this was matching
+        // retail
     {
-      if (playeringame[i] && players[i].playerstate == PST_DEAD)
-        players[i].playerstate = PST_REBORN;
-      memset (players[i].frags,0,sizeof(players[i].frags));
-    }
-
-  // initialize the msecnode_t freelist.                     phares 3/25/98
-  // any nodes in the freelist are gone by now, cleared
-  // by Z_FreeTags() when the previous level ended or player
-  // died.
-
-  headsecnode = NULL;
-
-  G_LockLevelCompatibility();
-
-  P_UpdateCheckSight();
-
-  // ID24 exit line specials
-  // [crispy] pistol start
-  if (reset_inventory || (compat.allow_pistol_start
-                          && (skill_info.flags & SI_PISTOL_START)))
-  {
-    for (int player = 0; player < MAXPLAYERS; player++)
-    {
-      if (playeringame[player])
-      {
-        G_PlayerReborn(player);
-      }
-    }
-    reset_inventory = false;
-  }
-
-  P_ClearDirtyArrays();
-
-  P_SetupLevel(gameepisode, gamemap, gameskill, from_savegame);
-
-  MN_OptionsUpdateFreeLook();
-  HU_UpdateTurnFormat();
-
-  I_UpdateDiscordPresence(G_GetGameLevelTitle(), gamedescription);
-
-  // [Woof!] Do not reset chosen player view across levels in multiplayer
-  // demo playback. However, it must be reset when starting a new game.
-  if (usergame)
-  {
-    displayplayer = consoleplayer;    // view the guy you are playing
-  }
-  gameaction = ga_nothing;
-
-  // Keyframes never span level loads: their data belongs to the
-  // previous level state and cannot be restored into this one.
-
-  RB_OnLevelLoad();
-
-  // Set the initial listener parameters using the player's initial state.
-  S_InitListener(players[displayplayer].mo);
-
-  death_use_state = DEATH_USE_STATE_INACTIVE;
-
-  // clear cmd building stuff
-  memset (gamekeydown, 0, sizeof(gamekeydown));
-  G_ClearInput();
-  sendpause = sendsave = paused = false;
-  // [FG] array size!
-  memset (mousebuttons, 0, sizeof(mousebuttons));
-  memset (joybuttons, 0, sizeof(joybuttons));
-
-  //jff 4/26/98 wake up the status bar in case were coming out of a DM demo
-  // killough 5/13/98: in case netdemo has consoleplayer other than green
-  ST_Start();
-
-  wi_overlay = false;
-
-  // killough: make -timedemo work on multilevel demos
-  // Move to end of function to minimize noise -- killough 2/22/98:
-
-  if (timingdemo)
-    {
-      static int first=1;
-      if (first)
+        skytexture = R_TextureNumForName("SKY3");
+        if (gamemap < 12)
         {
-          starttime = I_GetTime_RealTime();
-          first=0;
+            skytexture = R_TextureNumForName("SKY1");
+        }
+        else if (gamemap < 21)
+        {
+            skytexture = R_TextureNumForName("SKY2");
+        }
+    }
+    else // jff 3/27/98 and lets not forget about DOOM and Ultimate DOOM
+         // huh?
+    {
+        switch (gameepisode)
+        {
+            default:
+            case 1:
+                skytexture = R_TextureNumForName("SKY1");
+                break;
+            case 2:
+                // killough 10/98: beta version had different sky orderings
+                skytexture =
+                    R_TextureNumForName(beta_emulation ? "SKY1" : "SKY2");
+                break;
+            case 3:
+                skytexture = R_TextureNumForName("SKY3");
+                break;
+            case 4: // Special Edition sky
+                skytexture = R_TextureNumForName("SKY4");
+                break;
+        } // jff 3/27/98 end sky setting fix
+    }
+
+    R_AddLevelsky(skytexture);
+
+    levelstarttic = gametic; // for time calculation
+
+    G_DemoLevelStart();
+
+    if (!demo_compatibility && demo_version < DV_MBF) // killough 9/29/98
+    {
+        boom_basetic = gametic;
+    }
+
+    if (wipegamestate == GS_LEVEL)
+    {
+        F_SetWipe(); // force a wipe
+    }
+
+    gamestate = GS_LEVEL;
+
+    for (int i = 0; i < MAXPLAYERS; i++)
+    {
+        if (playeringame[i] && players[i].playerstate == PST_DEAD)
+        {
+            players[i].playerstate = PST_REBORN;
+        }
+        memset(players[i].frags, 0, sizeof(players[i].frags));
+    }
+
+    // initialize the msecnode_t freelist.                     phares 3/25/98
+    // any nodes in the freelist are gone by now, cleared
+    // by Z_FreeTags() when the previous level ended or player
+    // died.
+
+    headsecnode = NULL;
+
+    G_LockLevelCompatibility();
+
+    P_UpdateCheckSight();
+
+    // ID24 exit line specials
+    // [crispy] pistol start
+    if (reset_inventory
+        || (compat.allow_pistol_start && (skill_info.flags & SI_PISTOL_START)))
+    {
+        for (int player = 0; player < MAXPLAYERS; player++)
+        {
+            if (playeringame[player])
+            {
+                G_PlayerReborn(player);
+            }
+        }
+        reset_inventory = false;
+    }
+
+    P_ClearDirtyArrays();
+
+    P_SetupLevel(gameepisode, gamemap, gameskill, from_savegame);
+
+    MN_OptionsUpdateFreeLook();
+    HU_UpdateTurnFormat();
+
+    I_UpdateDiscordPresence(G_GetGameLevelTitle(), gamedescription);
+
+    // [Woof!] Do not reset chosen player view across levels in multiplayer
+    // demo playback. However, it must be reset when starting a new game.
+    if (usergame)
+    {
+        displayplayer = consoleplayer; // view the guy you are playing
+    }
+    gameaction = ga_nothing;
+
+    // Keyframes never span level loads: their data belongs to the
+    // previous level state and cannot be restored into this one.
+
+    RB_OnLevelLoad();
+
+    // Set the initial listener parameters using the player's initial state.
+    S_InitListener(players[displayplayer].mo);
+
+    death_use_state = DEATH_USE_STATE_INACTIVE;
+
+    // clear cmd building stuff
+    memset(gamekeydown, 0, sizeof(gamekeydown));
+    G_ClearInput();
+    sendpause = sendsave = paused = false;
+    // [FG] array size!
+    memset(mousebuttons, 0, sizeof(mousebuttons));
+    memset(joybuttons, 0, sizeof(joybuttons));
+
+    // jff 4/26/98 wake up the status bar in case were coming out of a DM demo
+    //  killough 5/13/98: in case netdemo has consoleplayer other than green
+    ST_Start();
+
+    wi_overlay = false;
+
+    // killough: make -timedemo work on multilevel demos
+    // Move to end of function to minimize noise -- killough 2/22/98:
+
+    if (timingdemo)
+    {
+        static int first = 1;
+        if (first)
+        {
+            starttime = I_GetTime_RealTime();
+            first = 0;
         }
     }
 }
 
 static void G_ReloadLevel(void)
 {
-  if (demorecording || netgame)
-  {
-    gamemap = startmap;
-    gameepisode = startepisode;
-  }
+    if (demorecording || netgame)
+    {
+        gamemap = startmap;
+        gameepisode = startepisode;
+    }
 
-  boom_basetic = gametic;
-  true_basetic = gametic;
-  rngseed += gametic;
+    boom_basetic = gametic;
+    true_basetic = gametic;
+    rngseed += gametic;
 
-  if (demorecording)
-  {
-    G_DemoRestartRecording();
-  }
+    if (demorecording)
+    {
+        G_DemoRestartRecording();
+    }
 
-  G_InitNew(gameskill, gameepisode, gamemap, false);
-  gameaction = ga_nothing;
+    G_InitNew(gameskill, gameepisode, gamemap, false);
+    gameaction = ga_nothing;
 
-  if (demorecording)
-    G_BeginRecording();
+    if (demorecording)
+    {
+        G_BeginRecording();
+    }
 }
-
-
 
 static boolean G_StrictModeSkipEvent(event_t *ev)
 {
-  static boolean enable_mouse = false;
-  static boolean enable_gamepad = false;
-  static boolean first_event = true;
+    static boolean enable_mouse = false;
+    static boolean enable_gamepad = false;
+    static boolean first_event = true;
 
-  if (!compat.strict || !demorecording)
+    if (!compat.strict || !demorecording)
+    {
+        return false;
+    }
+
+    switch (ev->type)
+    {
+        case ev_mouseb_down:
+        case ev_mouseb_up:
+        case ev_mouse:
+            if (first_event)
+            {
+                first_event = false;
+                enable_mouse = true;
+            }
+            return !enable_mouse;
+
+        case ev_joyb_down:
+        case ev_joyb_up:
+            if (first_event)
+            {
+                first_event = false;
+                enable_gamepad = true;
+            }
+            return !enable_gamepad;
+
+        case ev_joystick:
+            if (first_event)
+            {
+                I_UpdateAxesData(ev);
+                I_CalcGamepadAxes(M_InputGameActive(input_strafe));
+                if (axes[AXIS_STRAFE] || axes[AXIS_FORWARD] || axes[AXIS_TURN]
+                    || axes[AXIS_LOOK])
+                {
+                    first_event = false;
+                    enable_gamepad = true;
+                }
+                I_ResetGamepadState();
+            }
+            return !enable_gamepad;
+
+        case ev_gyro:
+            if (first_event)
+            {
+                I_UpdateGyroData(ev);
+                I_CalcGyroAxes(M_InputGameActive(input_strafe));
+                if (gyro_axes[GYRO_TURN] || gyro_axes[GYRO_LOOK])
+                {
+                    first_event = false;
+                    enable_gamepad = true;
+                }
+                I_ResetGamepadState();
+            }
+            return !enable_gamepad;
+
+        default:
+            break;
+    }
+
     return false;
-
-  switch (ev->type)
-  {
-    case ev_mouseb_down:
-    case ev_mouseb_up:
-    case ev_mouse:
-        if (first_event)
-        {
-          first_event = false;
-          enable_mouse = true;
-        }
-        return !enable_mouse;
-
-    case ev_joyb_down:
-    case ev_joyb_up:
-        if (first_event)
-        {
-          first_event = false;
-          enable_gamepad = true;
-        }
-        return !enable_gamepad;
-
-    case ev_joystick:
-        if (first_event)
-        {
-          I_UpdateAxesData(ev);
-          I_CalcGamepadAxes(M_InputGameActive(input_strafe));
-          if (axes[AXIS_STRAFE] || axes[AXIS_FORWARD] || axes[AXIS_TURN] ||
-              axes[AXIS_LOOK])
-          {
-            first_event = false;
-            enable_gamepad = true;
-          }
-          I_ResetGamepadState();
-        }
-        return !enable_gamepad;
-
-    case ev_gyro:
-        if (first_event)
-        {
-          I_UpdateGyroData(ev);
-          I_CalcGyroAxes(M_InputGameActive(input_strafe));
-          if (gyro_axes[GYRO_TURN] || gyro_axes[GYRO_LOOK])
-          {
-            first_event = false;
-            enable_gamepad = true;
-          }
-          I_ResetGamepadState();
-        }
-        return !enable_gamepad;
-
-    default:
-        break;
-  }
-
-  return false;
 }
 
 boolean G_MovementResponder(event_t *ev)
 {
-  if (G_StrictModeSkipEvent(ev))
-  {
-    return true;
-  }
+    if (G_StrictModeSkipEvent(ev))
+    {
+        return true;
+    }
 
-  switch (ev->type)
-  {
-    case ev_mouse:
-      mousex_tic += ev->data1.f;
-      mousex += ev->data1.f;
-      mousey -= ev->data2.f;
-      return true;
+    switch (ev->type)
+    {
+        case ev_mouse:
+            mousex_tic += ev->data1.f;
+            mousex += ev->data1.f;
+            mousey -= ev->data2.f;
+            return true;
 
-    case ev_joystick:
-      I_UpdateAxesData(ev);
-      return true;
+        case ev_joystick:
+            I_UpdateAxesData(ev);
+            return true;
 
-    case ev_gyro:
-      I_UpdateGyroData(ev);
-      return true;
+        case ev_gyro:
+            I_UpdateGyroData(ev);
+            return true;
 
-    default:
-      break;
-  }
+        default:
+            break;
+    }
 
-  return false;
+    return false;
 }
 
 //
@@ -1136,167 +1185,185 @@ boolean G_MovementResponder(event_t *ev)
 // Get info needed to make ticcmd_ts for the players.
 //
 
-boolean G_Responder(event_t* ev)
+boolean G_Responder(event_t *ev)
 {
-  // killough 9/29/98: reformatted
-  if (gamestate == GS_LEVEL
-      && (ST_Responder(ev) || // status window ate it
-          AM_Responder(ev) || // automap ate it
-          WS_Responder(ev)))  // weapon groups ate it
-  {
-    return true;
-  }
-
-  if (M_ShortcutResponder(ev))
-  {
-    return true;
-  }
-
-  // allow spy mode changes even during the demo
-  // killough 2/22/98: even during DM demo
-  //
-  // killough 11/98: don't autorepeat spy mode switch
-
-  if (M_InputActivated(input_spy) && netgame && (demoplayback || !deathmatch) &&
-      gamestate == GS_LEVEL)
+    // killough 9/29/98: reformatted
+    if (gamestate == GS_LEVEL
+        && (ST_Responder(ev) || // status window ate it
+            AM_Responder(ev) || // automap ate it
+            WS_Responder(ev)))  // weapon groups ate it
     {
-	  do                                          // spy mode
-	    if (++displayplayer >= MAXPLAYERS)
-	      displayplayer = 0;
-	  while (!playeringame[displayplayer] && displayplayer!=consoleplayer);
-
-	  ST_Start();    // killough 3/7/98: switch status bar views too
-	  S_UpdateSounds(players[displayplayer].mo);
-	  // [crispy] re-init automap variables for correct player arrow angle
-	  if (automapactive)
-	    AM_initVariables();
-      return true;
-    }
-
-  if (M_InputActivated(input_menu_reloadlevel) &&
-      (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION) &&
-      !menuactive)
-  {
-    sendreload = true;
-    return true;
-  }
-
-  // any other key pops up menu if in demos
-  //
-  // killough 8/2/98: enable automap in -timedemo demos
-  //
-  // killough 9/29/98: make any key pop up menu regardless of
-  // which kind of demo, and allow other events during playback
-
-  if (gameaction == ga_nothing && (demoplayback || gamestate == GS_DEMOSCREEN))
-    {
-      // killough 9/29/98: allow user to pause demos during playback
-	if (M_InputActivated(input_pause))
-	{
-	  if (paused ^= 2)
-	  {
-	    S_PauseSound();
-	    S_PauseMusic();
-	  }
-	  else
-	  {
-	    S_ResumeSound();
-	    S_ResumeMusic();
-	  }
-	  return true;
-	}
-
-      if (M_InputActivated(input_demo_join) && !PLAYBACK_SKIP && !fastdemo)
-      {
-        sendjoin = true;
         return true;
-      }
-
-      // killough 10/98:
-      // Don't pop up menu, if paused in middle
-      // of demo playback, or if automap active.
-      // Don't suck up keys, which may be cheats
-
-      return gamestate == GS_DEMOSCREEN &&
-	!(paused & 2) && !automapactive &&
-	((ev->type == ev_keydown) ||
-	 (ev->type == ev_mouseb_down) ||
-	 (ev->type == ev_joyb_down)) ?
-	MN_StartControlPanel(), true : false;
     }
 
-  if (gamestate == GS_FINALE && F_Responder(ev))
-  {
-    return true;  // finale ate the event
-  }
-
-  if (dclick_use && ev->type == ev_mouseb_down &&
-      (M_InputActivated(input_strafe) || M_InputActivated(input_forward)) &&
-      ev->data2.i >= 2 && (ev->data2.i % 2) == 0)
-  {
-    dclick = true;
-  }
-
-  if (M_InputActivated(input_pause))
-  {
-    sendpause = true;
-    return true;
-  }
-
-  if (G_MovementResponder(ev))
-  {
-    return true; // eat events
-  }
-
-  G_NextWeaponUpdate();
-
-  switch (ev->type)
+    if (M_ShortcutResponder(ev))
     {
-    case ev_keydown:
-      if (ev->data1.i < NUMKEYS)
-        gamekeydown[ev->data1.i] = true;
-      return true;    // eat key down events
-
-    case ev_keyup:
-      if (ev->data1.i < NUMKEYS)
-        gamekeydown[ev->data1.i] = false;
-      return false;   // always let key up events filter down
-
-    case ev_mouseb_down:
-      if (ev->data1.i < NUM_MOUSE_BUTTONS)
-        mousebuttons[ev->data1.i] = true;
-      return true;
-
-    case ev_mouseb_up:
-      if (ev->data1.i < NUM_MOUSE_BUTTONS)
-        mousebuttons[ev->data1.i] = false;
-      return true;
-
-    case ev_joyb_down:
-      if (ev->data1.i < NUM_GAMEPAD_BUTTONS)
-        joybuttons[ev->data1.i] = true;
-      return true;
-
-    case ev_joyb_up:
-      if (ev->data1.i < NUM_GAMEPAD_BUTTONS)
-        joybuttons[ev->data1.i] = false;
-      return true;
-
-    default:
-      break;
+        return true;
     }
-  return false;
-}
 
-boolean secretexit;
+    // allow spy mode changes even during the demo
+    // killough 2/22/98: even during DM demo
+    //
+    // killough 11/98: don't autorepeat spy mode switch
+
+    if (M_InputActivated(input_spy) && netgame && (demoplayback || !deathmatch)
+        && gamestate == GS_LEVEL)
+    {
+        do // spy mode
+        {
+            if (++displayplayer >= MAXPLAYERS)
+            {
+                displayplayer = 0;
+            }
+        } while (!playeringame[displayplayer]
+                 && displayplayer != consoleplayer);
+
+        ST_Start(); // killough 3/7/98: switch status bar views too
+        S_UpdateSounds(players[displayplayer].mo);
+        // [crispy] re-init automap variables for correct player arrow angle
+        if (automapactive)
+        {
+            AM_initVariables();
+        }
+        return true;
+    }
+
+    if (M_InputActivated(input_menu_reloadlevel)
+        && (gamestate == GS_LEVEL || gamestate == GS_INTERMISSION)
+        && !menuactive)
+    {
+        sendreload = true;
+        return true;
+    }
+
+    // any other key pops up menu if in demos
+    //
+    // killough 8/2/98: enable automap in -timedemo demos
+    //
+    // killough 9/29/98: make any key pop up menu regardless of
+    // which kind of demo, and allow other events during playback
+
+    if (gameaction == ga_nothing
+        && (demoplayback || gamestate == GS_DEMOSCREEN))
+    {
+        // killough 9/29/98: allow user to pause demos during playback
+        if (M_InputActivated(input_pause))
+        {
+            if (paused ^= 2)
+            {
+                S_PauseSound();
+                S_PauseMusic();
+            }
+            else
+            {
+                S_ResumeSound();
+                S_ResumeMusic();
+            }
+            return true;
+        }
+
+        if (M_InputActivated(input_demo_join) && !PLAYBACK_SKIP && !fastdemo)
+        {
+            sendjoin = true;
+            return true;
+        }
+
+        // killough 10/98:
+        // Don't pop up menu, if paused in middle
+        // of demo playback, or if automap active.
+        // Don't suck up keys, which may be cheats
+
+        return gamestate == GS_DEMOSCREEN && !(paused & 2) && !automapactive
+                   && ((ev->type == ev_keydown) || (ev->type == ev_mouseb_down)
+                       || (ev->type == ev_joyb_down))
+               ? MN_StartControlPanel(),
+               true : false;
+    }
+
+    if (gamestate == GS_FINALE && F_Responder(ev))
+    {
+        return true; // finale ate the event
+    }
+
+    if (dclick_use && ev->type == ev_mouseb_down
+        && (M_InputActivated(input_strafe) || M_InputActivated(input_forward))
+        && ev->data2.i >= 2 && (ev->data2.i % 2) == 0)
+    {
+        dclick = true;
+    }
+
+    if (M_InputActivated(input_pause))
+    {
+        sendpause = true;
+        return true;
+    }
+
+    if (G_MovementResponder(ev))
+    {
+        return true; // eat events
+    }
+
+    G_NextWeaponUpdate();
+
+    switch (ev->type)
+    {
+        case ev_keydown:
+            if (ev->data1.i < NUMKEYS)
+            {
+                gamekeydown[ev->data1.i] = true;
+            }
+            return true; // eat key down events
+
+        case ev_keyup:
+            if (ev->data1.i < NUMKEYS)
+            {
+                gamekeydown[ev->data1.i] = false;
+            }
+            return false; // always let key up events filter down
+
+        case ev_mouseb_down:
+            if (ev->data1.i < NUM_MOUSE_BUTTONS)
+            {
+                mousebuttons[ev->data1.i] = true;
+            }
+            return true;
+
+        case ev_mouseb_up:
+            if (ev->data1.i < NUM_MOUSE_BUTTONS)
+            {
+                mousebuttons[ev->data1.i] = false;
+            }
+            return true;
+
+        case ev_joyb_down:
+            if (ev->data1.i < NUM_GAMEPAD_BUTTONS)
+            {
+                joybuttons[ev->data1.i] = true;
+            }
+            return true;
+
+        case ev_joyb_up:
+            if (ev->data1.i < NUM_GAMEPAD_BUTTONS)
+            {
+                joybuttons[ev->data1.i] = false;
+            }
+            return true;
+
+        default:
+            break;
+    }
+    return false;
+}
 
 void G_ExitLevel(void)
 {
-  if (RB_RecordLevelExit(false))
-    return;
+    if (RB_RecordLevelExit(false))
+    {
+        return;
+    }
 
-  secretexit = false;
-  gameaction = ga_completed;
+    secretexit = false;
+    gameaction = ga_completed;
 }
 
 // Here's for the german edition.
@@ -1304,13 +1371,15 @@ void G_ExitLevel(void)
 
 void G_SecretExitLevel(void)
 {
-  const boolean secret = gamemode != commercial || haswolflevels;
+    const boolean secret = (gamemode != commercial || haswolflevels);
 
-  if (RB_RecordLevelExit(secret))
-    return;
+    if (RB_RecordLevelExit(secret))
+    {
+        return;
+    }
 
-  secretexit = secret;
-  gameaction = ga_completed;
+    secretexit = secret;
+    gameaction = ga_completed;
 }
 
 //
@@ -1320,32 +1389,33 @@ void G_SecretExitLevel(void)
 
 static void G_PlayerFinishLevel(int player)
 {
-  player_t *p = &players[player];
-  memset(p->powers, 0, sizeof p->powers);
-  memset(p->cards, 0, sizeof p->cards);
-  p->mo->flags &= ~MF_SHADOW;   // cancel invisibility
-  p->extralight = 0;      // cancel gun flashes
-  p->fixedcolormap = 0;   // cancel ir gogles
-  p->damagecount = 0;     // no palette changes
-  p->bonuscount = 0;
-  // [crispy] reset additional player properties
-  p->btuse_tics = 0;
-  p->oldpitch = p->pitch = 0;
-  p->centering = false;
-  p->slope = 0;
-  p->recoilpitch = p->oldrecoilpitch = 0;
-  p->ticangle = p->oldticangle = 0;
-  p->jumptics = 0;
+    player_t *p = &players[player];
+    memset(p->powers, 0, sizeof p->powers);
+    memset(p->cards, 0, sizeof p->cards);
+    p->mo->flags &= ~MF_SHADOW; // cancel invisibility
+    p->extralight = 0;          // cancel gun flashes
+    p->fixedcolormap = 0;       // cancel ir gogles
+    p->damagecount = 0;         // no palette changes
+    p->bonuscount = 0;
+    // [crispy] reset additional player properties
+    p->btuse_tics = 0;
+    p->pitch =  p->oldpitch = 0;
+    p->centering = false;
+    p->slope = 0;
+    p->recoilpitch = p->oldrecoilpitch = 0;
+    p->ticangle = p->oldticangle = 0;
+    p->jumptics = 0;
 }
 
 // [crispy] format time for level statistics
 #define TIMESTRSIZE 16
+
 static void FormatLevelStatTime(char *str, int tics, boolean total)
 {
     int exitHours, exitMinutes;
     float exitTime, exitSeconds;
 
-    exitTime = (float) tics / TICRATE;
+    exitTime = (float)tics / TICRATE;
     exitHours = exitTime / 3600;
     exitTime -= exitHours * 3600;
     exitMinutes = exitTime / 60;
@@ -1354,13 +1424,13 @@ static void FormatLevelStatTime(char *str, int tics, boolean total)
 
     if (total)
     {
-        M_snprintf(str, TIMESTRSIZE, "%d:%02d",
-                tics / TICRATE / 60, (tics % (60 * TICRATE)) / TICRATE);
+        M_snprintf(str, TIMESTRSIZE, "%d:%02d", tics / TICRATE / 60,
+                   (tics % (60 * TICRATE)) / TICRATE);
     }
     else if (exitHours)
     {
-        M_snprintf(str, TIMESTRSIZE, "%d:%02d:%05.2f",
-                    exitHours, exitMinutes, exitSeconds);
+        M_snprintf(str, TIMESTRSIZE, "%d:%02d:%05.2f", exitHours, exitMinutes,
+                   exitSeconds);
     }
     else
     {
@@ -1394,7 +1464,7 @@ static void G_WriteLevelStat(void)
     if (fstream == NULL)
     {
         I_Printf(VB_ERROR,
-            "G_WriteLevelStat: Unable to open levelstat.txt for writing!");
+                 "G_WriteLevelStat: Unable to open levelstat.txt for writing!");
         return;
     }
 
@@ -1414,9 +1484,9 @@ static void G_WriteLevelStat(void)
     }
 
     fprintf(fstream, "%s%s - %s (%s)  K: %d/%d  I: %d/%d  S: %d/%d\n",
-            levelString, (secretexit ? "s" : ""),
-            levelTimeString, totalTimeString, playerKills, totalkills,
-            playerItems, totalitems, playerSecrets, totalsecret);
+            levelString, (secretexit ? "s" : ""), levelTimeString,
+            totalTimeString, playerKills, totalkills, playerItems, totalitems,
+            playerSecrets, totalsecret);
 
     fclose(fstream);
 }
@@ -1429,246 +1499,274 @@ boolean umapinfo_partimes = false;
 
 static void G_DoCompleted(void)
 {
-  int i;
+    S_StopAmbientSounds();
 
-  S_StopAmbientSounds();
-
-  if (M_CheckParm("-levelstat"))
-  {
-      G_WriteLevelStat();
-  }
-
-  gameaction = ga_nothing;
-
-  for (i=0; i<MAXPLAYERS; i++)
-    if (playeringame[i])
-      G_PlayerFinishLevel(i);        // take away cards and stuff
-
-  if (automapactive)
-    AM_Stop();
-
-  wminfo.nextep = wminfo.epsd = gameepisode -1;
-  wminfo.last = gamemap -1;
-
-  wminfo.lastmapinfo = gamemapinfo;
-  wminfo.nextmapinfo = NULL;
-  umapinfo_partimes = false;
-  if (gamemapinfo)
-  {
-    const char *next = NULL;
-    boolean intermission = false;
-
-    if (gamemapinfo->flags & MapInfo_EndGame)
+    if (M_CheckParm("-levelstat"))
     {
-      if (gamemapinfo->flags & MapInfo_NoIntermission)
-      {
-        gameaction = ga_victory;
-        return;
-      }
-      else
-      {
-        intermission = true;
-      }
+        G_WriteLevelStat();
     }
 
-    if (secretexit && gamemapinfo->nextsecret[0])
-      next = gamemapinfo->nextsecret;
-    else if (gamemapinfo->nextmap[0])
-      next = gamemapinfo->nextmap;
+    gameaction = ga_nothing;
 
-    if (next)
+    for (int i = 0; i < MAXPLAYERS; i++)
     {
-      G_ValidateMapName(next, &wminfo.nextep, &wminfo.next);
-      wminfo.nextep--;
-      wminfo.next--;
-      // episode change
-      if (wminfo.nextep != wminfo.epsd)
-      {
-        for (i = 0; i < MAXPLAYERS; i++)
-          players[i].didsecret = false;
-      }
+        if (playeringame[i])
+        {
+            G_PlayerFinishLevel(i); // take away cards and stuff
+        }
     }
 
-    if (next || intermission)
+    if (automapactive)
     {
-      wminfo.didsecret = players[consoleplayer].didsecret;
-      wminfo.partime = gamemapinfo->partime * TICRATE;
-      if (wminfo.partime > 0)
-        umapinfo_partimes = true;
-      goto frommapinfo;	// skip past the default setup.
+        AM_Stop();
     }
-  }
 
-  if (gamemode != commercial) // kilough 2/7/98
-    switch(gamemap)
-      {
-      case 8:
-        gameaction = ga_victory;
-        return;
-      case 9:
-        for (i=0 ; i<MAXPLAYERS ; i++)
-          players[i].didsecret = true;
-        break;
-      }
+    wminfo.nextep = wminfo.epsd = gameepisode - 1;
+    wminfo.last = gamemap - 1;
 
-  wminfo.didsecret = players[consoleplayer].didsecret;
-
-  // wminfo.next is 0 biased, unlike gamemap
-  if (gamemode == commercial)
+    wminfo.lastmapinfo = gamemapinfo;
+    wminfo.nextmapinfo = NULL;
+    umapinfo_partimes = false;
+    if (gamemapinfo)
     {
-      if (secretexit)
-        switch(gamemap)
-          {
-          case 15:
-            wminfo.next = 30; break;
-          case 31:
-            wminfo.next = 31; break;
-          }
-      else
-        switch(gamemap)
-          {
-          case 31:
-          case 32:
-            wminfo.next = 15; break;
-          default:
-            wminfo.next = gamemap;
-          }
+        const char *next = NULL;
+        boolean intermission = false;
+
+        if (gamemapinfo->flags & MapInfo_EndGame)
+        {
+            if (gamemapinfo->flags & MapInfo_NoIntermission)
+            {
+                gameaction = ga_victory;
+                return;
+            }
+            else
+            {
+                intermission = true;
+            }
+        }
+
+        if (secretexit && gamemapinfo->nextsecret[0])
+        {
+            next = gamemapinfo->nextsecret;
+        }
+        else if (gamemapinfo->nextmap[0])
+        {
+            next = gamemapinfo->nextmap;
+        }
+
+        if (next)
+        {
+            G_ValidateMapName(next, &wminfo.nextep, &wminfo.next);
+            wminfo.nextep--;
+            wminfo.next--;
+            // episode change
+            if (wminfo.nextep != wminfo.epsd)
+            {
+                for (int i = 0; i < MAXPLAYERS; i++)
+                {
+                    players[i].didsecret = false;
+                }
+            }
+        }
+
+        if (next || intermission)
+        {
+            wminfo.didsecret = players[consoleplayer].didsecret;
+            wminfo.partime = gamemapinfo->partime * TICRATE;
+            if (wminfo.partime > 0)
+            {
+                umapinfo_partimes = true;
+            }
+            goto frommapinfo; // skip past the default setup.
+        }
     }
-  else
+
+    if (gamemode != commercial) // kilough 2/7/98
     {
-      if (secretexit)
-        wminfo.next = 8;  // go to secret level
-      else
-        if (gamemap == 9)
-          {
+        switch (gamemap)
+        {
+            case 8:
+                gameaction = ga_victory;
+                return;
+            case 9:
+                for (int i = 0; i < MAXPLAYERS; i++)
+                {
+                    players[i].didsecret = true;
+                }
+                break;
+        }
+    }
+
+    wminfo.didsecret = players[consoleplayer].didsecret;
+
+    // wminfo.next is 0 biased, unlike gamemap
+    if (gamemode == commercial)
+    {
+        if (secretexit)
+        {
+            switch (gamemap)
+            {
+                case 15:
+                    wminfo.next = 30;
+                    break;
+                case 31:
+                    wminfo.next = 31;
+                    break;
+            }
+        }
+        else
+        {
+            switch (gamemap)
+            {
+                case 31:
+                case 32:
+                    wminfo.next = 15;
+                    break;
+                default:
+                    wminfo.next = gamemap;
+            }
+        }
+    }
+    else
+    {
+        if (secretexit)
+        {
+            wminfo.next = 8; // go to secret level
+        }
+        else if (gamemap == 9)
+        {
             // returning from secret level
             switch (gameepisode)
-              {
-              case 1:
-                wminfo.next = 3;
-                break;
-              case 2:
-                wminfo.next = 5;
-                break;
-              case 3:
-                wminfo.next = 6;
-                break;
-              case 4:
-                wminfo.next = 2;
-                break;
-              }
-          }
+            {
+                case 1:
+                    wminfo.next = 3;
+                    break;
+                case 2:
+                    wminfo.next = 5;
+                    break;
+                case 3:
+                    wminfo.next = 6;
+                    break;
+                case 4:
+                    wminfo.next = 2;
+                    break;
+            }
+        }
         else
-          wminfo.next = gamemap;          // go to next level
+        {
+            wminfo.next = gamemap; // go to next level
+        }
     }
 
-  if (gamemode == commercial)
-  {
-    // MAP33 reads its par time from beyond the cpars[] array.
-    if (demo_compatibility && gamemap == 33)
+    if (gamemode == commercial)
     {
-      int cpars32;
-
-      memcpy(&cpars32, DEH_String(GAMMALVL0), sizeof(int));
-      wminfo.partime = TICRATE*LONG(cpars32);
+        // MAP33 reads its par time from beyond the cpars[] array.
+        if (demo_compatibility && gamemap == 33)
+        {
+            int cpars32;
+            memcpy(&cpars32, DEH_String(GAMMALVL0), sizeof(int));
+            wminfo.partime = TICRATE * LONG(cpars32);
+        }
+        else if (gamemap >= 1 && gamemap <= 34)
+        {
+            wminfo.partime = TICRATE * bex_cpars[gamemap - 1];
+        }
     }
-    else if (gamemap >= 1 && gamemap <= 34)
+    else
     {
-      wminfo.partime = TICRATE * bex_cpars[gamemap - 1];
+        // Doom Episode 4 doesn't have a par time, so this overflows into the
+        // cpars[] array.
+        if (demo_compatibility && gameepisode == 4 && gamemap >= 1
+            && gamemap <= 9)
+        {
+            wminfo.partime = TICRATE * bex_cpars[gamemap - 1];
+        }
+        else if (gameepisode >= 1 && gameepisode <= 6 && gamemap >= 1
+                 && gamemap <= 9)
+        {
+            wminfo.partime = TICRATE * bex_pars[gameepisode - 1][gamemap - 1];
+        }
     }
-  }
-  else
-  {
-    // Doom Episode 4 doesn't have a par time, so this overflows into the cpars[] array.
-    if (demo_compatibility && gameepisode == 4 && gamemap >= 1 && gamemap <= 9)
-    {
-      wminfo.partime = TICRATE * bex_cpars[gamemap - 1];
-    }
-    else if (gameepisode >= 1 && gameepisode <= 6 && gamemap >= 1 && gamemap <= 9)
-    {
-      wminfo.partime = TICRATE * bex_pars[gameepisode - 1][gamemap - 1];
-    }
-  }
 
 frommapinfo:
-  
-  wminfo.nextmapinfo = G_LookupMapinfo(wminfo.nextep+1, wminfo.next+1);
 
-  wminfo.maxkills = totalkills;
-  wminfo.maxitems = totalitems;
-  wminfo.maxsecret = totalsecret;
-  wminfo.maxfrags = 0;
+    wminfo.nextmapinfo = G_LookupMapinfo(wminfo.nextep + 1, wminfo.next + 1);
 
-  wminfo.pnum = consoleplayer;
+    wminfo.maxkills = totalkills;
+    wminfo.maxitems = totalitems;
+    wminfo.maxsecret = totalsecret;
+    wminfo.maxfrags = 0;
 
-  for (i=0 ; i<MAXPLAYERS ; i++)
+    wminfo.pnum = consoleplayer;
+
+    for (int i = 0; i < MAXPLAYERS; i++)
     {
-      wminfo.plyr[i].in = playeringame[i];
-      wminfo.plyr[i].skills = players[i].killcount;
-      wminfo.plyr[i].sitems = players[i].itemcount;
-      wminfo.plyr[i].ssecret = players[i].secretcount;
-      wminfo.plyr[i].stime = leveltime;
-      memcpy (wminfo.plyr[i].frags, players[i].frags,
-              sizeof(wminfo.plyr[i].frags));
+        wminfo.plyr[i].in = playeringame[i];
+        wminfo.plyr[i].skills = players[i].killcount;
+        wminfo.plyr[i].sitems = players[i].itemcount;
+        wminfo.plyr[i].ssecret = players[i].secretcount;
+        wminfo.plyr[i].stime = leveltime;
+        memcpy(wminfo.plyr[i].frags, players[i].frags,
+               sizeof(wminfo.plyr[i].frags));
     }
 
-  // [FG] total time for all completed levels
-  wminfo.totaltimes = (totalleveltimes += (leveltime - leveltime % TICRATE));
+    // [FG] total time for all completed levels
+    wminfo.totaltimes = (totalleveltimes += (leveltime - leveltime % TICRATE));
 
-  gamestate = GS_INTERMISSION;
-  viewactive = false;
-  automapactive = false;
+    gamestate = GS_INTERMISSION;
+    viewactive = false;
+    automapactive = false;
 
-  // [FG] -statdump implementation from Chocolate Doom
-  if (gamemode == commercial || gamemap != 8)
-  {
-    StatCopy(&wminfo);
-  }
+    // [FG] -statdump implementation from Chocolate Doom
+    if (gamemode == commercial || gamemap != 8)
+    {
+        StatCopy(&wminfo);
+    }
 
-  for (int i = 0; i < MAXPLAYERS; ++i)
-  {
-      if (playeringame[i])
-      {
-          level_t *level;
-          array_foreach(level, players[i].visitedlevels)
-          {
-              if (level->episode == gameepisode && level->map == gamemap)
-              {
-                  break;
-              }
-          }
-          if (level == array_end(players[i].visitedlevels))
-          {
-              level_t newlevel = {gameepisode, gamemap};
-              array_push(players[i].visitedlevels, newlevel);
-          }
-          players[i].num_visitedlevels = array_size(players[i].visitedlevels);
-      }
-  }
-  wminfo.visitedlevels = players[consoleplayer].visitedlevels;
+    for (int i = 0; i < MAXPLAYERS; ++i)
+    {
+        if (playeringame[i])
+        {
+            level_t *level;
+            array_foreach(level, players[i].visitedlevels)
+            {
+                if (level->episode == gameepisode && level->map == gamemap)
+                {
+                    break;
+                }
+            }
+            if (level == array_end(players[i].visitedlevels))
+            {
+                level_t newlevel = {gameepisode, gamemap};
+                array_push(players[i].visitedlevels, newlevel);
+            }
+            players[i].num_visitedlevels = array_size(players[i].visitedlevels);
+        }
+    }
+    wminfo.visitedlevels = players[consoleplayer].visitedlevels;
 
-  WI_Start (&wminfo);
+    WI_Start(&wminfo);
 }
 
 static void G_DoWorldDone(void)
 {
-  P_ArchiveDirtyArraysCurrentLevel();
+    P_ArchiveDirtyArraysCurrentLevel();
 
-  idmusnum = -1;             //jff 3/17/98 allow new level's music to be loaded
-  gamestate = GS_LEVEL;
-  gameepisode = wminfo.nextep + 1;
-  gamemap = wminfo.next+1;
-  gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
-  G_ResetRewind(false);
-  G_DoLoadLevel(false);
-  gameaction = ga_nothing;
-  viewactive = true;
-  AM_clearMarks();           //jff 4/12/98 clear any marks on the automap
+    idmusnum = -1; // jff 3/17/98 allow new level's music to be loaded
+    gamestate = GS_LEVEL;
+    gameepisode = wminfo.nextep + 1;
+    gamemap = wminfo.next + 1;
+    gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
+    G_ResetRewind(false);
+    G_DoLoadLevel(false);
+    gameaction = ga_nothing;
+    viewactive = true;
+    AM_clearMarks(); // jff 4/12/98 clear any marks on the automap
 
-  if (autosave && !demorecording && !demoplayback && !netgame)
-  {
-    M_SaveAutoSave();
-  }
+    if (autosave && !demorecording && !demoplayback && !netgame)
+    {
+        M_SaveAutoSave();
+    }
 }
 
 // killough 2/28/98: A ridiculously large number
@@ -1676,10 +1774,9 @@ static void G_DoWorldDone(void)
 // or savegame. This is used to prevent problems, in
 // case more players in a game are supported later.
 
-#define VERSIONSIZE   16
+#define VERSIONSIZE 16
 
-static const char *saveg_versions[] =
-{
+static const char *saveg_versions[] = {
     [saveg_mbf] = "MBF 203",
     [saveg_woof510] = "Woof 5.1.0",
     [saveg_woof600] = "Woof 6.0.0",
@@ -1698,8 +1795,8 @@ static boolean command_loadgame = false;
 
 void G_ForcedLoadGame(void)
 {
-  gameaction = ga_loadgame;
-  forced_loadgame = true;
+    gameaction = ga_loadgame;
+    forced_loadgame = true;
 }
 
 // killough 3/16/98: add slot info
@@ -1707,22 +1804,25 @@ void G_ForcedLoadGame(void)
 
 void G_LoadAutoSave(char *name, boolean command)
 {
-  free(savename);
-  savename = M_StringDuplicate(name);
-  gameaction = ga_loadautosave;
-  forced_loadgame = false;
-  command_loadgame = command;
+    free(savename);
+    savename = M_StringDuplicate(name);
+    gameaction = ga_loadautosave;
+    forced_loadgame = false;
+    command_loadgame = command;
 }
 
 void G_LoadGame(char *name, int slot, int page, boolean command)
 {
-  if (savename) free(savename);
-  savename = M_StringDuplicate(name);
-  savegameslot = slot;
-  savegamepage = page;
-  gameaction = ga_loadgame;
-  forced_loadgame = false;
-  command_loadgame = command;
+    if (savename)
+    {
+        free(savename);
+    }
+    savename = M_StringDuplicate(name);
+    savegameslot = slot;
+    savegamepage = page;
+    gameaction = ga_loadgame;
+    forced_loadgame = false;
+    command_loadgame = command;
 }
 
 // killough 5/15/98:
@@ -1730,13 +1830,13 @@ void G_LoadGame(char *name, int slot, int page, boolean command)
 
 static void G_LoadGameErr(const char *msg)
 {
-  Z_Free(savebuffer);                // Free the savegame buffer
-  MN_ForcedLoadGame(msg);             // Print message asking for 'Y' to force
-  if (command_loadgame)              // If this was a command-line -loadgame
+    Z_Free(savebuffer);     // Free the savegame buffer
+    MN_ForcedLoadGame(msg); // Print message asking for 'Y' to force
+    if (command_loadgame)   // If this was a command-line -loadgame
     {
-      G_CheckDemoStatus();           // If there was also a -record
-      D_StartTitle();                // Start the title screen
-      gamestate = GS_DEMOSCREEN;     // And set the game state accordingly
+        G_CheckDemoStatus();       // If there was also a -record
+        D_StartTitle();            // Start the title screen
+        gamestate = GS_DEMOSCREEN; // And set the game state accordingly
     }
 }
 
@@ -1748,26 +1848,26 @@ static void G_LoadGameErr(const char *msg)
 
 void G_SaveAutoSave(char *description)
 {
-  strcpy(savedescription, description);
-  save_autosave = true;
+    M_StringCopy(savedescription, description, sizeof(savedescription));
+    save_autosave = true;
 }
 
 void G_SaveGame(int slot, int page, char *description)
 {
-  savegameslot = slot;
-  savegamepage = page;
-  strcpy(savedescription, description);
-  sendsave = true;
+    savegameslot = slot;
+    savegamepage = page;
+    M_StringCopy(savedescription, description, sizeof(savedescription));
+    sendsave = true;
 }
 
 // Cancels a pending save if it was targeting this slot (e.g. the slot's
 // file is about to be deleted from the menu).
 void G_ClearPendingSaveSlot(int slot)
 {
-  if (slot == savegameslot)
-  {
-    savegameslot = -1;
-  }
+    if (slot == savegameslot)
+    {
+        savegameslot = -1;
+    }
 }
 
 // killough 3/22/98: form savegame name in one location
@@ -1777,25 +1877,25 @@ void G_ClearPendingSaveSlot(int slot)
 
 static char *SaveGameName(const char *buf)
 {
-  char *filepath = M_StringJoin(basesavegame, DIR_SEPARATOR_S, buf);
-  char *existing = M_FileCaseExists(filepath);
+    char *filepath = M_StringJoin(basesavegame, DIR_SEPARATOR_S, buf);
+    char *existing = M_FileCaseExists(filepath);
 
-  if (existing)
-  {
-    free(filepath);
-    return existing;
-  }
-  else
-  {
-    char *filename = (char *)M_BaseName(filepath);
-    M_StringToLower(filename);
-    return filepath;
-  }
+    if (existing)
+    {
+        free(filepath);
+        return existing;
+    }
+    else
+    {
+        char *filename = (char *)M_BaseName(filepath);
+        M_StringToLower(filename);
+        return filepath;
+    }
 }
 
 char *G_AutoSaveName(void)
 {
-  return G_SaveGameName(AUTOSAVESLOT, QUICKSAVEPAGE);
+    return G_SaveGameName(AUTOSAVESLOT, QUICKSAVEPAGE);
 }
 
 char *G_SaveGameName(int slot, int page)
@@ -1823,23 +1923,23 @@ char *G_SaveGameName(int slot, int page)
     return SaveGameName(buf);
 }
 
-char* G_MBFSaveGameName(int slot, int page)
+char *G_MBFSaveGameName(int slot, int page)
 {
-  char buf[16] = {0};
-  sprintf(buf, "MBFSAV%d.dsg", 10 * page + slot);
+    char buf[16] = {0};
+    sprintf(buf, "MBFSAV%d.dsg", 10 * page + slot);
 
-  char *filepath = M_StringJoin(basesavegame, DIR_SEPARATOR_S, buf);
-  char *existing = M_FileCaseExists(filepath);
+    char *filepath = M_StringJoin(basesavegame, DIR_SEPARATOR_S, buf);
+    char *existing = M_FileCaseExists(filepath);
 
-  if (existing)
-  {
-    free(filepath);
-    return existing;
-  }
-  else
-  {
-    return filepath;
-  }
+    if (existing)
+    {
+        free(filepath);
+        return existing;
+    }
+    else
+    {
+        return filepath;
+    }
 }
 
 void G_Rewind(void)
@@ -1863,20 +1963,21 @@ void G_Rewind(void)
 
 static uint64_t G_Signature(int sig_epi, int sig_map)
 {
-  uint64_t s = 0;
-  int lump, i;
-  char name[9];
+    char name[9] = {0};
+    M_CopyLumpName(name, G_MapName(sig_epi, sig_map));
 
-  M_CopyLumpName(name, G_MapName(sig_epi, sig_map));
+    int lump = W_CheckNumForName(name);
+    uint64_t s = 0;
+    int i;
+    if (lump != -1 && (i = lump + 10) < numlumps)
+    {
+        do
+        {
+            s = s * 2 + W_LumpLength(i);
+        } while (--i > lump);
+    }
 
-  lump = W_CheckNumForName(name);
-
-  if (lump != -1 && (i = lump+10) < numlumps)
-    do
-      s = s*2+W_LumpLength(i);
-    while (--i > lump);
-
-  return s;
+    return s;
 }
 
 static json_mut_t *WriteCustomSkillOptionsJSON(json_mut_doc_t *doc);
@@ -1930,7 +2031,7 @@ static void DoSaveGame(char *name)
                  G_WriteOptionsJSON(doc)); // killough 3/1/98: save game options
 
     JS_SetObject(doc, root_mut, "customskilloptions",
-                 WriteCustomSkillOptionsJSON(doc)); // killough 3/1/98: save game options
+        WriteCustomSkillOptionsJSON(doc)); // killough 3/1/98: save game options
 
     JS_SetInt(doc, root_mut, "leveltime",
               leveltime); // killough 11/98: save entire word
@@ -1974,41 +2075,38 @@ static void DoSaveGame(char *name)
 
 #ifndef SAVEGAME_NO_COMPRESS
     mz_ulong compressed_len = mz_compressBound((mz_ulong)json_len);
-    if ((compressed = malloc((size_t)compressed_len)))
-    {
-        int mz_ret = mz_compress2(compressed, &compressed_len,
-                                  (const unsigned char *)json_str,
-                                  (mz_ulong)json_len, MZ_BEST_SPEED);
+    compressed = malloc((size_t)compressed_len);
+    int mz_ret = mz_compress2(compressed, &compressed_len,
+                              (const byte *)json_str,
+                              (mz_ulong)json_len, MZ_BEST_SPEED);
 
-        if (mz_ret == MZ_OK && M_CheckStreamLength((int32_t)json_len)
-            && M_CheckStreamLength((int32_t)compressed_len))
+    if (mz_ret == MZ_OK && M_CheckStreamLength(json_len)
+        && M_CheckStreamLength(compressed_len))
+    {
+        free(json_str);
+        save_p = savebuffer =
+            Z_Malloc(SAVESTRINGSIZE + sizeof(int32_t) + compressed_len
+                     + MN_SnapshotDataSize(), PU_STATIC, 0);
+        M_StringCopy((char *)save_p, savedescription, SAVESTRINGSIZE);
+        save_p += SAVESTRINGSIZE;
+        saveg_write32((int32_t)json_len);
+        memcpy(save_p, compressed, compressed_len);
+        save_p += compressed_len;
+    }
+    else
+    {
+        if (mz_ret != MZ_OK)
         {
-            free(json_str);
-            save_p = savebuffer =
-                Z_Malloc(SAVESTRINGSIZE + sizeof(int32_t) + compressed_len
-                             + MN_SnapshotDataSize(),
-                         PU_STATIC, 0);
-            strncpy((char *)save_p, savedescription, SAVESTRINGSIZE);
-            save_p += SAVESTRINGSIZE;
-            saveg_write32((int32_t)json_len);
-            memcpy(save_p, compressed, (size_t)compressed_len);
-            save_p += compressed_len;
+            I_Printf(VB_ERROR, "P_ArchiveKeyframe: Compression error (%s)",
+                     mz_error(mz_ret));
         }
         else
         {
-            if (mz_ret != MZ_OK)
-            {
-                I_Printf(VB_ERROR, "P_ArchiveKeyframe: Compression error (%s)",
-                         mz_error(mz_ret));
-            }
-            else
-            {
-                I_Printf(VB_ERROR, "P_ArchiveKeyframe: Stream too large");
-            }
-
-            free(compressed);
-            compressed = NULL;
+            I_Printf(VB_ERROR, "P_ArchiveKeyframe: Stream too large");
         }
+
+        free(compressed);
+        compressed = NULL;
     }
 #endif
 
@@ -2026,7 +2124,7 @@ static void DoSaveGame(char *name)
     {
         free(compressed);
 
-        (void)MN_WriteSnapshot(save_p);
+        MN_WriteSnapshot(save_p);
         save_p += MN_SnapshotDataSize();
     }
 
@@ -2054,16 +2152,16 @@ static void DoSaveGame(char *name)
 
 static void G_DoSaveGame(void)
 {
-  char *name = G_SaveGameName(savegameslot, savegamepage);
-  DoSaveGame(name);
-  free(name);
+    char *name = G_SaveGameName(savegameslot, savegamepage);
+    DoSaveGame(name);
+    free(name);
 }
 
 static void G_DoSaveAutoSave(void)
 {
-  char *name = G_AutoSaveName();
-  DoSaveGame(name);
-  free(name);
+    char *name = G_AutoSaveName();
+    DoSaveGame(name);
+    free(name);
 }
 
 static byte *LoadCustomSkillOptions(byte *opt_p)
@@ -2144,8 +2242,7 @@ static boolean DoLoadGameJSON(json_t *root)
             json_arr_iter_t *wadfiles_iter = JS_ArrayIterator(wadfiles_arr);
             for (int i = 0; i < num_wadfiles; i++)
             {
-                wadfile_names[i] =
-                    JS_GetString(JS_ArrayNext(wadfiles_iter));
+                wadfile_names[i] = JS_GetString(JS_ArrayNext(wadfiles_iter));
                 str_len += strlen(wadfile_names[i]);
             }
             JS_ArrayIteratorFree(wadfiles_iter);
@@ -2236,175 +2333,189 @@ static boolean DoLoadGameJSON(json_t *root)
 
 static boolean DoLoadGameBinary()
 {
-  save_p = savebuffer + SAVESTRINGSIZE;
+    save_p = savebuffer + SAVESTRINGSIZE;
 
-  // skip the description field
+    // skip the description field
 
-  saveg_compat = saveg_indetermined;
-  for (int i = saveg_mbf; i < arrlen(saveg_versions); ++i)
-  {
-      if (strncmp((char *)save_p, saveg_versions[i], VERSIONSIZE) == 0)
-      {
-          saveg_compat = i;
-          break;
-      }
-  }
-
-  // killough 2/22/98: Friendly savegame version difference message
-  if (!forced_loadgame && saveg_compat == saveg_indetermined)
+    saveg_compat = saveg_indetermined;
+    for (int i = saveg_mbf; i < arrlen(saveg_versions); ++i)
     {
-      const char *msg = "Different Savegame Version!!!\n\nAre you sure?";
-      G_LoadGameErr(msg);
-      return false;
+        if (strncmp((char *)save_p, saveg_versions[i], VERSIONSIZE) == 0)
+        {
+            saveg_compat = i;
+            break;
+        }
     }
 
-  save_p += VERSIONSIZE;
+    // killough 2/22/98: Friendly savegame version difference message
+    if (!forced_loadgame && saveg_compat == saveg_indetermined)
+    {
+        const char *msg = "Different Savegame Version!!!\n\nAre you sure?";
+        G_LoadGameErr(msg);
+        return false;
+    }
 
-  if (saveg_compat > saveg_woof510)
-  {
-      demo_version = saveg_read8();
-  }
-  else
-  {
-      demo_version = DV_MBF;
-  }
+    save_p += VERSIONSIZE;
 
-  // killough 2/14/98: load compatibility mode
-  int tmp_compatibility = saveg_read8();
+    if (saveg_compat > saveg_woof510)
+    {
+        demo_version = saveg_read8();
+    }
+    else
+    {
+        demo_version = DV_MBF;
+    }
 
-  int tmp_skill = saveg_read8();
-  int tmp_episode = saveg_read8();
-  int tmp_map = saveg_read8();
+    // killough 2/14/98: load compatibility mode
+    int tmp_compatibility = saveg_read8();
 
-  uint64_t checksum = saveg_read64();
+    int tmp_skill = saveg_read8();
+    int tmp_episode = saveg_read8();
+    int tmp_map = saveg_read8();
 
-  if (!forced_loadgame)
-   {  // killough 3/16/98, 12/98: check lump name checksum
-     if (checksum != G_Signature(tmp_episode, tmp_map))
-       {
-	 char *msg = malloc(strlen((char *) save_p) + 128);
-	 strcpy(msg,"Incompatible Savegame!!!\n");
-	 if (save_p[sizeof checksum])
-	   strcat(strcat(msg,"Wads expected:\n\n"), (char *) save_p);
-	 strcat(msg, "\nAre you sure?");
-	 G_LoadGameErr(msg);
-	 free(msg);
-	 return false;
-       }
-   }
+    uint64_t checksum = saveg_read64();
 
-  while (*save_p++);
+    if (!forced_loadgame)
+    { // killough 3/16/98, 12/98: check lump name checksum
+        if (checksum != G_Signature(tmp_episode, tmp_map))
+        {
+            char *msg = malloc(strlen((char *)save_p) + 128);
+            strcpy(msg, "Incompatible Savegame!!!\n");
+            if (save_p[sizeof checksum])
+            {
+                strcat(strcat(msg, "Wads expected:\n\n"), (char *)save_p);
+            }
+            strcat(msg, "\nAre you sure?");
+            G_LoadGameErr(msg);
+            free(msg);
+            return false;
+        }
+    }
 
-  compatibility = tmp_compatibility;
-  gameskill = tmp_skill;
-  gameepisode = tmp_episode;
-  gamemap = tmp_map;
-  gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
+    while (*save_p++)
+        ;
 
-  for (int i = 0; i < MAXPLAYERS; i++)
-  {
-      playeringame[i] = saveg_read8();
-  }
-  save_p += MIN_MAXPLAYERS - MAXPLAYERS; // killough 2/28/98
+    compatibility = tmp_compatibility;
+    gameskill = tmp_skill;
+    gameepisode = tmp_episode;
+    gamemap = tmp_map;
+    gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
 
-  // jff 3/17/98 restore idmus music
-  // jff 3/18/98 account for unsigned byte
-  // killough 11/98: simplify
-  idmusnum = *(signed char *) save_p++;
+    for (int i = 0; i < MAXPLAYERS; i++)
+    {
+        playeringame[i] = saveg_read8();
+    }
+    save_p += MIN_MAXPLAYERS - MAXPLAYERS; // killough 2/28/98
 
-  /* cph 2001/05/23 - Must read options before we set up the level */
-  byte *temp_p;
-  if (mbf21)
-    temp_p = G_ReadOptionsMBF21(save_p);
-  else
-    temp_p = G_ReadOptions(save_p);
+    // jff 3/17/98 restore idmus music
+    // jff 3/18/98 account for unsigned byte
+    // killough 11/98: simplify
+    idmusnum = *(signed char *)save_p++;
 
-  LoadCustomSkillOptions(temp_p);
+    /* cph 2001/05/23 - Must read options before we set up the level */
+    byte *temp_p;
+    if (mbf21)
+    {
+        temp_p = G_ReadOptionsMBF21(save_p);
+    }
+    else
+    {
+        temp_p = G_ReadOptions(save_p);
+    }
 
-  // load a base level
-  G_InitNew(gameskill, gameepisode, gamemap, true); // do not start level music yet
+    LoadCustomSkillOptions(temp_p);
 
-  // killough 3/1/98: Read game options
-  // killough 11/98: move down to here
-  /* cph - MBF needs to reread the savegame options because G_InitNew
-   * rereads the WAD options. The demo playback code does this too. */
-  if (mbf21)
-    save_p = G_ReadOptionsMBF21(save_p);
-  else
-    save_p = G_ReadOptions(save_p);
+    // load a base level
+    G_InitNew(gameskill, gameepisode, gamemap,
+              true); // do not start level music yet
 
-  G_UpdateCompatibility();
+    // killough 3/1/98: Read game options
+    // killough 11/98: move down to here
+    /* cph - MBF needs to reread the savegame options because G_InitNew
+     * rereads the WAD options. The demo playback code does this too. */
+    if (mbf21)
+    {
+        save_p = G_ReadOptionsMBF21(save_p);
+    }
+    else
+    {
+        save_p = G_ReadOptions(save_p);
+    }
 
-  save_p = LoadCustomSkillOptions(save_p);
+    G_UpdateCompatibility();
 
-  // get the times
-  // killough 11/98: save entire word
-  // [FG] fix copy size and pointer progression
-  leveltime = saveg_read32();
+    save_p = LoadCustomSkillOptions(save_p);
 
-  // killough 11/98: load revenant tracer state
-  boom_basetic = gametic - (int) *save_p++;
-  // dearchive all the modifications
-  P_MapStart();
-  P_UnArchivePlayers();
-  P_UnArchiveWorld();
-  P_UnArchiveThinkers();
-  P_UnArchiveSpecials();
-  P_UnArchiveRNG();    // killough 1/18/98: load RNG information
-  P_UnArchiveMap();    // killough 1/22/98: load automap information
-  P_MapEnd();
+    // get the times
+    // killough 11/98: save entire word
+    // [FG] fix copy size and pointer progression
+    leveltime = saveg_read32();
 
-  if (saveg_read8() != 0xe6)
-    I_Error ("Bad savegame");
+    // killough 11/98: load revenant tracer state
+    boom_basetic = gametic - (int)*save_p++;
+    // dearchive all the modifications
+    P_MapStart();
+    P_UnArchivePlayers();
+    P_UnArchiveWorld();
+    P_UnArchiveThinkers();
+    P_UnArchiveSpecials();
+    P_UnArchiveRNG(); // killough 1/18/98: load RNG information
+    P_UnArchiveMap(); // killough 1/22/98: load automap information
+    P_MapEnd();
 
-  // [FG] restore total time for all completed levels
-  if (saveg_check_size(sizeof(totalleveltimes)))
-  {
-      totalleveltimes = saveg_read32();
-  }
+    if (saveg_read8() != 0xe6)
+    {
+        I_Error("Bad savegame");
+    }
 
-  // restore MUSINFO music
-  boolean musinfo_music = false;
-  if (saveg_check_size(8))
-  {
-      char lump[9] = {0};
-      for (int i = 0; i < 8; ++i)
-      {
-          lump[i] = saveg_read8();
-      }
-      int lumpnum = W_CheckNumForName(lump);
+    // [FG] restore total time for all completed levels
+    if (saveg_check_size(sizeof(totalleveltimes)))
+    {
+        totalleveltimes = saveg_read32();
+    }
 
-      if (lump[0] && lumpnum >= 0)
-      {
-          musinfo.mapthing = NULL;
-          musinfo.lastmapthing = NULL;
-          musinfo.tics = 0;
-          musinfo.current_item = lumpnum;
-          S_ChangeMusInfoMusic(lumpnum, true);
-          musinfo_music = true;
-      }
-  }
-  if (!musinfo_music)
-  {
-    // start level music now
-    S_Start();
-  }
+    // restore MUSINFO music
+    boolean musinfo_music = false;
+    if (saveg_check_size(8))
+    {
+        char lump[9] = {0};
+        for (int i = 0; i < 8; ++i)
+        {
+            lump[i] = saveg_read8();
+        }
+        int lumpnum = W_CheckNumForName(lump);
 
-  // restore max_kill_requirement
-  if (saveg_check_size(sizeof(max_kill_requirement)))
-  {
-      int tmp_max_kill_requirement = saveg_read32();
-      if (saveg_compat > saveg_woof600)
-      {
-          max_kill_requirement = tmp_max_kill_requirement;
-      }
-      else
-      {
-          max_kill_requirement = totalkills;
-      }
-  }
+        if (lump[0] && lumpnum >= 0)
+        {
+            musinfo.mapthing = NULL;
+            musinfo.lastmapthing = NULL;
+            musinfo.tics = 0;
+            musinfo.current_item = lumpnum;
+            S_ChangeMusInfoMusic(lumpnum, true);
+            musinfo_music = true;
+        }
+    }
+    if (!musinfo_music)
+    {
+        // start level music now
+        S_Start();
+    }
 
-  return true;
+    // restore max_kill_requirement
+    if (saveg_check_size(sizeof(max_kill_requirement)))
+    {
+        int tmp_max_kill_requirement = saveg_read32();
+        if (saveg_compat > saveg_woof600)
+        {
+            max_kill_requirement = tmp_max_kill_requirement;
+        }
+        else
+        {
+            max_kill_requirement = totalkills;
+        }
+    }
+
+    return true;
 }
 
 static boolean DoLoadGame()
@@ -2436,38 +2547,35 @@ static boolean DoLoadGame()
 
     // Check for zlib-compressed JSON stream
     //
-    // Compressed: [char[24] description][uint32 decomp_len][zlib stream]["WOOF_SNAPSHOT"][uint8[320*200] snapshot]
-    // Woof 16.0.0: [uint32 decomp_len][zlib stream]
-    // Plain JSON: [JSON text][NUL]
-    // Legacy: [char[24] description][binary stream]
+    // Compressed: [char[24] description][uint32 decomp_len][zlib
+    // stream]["WOOF_SNAPSHOT"][uint8[320*200] snapshot] Woof 16.0.0: [uint32
+    // decomp_len][zlib stream] Plain JSON: [JSON text][NUL] Legacy: [char[24]
+    // description][binary stream]
 
-    unsigned char *decomp_str = NULL;
+    byte *decomp_str = NULL;
     mz_ulong decomp_len = 0;
 
     save_p = savebuffer + SAVESTRINGSIZE;
     decomp_len = (mz_ulong)saveg_read32();
-    if (!M_CheckStreamLength((int32_t)decomp_len) || !M_CheckZlibHeader(save_p))
+    if (!M_CheckStreamLength(decomp_len) || !M_CheckZlibHeader(save_p))
     {
         save_p = savebuffer;
         decomp_len = (mz_ulong)saveg_read32();
     }
 
-    if (M_CheckStreamLength((int32_t)decomp_len) && M_CheckZlibHeader(save_p))
+    if (M_CheckStreamLength(decomp_len) && M_CheckZlibHeader(save_p))
     {
-        decomp_str = malloc((size_t)decomp_len);
+        decomp_str = malloc(decomp_len);
 
-        if (decomp_str)
+        mz_ulong actual_len = decomp_len;
+        int mz_ret =
+            mz_uncompress(decomp_str, &actual_len, (const byte *)save_p,
+                          (mz_ulong)savegamesize - sizeof(int32_t));
+
+        if (mz_ret != MZ_OK || actual_len != decomp_len)
         {
-            mz_ulong actual_len = decomp_len;
-            int mz_ret = mz_uncompress(
-                decomp_str, &actual_len, (const unsigned char *)save_p,
-                (mz_ulong)savegamesize - sizeof(int32_t));
-
-            if (mz_ret != MZ_OK || actual_len != decomp_len)
-            {
-                free(decomp_str);
-                decomp_str = NULL;
-            }
+            free(decomp_str);
+            decomp_str = NULL;
         }
     }
 
@@ -2550,15 +2658,15 @@ static boolean DoLoadGame()
 
 static void PrintLevelTimes(void)
 {
-  if (totalleveltimes)
-  {
-    I_Printf(VB_DEBUG, "(%d:%02d) ",
-             ((totalleveltimes + leveltime) / TICRATE) / 60,
-             ((totalleveltimes + leveltime) / TICRATE) % 60);
-  }
+    if (totalleveltimes)
+    {
+        I_Printf(VB_DEBUG, "(%d:%02d) ",
+                 ((totalleveltimes + leveltime) / TICRATE) / 60,
+                 ((totalleveltimes + leveltime) / TICRATE) % 60);
+    }
 
-  I_Printf(VB_DEBUG, "%d:%05.2f", leveltime / TICRATE / 60,
-           (float)(leveltime % (60 * TICRATE)) / TICRATE);
+    I_Printf(VB_DEBUG, "%d:%05.2f", leveltime / TICRATE / 60,
+             (float)(leveltime % (60 * TICRATE)) / TICRATE);
 }
 
 static void G_DoLoadGame(void)
@@ -2589,7 +2697,7 @@ static void G_DoLoadGame(void)
 
 boolean G_AutoSaveEnabled(void)
 {
-  return autosave;
+    return autosave;
 }
 
 //
@@ -2599,28 +2707,28 @@ boolean G_AutoSaveEnabled(void)
 //
 boolean G_LoadAutoSaveDeathUse(void)
 {
-  char *auto_path = G_AutoSaveName();
-  int64_t auto_time = M_FileMTime(auto_path);
-  boolean result = (auto_time > 0);
-
-  if (result)
-  {
-    if (savegameslot >= 0)
-    {
-      char *save_path = G_SaveGameName(savegameslot, savegamepage);
-      int64_t save_time = M_FileMTime(save_path);
-      free(save_path);
-      result = (auto_time > save_time);
-    }
+    char *auto_path = G_AutoSaveName();
+    int64_t auto_time = M_FileMTime(auto_path);
+    boolean result = (auto_time > 0);
 
     if (result)
     {
-      G_LoadAutoSave(auto_path, false);
-    }
-  }
+        if (savegameslot >= 0)
+        {
+            char *save_path = G_SaveGameName(savegameslot, savegamepage);
+            int64_t save_time = M_FileMTime(save_path);
+            free(save_path);
+            result = (auto_time > save_time);
+        }
 
-  free(auto_path);
-  return result;
+        if (result)
+        {
+            G_LoadAutoSave(auto_path, false);
+        }
+    }
+
+    free(auto_path);
+    return result;
 }
 
 //
@@ -2630,24 +2738,24 @@ boolean G_LoadAutoSaveDeathUse(void)
 //
 boolean G_LoadGameDeathUse(void)
 {
-  if (savegameslot < 0)
-  {
-    return false;
-  }
+    if (savegameslot < 0)
+    {
+        return false;
+    }
 
-  char *name = G_SaveGameName(savegameslot, savegamepage);
-  G_LoadGame(name, savegameslot, savegamepage, false);
-  free(name);
-  return true;
+    char *name = G_SaveGameName(savegameslot, savegamepage);
+    G_LoadGame(name, savegameslot, savegamepage, false);
+    free(name);
+    return true;
 }
 
 static void CheckSaveAutoSave(void)
 {
-  if (save_autosave)
-  {
-    save_autosave = false;
-    gameaction = ga_saveautosave;
-  }
+    if (save_autosave)
+    {
+        save_autosave = false;
+        gameaction = ga_saveautosave;
+    }
 }
 
 //
@@ -2657,265 +2765,294 @@ static void CheckSaveAutoSave(void)
 
 void G_Ticker(void)
 {
-  int i;
-
-  // do player reborns if needed
-  P_MapStart();
-  for (i=0 ; i<MAXPLAYERS ; i++)
-    if (playeringame[i] && players[i].playerstate == PST_REBORN)
-      G_DoReborn (i);
-  P_MapEnd();
-
-  // do things to change the game state
-  while (gameaction != ga_nothing)
-    switch (gameaction)
-      {
-      case ga_loadlevel:
-	G_DoLoadLevel(false);
-	break;
-      case ga_newgame:
-	G_DoNewGame();
-	break;
-      case ga_loadgame:
-      case ga_loadautosave:
-	G_DoLoadGame();
-	break;
-      case ga_savegame:
-	G_DoSaveGame();
-	break;
-      case ga_playdemo:
-	G_DoPlayDemo();
-	break;
-      case ga_completed:
-	G_DoCompleted();
-	break;
-      case ga_victory:
-	F_StartFinale();
-	break;
-      case ga_worlddone:
-	G_DoWorldDone();
-	break;
-      case ga_reloadlevel:
-	G_ReloadLevel();
-	break;
-      case ga_saveautosave:
-	G_DoSaveAutoSave();
-	break;
-      case ga_rewind:
-	G_LoadAutoKeyframe();
-	break;
-      default:  // killough 9/29/98
-	gameaction = ga_nothing;
-	break;
-    }
-
-  CheckSaveAutoSave();
-
-  // killough 10/6/98: allow games to be saved during demo
-  // playback, by the playback user (not by demo itself)
-
-  if (demoplayback && sendsave)
+    // do player reborns if needed
+    P_MapStart();
+    for (int i = 0; i < MAXPLAYERS; i++)
     {
-      sendsave = false;
-      gameaction = ga_savegame;
+        if (playeringame[i] && players[i].playerstate == PST_REBORN)
+        {
+            G_DoReborn(i);
+        }
     }
+    P_MapEnd();
 
-  // killough 9/29/98: Skip some commands while pausing during demo
-  // playback, or while menu is active.
-  //
-  // We increment basetic and skip processing if a demo being played
-  // back is paused or if the menu is active while a non-net game is
-  // being played, to maintain sync while allowing pauses.
-  //
-  // P_Ticker() does not stop netgames if a menu is activated, so
-  // we do not need to stop if a menu is pulled up during netgames.
-
-  const boolean game_paused =
-      (paused & 2
-       || ((!demoplayback || menu_pause_demos) && menuactive && !netgame));
-
-  if (game_paused)
+    // do things to change the game state
+    while (gameaction != ga_nothing)
     {
-      boom_basetic++;  // For revenant tracers and RNG -- we must maintain sync
-      true_basetic++;
+        switch (gameaction)
+        {
+            case ga_loadlevel:
+                G_DoLoadLevel(false);
+                break;
+            case ga_newgame:
+                G_DoNewGame();
+                break;
+            case ga_loadgame:
+            case ga_loadautosave:
+                G_DoLoadGame();
+                break;
+            case ga_savegame:
+                G_DoSaveGame();
+                break;
+            case ga_playdemo:
+                G_DoPlayDemo();
+                break;
+            case ga_completed:
+                G_DoCompleted();
+                break;
+            case ga_victory:
+                F_StartFinale();
+                break;
+            case ga_worlddone:
+                G_DoWorldDone();
+                break;
+            case ga_reloadlevel:
+                G_ReloadLevel();
+                break;
+            case ga_saveautosave:
+                G_DoSaveAutoSave();
+                break;
+            case ga_rewind:
+                G_LoadAutoKeyframe();
+                break;
+            default: // killough 9/29/98
+                gameaction = ga_nothing;
+                break;
+        }
     }
-  else
+
+    CheckSaveAutoSave();
+
+    // killough 10/6/98: allow games to be saved during demo
+    // playback, by the playback user (not by demo itself)
+
+    if (demoplayback && sendsave)
     {
-      if (!timingdemo && !paused && !netgame
-          && gamestate == GS_LEVEL && gameaction == ga_nothing)
-        G_SaveAutoKeyframe();
-
-      // get commands, check consistancy, and build new consistancy check
-      int buf = (gametic/ticdup)%BACKUPTICS;
-
-      for (i=0 ; i<MAXPLAYERS ; i++)
-	{
-	  if (playeringame[i])
-	    {
-	      ticcmd_t *cmd = &players[i].cmd;
-
-	      memcpy(cmd, &netcmds[i], sizeof *cmd);
-
-	      // catch BT_JOIN before G_ReadDemoTiccmd overwrites it
-	      if (demoplayback &&
-	          !(cmd->buttons & BT_CHANGE) && cmd->buttons & BT_JOIN)
-		G_JoinDemo();
-
-	      // catch BTS_RELOAD for demo playback restart
-	      if (demoplayback &&
-	          cmd->buttons & BT_SPECIAL && cmd->buttons & BT_SPECIALMASK &&
-	          cmd->buttons & BTS_RELOAD)
-	      {
-	        G_DemoResetPlaybackTic();
-	        gameaction = ga_playdemo;
-	      }
-
-	      if (demoplayback)
-		G_ReadDemoTiccmd(cmd);
-
-	      // [crispy] do not record tics while still playing back in demo
-	      // continue mode
-	      if (demorecording && !demoplayback)
-		G_WriteDemoTiccmd(cmd);
-
-	      // Chat is a one-shot presentation event. The rollback code
-	      // compares ticcmds without it, so the character is handed over
-	      // to the presentation layer, which shows it once the tic
-	      // carrying it can no longer be rolled back.
-
-	      if (netgame && i != consoleplayer)
-		RB_ChatChar(gametic / ticdup, i, cmd->chatchar);
-
-	      // check for turbo cheats
-	      // killough 2/14/98, 2/20/98 -- only warn in netgames and demos
-
-	      if (!rollback_resim && (netgame || demoplayback) &&
-		  cmd->forwardmove > TURBOTHRESHOLD &&
-		  !(gametic&31) && ((gametic>>5)&3) == i )
-		{
-		  displaymsg("%s is turbo!", DEH_StringColorized(strings_players[i])); // killough 9/29/98
-		}
-
-	      if (netgame && !netdemo && !(gametic%ticdup) )
-		{
-		  // The record must always be written, including during a
-		  // rollback resim: that is what corrects the checksum we
-		  // will send BACKUPTICS tics from now, and what a lockstep
-		  // peer compares against.
-		  //
-		  // The comparison is a lockstep detector: with rollback the
-		  // samples come from predicted and resimulated states, so the
-		  // check is not reliable there. The ring is still filled (and
-		  // sent in ticcmds) for lockstep peers and Chocolate Doom
-		  // clients, which compare against our byte themselves.
-		  // The consistency ring spans a level load and the
-		  // intermission that follows it, but positions are frozen
-		  // or reset there and cannot be compared. Check only on
-		  // level tics, and only after a full ring has been
-		  // recorded in the current level.
-
-		  if (!rollback_enabled
-		      && gamestate == GS_LEVEL
-		      && gametic / ticdup - levelstarttic / ticdup > BACKUPTICS
-		      && consistancy[i][buf] != cmd->consistancy)
-		    I_Error("Desync: player %i at tic %i (got %i, expected %i)",
-			     i, gametic / ticdup, cmd->consistancy,
-			     consistancy[i][buf]);
-		  if (players[i].mo)
-		    consistancy[i][buf] = players[i].mo->x;
-		  else
-		    consistancy[i][buf] = 0; // killough 2/14/98
-		}
-	    }
-	}
-
-      // The demo bytes of the tic end here. A confirmed demo end truncates
-      // the recording to this offset, dropping the predicted tics written
-      // past the confirmed one.
-
-      if (rollback_enabled && demorecording && !demoplayback)
-        RB_RecordDemoOffset(G_DemoPointerOffset());
-
-      if (demoplayback)
-        G_DemoAdvancePlaybackTic();
-
-      if (!rollback_resim)
-        HU_UpdateCommandHistory(&players[displayplayer].cmd);
-
-      // check for special buttons
-      for (i=0; i<MAXPLAYERS; i++)
-	if (playeringame[i] && players[i].cmd.buttons & BT_SPECIAL)
-	  switch (players[i].cmd.buttons & BT_SPECIALMASK)
-	  {
-	    case BTS_RELOAD:
-	      if (!demoplayback) // ignore in demos
-	      {
-	        if (!RB_RecordReloadLevel())
-	        {
-	          G_ConfirmedReloadLevel();
-	        }
-	      }
-	      break;
-
-	    case BTS_PAUSE:
-	      if ((paused ^= 1))
-	      {
-	        S_PauseSound();
-	        S_PauseMusic();
-	      }
-	      else
-	      {
-	        S_ResumeSound();
-	        S_ResumeMusic();
-	      }
-	      break;
-
-	    case BTS_SAVEGAME:
-	      {
-		const int slot =
-		  (players[i].cmd.buttons & BTS_SAVEMASK)>>BTS_SAVESHIFT;
-
-		if (!RB_RecordSaveGame(slot))
-		{
-		  G_ConfirmedSaveGame(slot);
-		}
-	      }
-	      break;
-
-	    default:
-	      break;
-	  }
+        sendsave = false;
+        gameaction = ga_savegame;
     }
 
-  oldleveltime = leveltime;
+    // killough 9/29/98: Skip some commands while pausing during demo
+    // playback, or while menu is active.
+    //
+    // We increment basetic and skip processing if a demo being played
+    // back is paused or if the menu is active while a non-net game is
+    // being played, to maintain sync while allowing pauses.
+    //
+    // P_Ticker() does not stop netgames if a menu is activated, so
+    // we do not need to stop if a menu is pulled up during netgames.
 
-  // do main actions
+    const boolean game_paused =
+        (paused & 2
+         || ((!demoplayback || menu_pause_demos) && menuactive && !netgame));
 
-  // killough 9/29/98: split up switch statement
-  // into pauseable and unpauseable parts.
+    if (game_paused)
+    {
+        boom_basetic++; // For revenant tracers and RNG -- we must maintain sync
+        true_basetic++;
+    }
+    else
+    {
+        if (!timingdemo && !paused && !netgame && gamestate == GS_LEVEL
+            && gameaction == ga_nothing)
+        {
+            G_SaveAutoKeyframe();
+        }
 
-  if (gamestate == GS_LEVEL)
-  {
-    P_Ticker();
-    ST_Ticker();
-    AM_Ticker();
-  }
-  else if (game_paused)
-  {
-    // paused, nothing to do
-  }
-  else if (gamestate == GS_INTERMISSION)
-  {
-    WI_Ticker();
-  }
-  else if (gamestate == GS_FINALE)
-  {
-    F_Ticker();
-  }
-  else if (gamestate == GS_DEMOSCREEN)
-  {
-    D_PageTicker();
-  }
+        // get commands, check consistancy, and build new consistancy check
+        int buf = (gametic / ticdup) % BACKUPTICS;
+
+        for (int i = 0; i < MAXPLAYERS; i++)
+        {
+            if (!playeringame[i])
+            {
+                continue;
+            }
+            
+            ticcmd_t *cmd = &players[i].cmd;
+
+            memcpy(cmd, &netcmds[i], sizeof *cmd);
+
+            // catch BT_JOIN before G_ReadDemoTiccmd overwrites it
+            if (demoplayback && !(cmd->buttons & BT_CHANGE)
+                && cmd->buttons & BT_JOIN)
+            {
+                G_JoinDemo();
+            }
+
+            // catch BTS_RELOAD for demo playback restart
+            if (demoplayback && cmd->buttons & BT_SPECIAL
+                && cmd->buttons & BT_SPECIALMASK
+                && cmd->buttons & BTS_RELOAD)
+            {
+                G_DemoResetPlaybackTic();
+                gameaction = ga_playdemo;
+            }
+
+            if (demoplayback)
+            {
+                G_ReadDemoTiccmd(cmd);
+            }
+
+            // [crispy] do not record tics while still playing back in demo
+            // continue mode
+            if (demorecording && !demoplayback)
+            {
+                G_WriteDemoTiccmd(cmd);
+            }
+
+            // Chat is a one-shot presentation event. The rollback code
+            // compares ticcmds without it, so the character is handed over
+            // to the presentation layer, which shows it once the tic
+            // carrying it can no longer be rolled back.
+
+            if (netgame && i != consoleplayer)
+            {
+                RB_ChatChar(gametic / ticdup, i, cmd->chatchar);
+            }
+
+            // check for turbo cheats
+            // killough 2/14/98, 2/20/98 -- only warn in netgames and demos
+
+            if (!rollback_resim && (netgame || demoplayback)
+                && cmd->forwardmove > TURBOTHRESHOLD && !(gametic & 31)
+                && ((gametic >> 5) & 3) == i)
+            {
+                displaymsg("%s is turbo!", DEH_StringColorized(strings_players[i])); // killough 9/29/98
+            }
+
+            if (netgame && !netdemo && !(gametic % ticdup))
+            {
+                // The comparison is a lockstep detector: with rollback the
+                // samples come from predicted and resimulated states, so the
+                // check is not reliable there. The ring is still filled (and
+                // sent in ticcmds) for lockstep peers and Chocolate Doom
+                // clients, which compare against our byte themselves.
+
+                if (!rollback_enabled && gamestate == GS_LEVEL
+                    && gametic / ticdup - levelstarttic / ticdup > BACKUPTICS
+                    && consistancy[i][buf] != cmd->consistancy)
+                {
+                    I_Error(
+                        "Desync: player %i at tic %i (got %i, expected %i)",
+                        i, gametic / ticdup, cmd->consistancy,
+                        consistancy[i][buf]);
+                }
+
+                // The record must always be written, including during a
+                // rollback resim: that is what corrects the checksum we will
+                // send BACKUPTICS tics from now, and what a lockstep peer
+                // compares against.
+
+                if (players[i].mo)
+                {
+                    consistancy[i][buf] = players[i].mo->x;
+                }
+                else
+                {
+                    consistancy[i][buf] = 0; // killough 2/14/98
+                }
+            }
+        }
+
+        // The demo bytes of the tic end here. A confirmed demo end truncates
+        // the recording to this offset, dropping the predicted tics written
+        // past the confirmed one.
+
+        if (rollback_enabled && demorecording && !demoplayback)
+        {
+            RB_RecordDemoOffset(G_DemoPointerOffset());
+        }
+
+        if (demoplayback)
+        {
+            G_DemoAdvancePlaybackTic();
+        }
+
+        if (!rollback_resim)
+        {
+            HU_UpdateCommandHistory(&players[displayplayer].cmd);
+        }
+
+        // check for special buttons
+        for (int i = 0; i < MAXPLAYERS; i++)
+        {
+            if (playeringame[i] && players[i].cmd.buttons & BT_SPECIAL)
+            {
+                switch (players[i].cmd.buttons & BT_SPECIALMASK)
+                {
+                    case BTS_RELOAD:
+                        if (!demoplayback) // ignore in demos
+                        {
+                            if (!RB_RecordReloadLevel())
+                            {
+                                G_ConfirmedReloadLevel();
+                            }
+                        }
+                        break;
+
+                    case BTS_PAUSE:
+                        if ((paused ^= 1))
+                        {
+                            S_PauseSound();
+                            S_PauseMusic();
+                        }
+                        else
+                        {
+                            S_ResumeSound();
+                            S_ResumeMusic();
+                        }
+                        break;
+
+                    case BTS_SAVEGAME:
+                        {
+                            const int slot =
+                                (players[i].cmd.buttons & BTS_SAVEMASK)
+                                >> BTS_SAVESHIFT;
+
+                            if (!RB_RecordSaveGame(slot))
+                            {
+                                G_ConfirmedSaveGame(slot);
+                            }
+                        }
+                        break;
+
+                    default:
+                        break;
+                }
+            }
+        }
+    }
+
+    oldleveltime = leveltime;
+
+    // do main actions
+
+    // killough 9/29/98: split up switch statement
+    // into pauseable and unpauseable parts.
+
+    if (gamestate == GS_LEVEL)
+    {
+        P_Ticker();
+        ST_Ticker();
+        AM_Ticker();
+    }
+    else if (game_paused)
+    {
+        // paused, nothing to do
+    }
+    else if (gamestate == GS_INTERMISSION)
+    {
+        WI_Ticker();
+    }
+    else if (gamestate == GS_FINALE)
+    {
+        F_Ticker();
+    }
+    else if (gamestate == GS_DEMOSCREEN)
+    {
+        D_PageTicker();
+    }
 }
 
 //
@@ -2931,53 +3068,45 @@ void G_Ticker(void)
 
 void G_PlayerReborn(int player)
 {
-  player_t *p;
-  int i;
-  int frags[MAXPLAYERS];
-  int killcount;
-  int itemcount;
-  int secretcount;
-  int maxkilldiscount;
-  int num_visitedlevels;
-  level_t *visitedlevels;
+    int frags[MAXPLAYERS];
+    memcpy(frags, players[player].frags, sizeof(frags));
+    int killcount = players[player].killcount;
+    int itemcount = players[player].itemcount;
+    int secretcount = players[player].secretcount;
+    int maxkilldiscount = players[player].maxkilldiscount;
+    int num_visitedlevels = players[player].num_visitedlevels;
+    level_t *visitedlevels = players[player].visitedlevels;
 
+    player_t *p = &players[player];
 
-  memcpy (frags, players[player].frags, sizeof frags);
-  killcount = players[player].killcount;
-  itemcount = players[player].itemcount;
-  secretcount = players[player].secretcount;
-  maxkilldiscount = players[player].maxkilldiscount;
-  num_visitedlevels = players[player].num_visitedlevels;
-  visitedlevels = players[player].visitedlevels;
+    // killough 3/10/98,3/21/98: preserve cheats across idclev
+    {
+        int cheats = p->cheats;
+        memset(p, 0, sizeof(*p));
+        p->cheats = cheats;
+    }
 
-  p = &players[player];
+    memcpy(p->frags, frags, sizeof(p->frags));
+    p->killcount = killcount;
+    p->itemcount = itemcount;
+    p->secretcount = secretcount;
+    p->maxkilldiscount = maxkilldiscount;
+    p->num_visitedlevels = num_visitedlevels;
+    p->visitedlevels = visitedlevels;
 
-  // killough 3/10/98,3/21/98: preserve cheats across idclev
-  {
-    int cheats = p->cheats;
-    memset (p, 0, sizeof(*p));
-    p->cheats = cheats;
-  }
+    p->usedown = p->attackdown = true; // don't do anything immediately
+    p->playerstate = PST_LIVE;
+    p->health = deh_initial_health; // Ty 03/12/98 - use dehacked values
+    p->lastweapon = wp_fist;
+    p->nextweapon = p->readyweapon = p->pendingweapon = wp_pistol;
+    p->weaponowned[wp_fist] = true;
+    p->weaponowned[wp_pistol] = true;
+    p->ammo[am_clip] = deh_initial_bullets; // Ty 03/12/98 - use dehacked values
 
-  memcpy(players[player].frags, frags, sizeof(players[player].frags));
-  players[player].killcount = killcount;
-  players[player].itemcount = itemcount;
-  players[player].secretcount = secretcount;
-  players[player].maxkilldiscount = maxkilldiscount;
-  players[player].num_visitedlevels = num_visitedlevels;
-  players[player].visitedlevels = visitedlevels;
-
-  p->usedown = p->attackdown = true;  // don't do anything immediately
-  p->playerstate = PST_LIVE;
-  p->health = deh_initial_health;  // Ty 03/12/98 - use dehacked values
-  p->lastweapon = wp_fist;
-  p->nextweapon = p->readyweapon = p->pendingweapon = wp_pistol;
-  p->weaponowned[wp_fist] = true;
-  p->weaponowned[wp_pistol] = true;
-  p->ammo[am_clip] = deh_initial_bullets; // Ty 03/12/98 - use dehacked values
-
-  for (i=0 ; i<NUMAMMO ; i++)
-    p->maxammo[i] = maxammo[i];
+    for (int i = 0; i < NUMAMMO; i++)
+    {
+        p->maxammo[i] = maxammo[i];
+    }
 }
 
 //
@@ -2989,125 +3118,132 @@ void G_PlayerReborn(int player)
 
 static boolean G_CheckSpot(int playernum, mapthing_t *mthing)
 {
-  fixed_t     x,y;
-  subsector_t *ss;
-  mobj_t      *mo;
-  int         i;
-
-  if (!players[playernum].mo)
+    if (!players[playernum].mo)
     {
-      // first spawn of level, before corpses
-      for (i=0 ; i<playernum ; i++)
-        if (players[i].mo->x == mthing->x && players[i].mo->y == mthing->y)
-          return false;
-      return true;
+        // first spawn of level, before corpses
+        for (int i = 0; i < playernum; i++)
+        {
+            if (players[i].mo->x == mthing->x && players[i].mo->y == mthing->y)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
-  x = mthing->x;
-  y = mthing->y;
+    fixed_t x = mthing->x;
+    fixed_t y = mthing->y;
 
-  // killough 4/2/98: fix bug where P_CheckPosition() uses a non-solid
-  // corpse to detect collisions with other players in DM starts
-  //
-  // Old code:
-  // if (!P_CheckPosition (players[playernum].mo, x, y))
-  //    return false;
+    // killough 4/2/98: fix bug where P_CheckPosition() uses a non-solid
+    // corpse to detect collisions with other players in DM starts
+    //
+    // Old code:
+    // if (!P_CheckPosition (players[playernum].mo, x, y))
+    //    return false;
 
-  players[playernum].mo->flags |=  MF_SOLID;
-  i = P_CheckPosition(players[playernum].mo, x, y);
-  players[playernum].mo->flags &= ~MF_SOLID;
-  if (!i)
-    return false;
-
-  // flush an old corpse if needed
-  // killough 2/8/98: make corpse queue have an adjustable limit
-  // killough 8/1/98: Fix bugs causing strange crashes
-
-  if (bodyquesize > 0)
+    players[playernum].mo->flags |= MF_SOLID;
+    int i = P_CheckPosition(players[playernum].mo, x, y);
+    players[playernum].mo->flags &= ~MF_SOLID;
+    if (!i)
     {
-      G_ResizeBodyQueue(bodyquesize);
-      if (bodyqueslot >= bodyquesize)
-	P_RemoveMobj(bodyque[bodyqueslot % bodyquesize]);
-      bodyque[bodyqueslot++ % bodyquesize] = players[playernum].mo;
+        return false;
     }
-  else
-    if (!bodyquesize)
-      P_RemoveMobj(players[playernum].mo);
 
-  // spawn a teleport fog
-  ss = R_PointInSubsector (x,y);
+    // flush an old corpse if needed
+    // killough 2/8/98: make corpse queue have an adjustable limit
+    // killough 8/1/98: Fix bugs causing strange crashes
 
-  // The code in the released source looks like this:
-  //
-  //    an = ( ANG45 * (((unsigned int) mthing->angle)/45) )
-  //         >> ANGLETOFINESHIFT;
-  //    mo = P_SpawnMobj (x+20*finecosine[an], y+20*finesine[an]
-  //                     , ss->sector->floorheight
-  //                     , MT_TFOG);
-  //
-  // But 'an' can be a signed value in the DOS version. This means that
-  // we get a negative index and the lookups into finecosine/finesine
-  // end up dereferencing values in finetangent[].
-  // A player spawning on a deathmatch start facing directly west spawns
-  // "silently" with no spawn fog. Emulate this.
-  //
-  // This code is imported from PrBoom+.
+    if (bodyquesize > 0)
+    {
+        G_ResizeBodyQueue(bodyquesize);
+        if (bodyqueslot >= bodyquesize)
+        {
+            P_RemoveMobj(bodyque[bodyqueslot % bodyquesize]);
+        }
+        bodyque[bodyqueslot++ % bodyquesize] = players[playernum].mo;
+    }
+    else if (!bodyquesize)
+    {
+        P_RemoveMobj(players[playernum].mo);
+    }
 
-  {
+    // spawn a teleport fog
+    subsector_t *ss = R_PointInSubsector(x, y);
+
+    // The code in the released source looks like this:
+    //
+    //    an = ( ANG45 * (((unsigned int) mthing->angle)/45) )
+    //         >> ANGLETOFINESHIFT;
+    //    mo = P_SpawnMobj (x+20*finecosine[an], y+20*finesine[an]
+    //                     , ss->sector->floorheight
+    //                     , MT_TFOG);
+    //
+    // But 'an' can be a signed value in the DOS version. This means that
+    // we get a negative index and the lookups into finecosine/finesine
+    // end up dereferencing values in finetangent[].
+    // A player spawning on a deathmatch start facing directly west spawns
+    // "silently" with no spawn fog. Emulate this.
+    //
+    // This code is imported from PrBoom+.
+
     fixed_t xa, ya;
 
-    // This calculation overflows in Vanilla Doom, so use unsigned arithmetic
-    // for a defined wraparound. 'an' is then always within [0, 8191].
-    const uint32_t k = (uint32_t)((signed int) mthing->angle / 45);
+    // This calculation overflows in Vanilla Doom, so use unsigned
+    // arithmetic for a defined wraparound. 'an' is then always within [0,
+    // 8191].
+    const uint32_t k = (uint32_t)((signed int)mthing->angle / 45);
     const int an = (int)(((uint32_t)ANG45 * k) >> ANGLETOFINESHIFT);
 
     if (demo_compatibility)
-      switch (an)
-      {
-        case 4096:  // -4096:
-            xa = finetangent[2048];    // finecosine[-4096]
-            ya = finetangent[0];       // finesine[-4096]
-            break;
-        case 5120:  // -3072:
-            xa = finetangent[3072];    // finecosine[-3072]
-            ya = finetangent[1024];    // finesine[-3072]
-            break;
-        case 6144:  // -2048:
-            xa = finesine[0];          // finecosine[-2048]
-            ya = finetangent[2048];    // finesine[-2048]
-            break;
-        case 7168:  // -1024:
-            xa = finesine[1024];       // finecosine[-1024]
-            ya = finetangent[3072];    // finesine[-1024]
-            break;
-        case 0:
-        case 1024:
-        case 2048:
-        case 3072:
-            xa = finecosine[an];
-            ya = finesine[an];
-            break;
-        default:
-            I_Error("unexpected angle %d\n", an);
-            xa = ya = 0;
-            break;
-      }
+    {
+        switch (an)
+        {
+            case 4096:                  // -4096:
+                xa = finetangent[2048]; // finecosine[-4096]
+                ya = finetangent[0];    // finesine[-4096]
+                break;
+            case 5120:                  // -3072:
+                xa = finetangent[3072]; // finecosine[-3072]
+                ya = finetangent[1024]; // finesine[-3072]
+                break;
+            case 6144:                  // -2048:
+                xa = finesine[0];       // finecosine[-2048]
+                ya = finetangent[2048]; // finesine[-2048]
+                break;
+            case 7168:                  // -1024:
+                xa = finesine[1024];    // finecosine[-1024]
+                ya = finetangent[3072]; // finesine[-1024]
+                break;
+            case 0:
+            case 1024:
+            case 2048:
+            case 3072:
+                xa = finecosine[an];
+                ya = finesine[an];
+                break;
+            default:
+                I_Error("unexpected angle %d\n", an);
+                xa = ya = 0;
+                break;
+        }
+    }
     else
     {
-      xa = finecosine[an];
-      ya = finesine[an];
+        xa = finecosine[an];
+        ya = finesine[an];
     }
 
     // Vanilla Doom wraps around here (20 * finetangent[0] overflows).
-    mo = P_SpawnMobj((fixed_t)(x + 20 * (int64_t)xa),
-                     (fixed_t)(y + 20 * (int64_t)ya),
-                     ss->sector->floorheight, MT_TFOG);
-  }
+    mobj_t *mo = P_SpawnMobj((fixed_t)(x + 20 * (int64_t)xa),
+                             (fixed_t)(y + 20 * (int64_t)ya),
+                             ss->sector->floorheight, MT_TFOG);
 
-  if (players[consoleplayer].viewz != 1) // don't start sound on first frame
-    S_StartSoundSource(players[consoleplayer].mo, mo, sfx_telept);
+    if (players[consoleplayer].viewz != 1) // don't start sound on first frame
+    {
+        S_StartSoundSource(players[consoleplayer].mo, mo, sfx_telept);
+    }
 
-  return true;
+    return true;
 }
 
 //
@@ -3118,24 +3254,27 @@ static boolean G_CheckSpot(int playernum, mapthing_t *mthing)
 
 void G_DeathMatchSpawnPlayer(int playernum)
 {
-  int j, selections = deathmatch_p - deathmatchstarts;
+    int selections = deathmatch_p - deathmatchstarts;
 
-  if (selections < MAXPLAYERS)
-    I_Error("Only %i deathmatch spots, %d required", selections, MAXPLAYERS);
-
-  for (j=0 ; j<20 ; j++)
+    if (selections < MAXPLAYERS)
     {
-      int i = P_Random(pr_dmspawn) % selections;
-      if (G_CheckSpot(playernum, &deathmatchstarts[i]) )
+        I_Error("Only %i deathmatch spots, %d required", selections,
+                MAXPLAYERS);
+    }
+
+    for (int j = 0; j < 20; j++)
+    {
+        int i = P_Random(pr_dmspawn) % selections;
+        if (G_CheckSpot(playernum, &deathmatchstarts[i]))
         {
-          deathmatchstarts[i].type = playernum+1;
-          P_SpawnPlayer (&deathmatchstarts[i]);
-          return;
+            deathmatchstarts[i].type = playernum + 1;
+            P_SpawnPlayer(&deathmatchstarts[i]);
+            return;
         }
     }
 
-  // no good spot, so the player will probably get stuck
-  P_SpawnPlayer (&playerstarts[playernum]);
+    // no good spot, so the player will probably get stuck
+    P_SpawnPlayer(&playerstarts[playernum]);
 }
 
 //
@@ -3144,44 +3283,45 @@ void G_DeathMatchSpawnPlayer(int playernum)
 
 void G_DoReborn(int playernum)
 {
-  if (!netgame)
-  {
-    if (gameaction != ga_reloadlevel)
-      gameaction = ga_loadlevel;      // reload the level from scratch
-  }
-  else
-    {                               // respawn at the start
-      int i;
-
-      // first dissasociate the corpse
-      players[playernum].mo->player = NULL;
-
-      // spawn at random spot if in death match
-      if (deathmatch)
+    if (!netgame)
+    {
+        if (gameaction != ga_reloadlevel)
         {
-          G_DeathMatchSpawnPlayer (playernum);
-          return;
+            gameaction = ga_loadlevel; // reload the level from scratch
+        }
+    }
+    else
+    { // respawn at the start
+
+        // first dissasociate the corpse
+        players[playernum].mo->player = NULL;
+
+        // spawn at random spot if in death match
+        if (deathmatch)
+        {
+            G_DeathMatchSpawnPlayer(playernum);
+            return;
         }
 
-      if (G_CheckSpot (playernum, &playerstarts[playernum]) )
+        if (G_CheckSpot(playernum, &playerstarts[playernum]))
         {
-          P_SpawnPlayer (&playerstarts[playernum]);
-          return;
+            P_SpawnPlayer(&playerstarts[playernum]);
+            return;
         }
 
-      // try to spawn at one of the other players spots
-      for (i=0 ; i<MAXPLAYERS ; i++)
+        // try to spawn at one of the other players spots
+        for (int i = 0; i < MAXPLAYERS; i++)
         {
-          if (G_CheckSpot (playernum, &playerstarts[i]) )
+            if (G_CheckSpot(playernum, &playerstarts[i]))
             {
-              playerstarts[i].type = playernum+1; // fake as other player
-              P_SpawnPlayer (&playerstarts[i]);
-              playerstarts[i].type = i+1;   // restore
-              return;
+                playerstarts[i].type = playernum + 1; // fake as other player
+                P_SpawnPlayer(&playerstarts[i]);
+                playerstarts[i].type = i + 1; // restore
+                return;
             }
-          // he's going to be inside something.  Too bad.
+            // he's going to be inside something.  Too bad.
         }
-      P_SpawnPlayer (&playerstarts[playernum]);
+        P_SpawnPlayer(&playerstarts[playernum]);
     }
 }
 
@@ -3240,103 +3380,109 @@ void G_ConfirmedEndDemo(int demo_offset)
 
 void G_WorldDone(void)
 {
-  gameaction = ga_worlddone;
+    gameaction = ga_worlddone;
 
-  if (secretexit)
-    players[consoleplayer].didsecret = true;
-
-  if (gamemapinfo)
-  {
-      if (gamemapinfo->flags & MapInfo_InterTextClear
-          && gamemapinfo->flags & MapInfo_EndGame)
-      {
-          I_Printf(VB_DEBUG,
-              "UMAPINFO: 'intertext = clear' with one of the end game keys.");
-      }
-
-      if (secretexit)
-      {
-          if (gamemapinfo->flags & MapInfo_InterTextSecretClear)
-          {
-              return;
-          }
-          if (gamemapinfo->intertextsecret)
-          {
-              F_StartFinale();
-              return;
-          }
-      }
-      else
-      {
-          if (gamemapinfo->flags & MapInfo_EndGame)
-          {
-              // game ends without a status screen.
-              gameaction = ga_victory;
-              return;
-          }
-          else if (gamemapinfo->flags & MapInfo_InterTextClear)
-          {
-              return;
-          }
-          else if (gamemapinfo->intertext)
-          {
-              F_StartFinale();
-              return;
-          }
-      }
-      // if nothing applied, use the defaults.
-  }
-
-  if (gamemode == commercial)
+    if (secretexit)
     {
-      switch (gamemap)
+        players[consoleplayer].didsecret = true;
+    }
+
+    if (gamemapinfo)
+    {
+        if (gamemapinfo->flags & MapInfo_InterTextClear
+            && gamemapinfo->flags & MapInfo_EndGame)
         {
-        case 15:
-        case 31:
-          if (!secretexit)
-            break;
-        case 6:
-        case 11:
-        case 20:
-        case 30:
-          F_StartFinale();
-          break;
+            I_Printf(VB_DEBUG,
+                "UMAPINFO: 'intertext = clear' with one of the end game keys.");
+        }
+
+        if (secretexit)
+        {
+            if (gamemapinfo->flags & MapInfo_InterTextSecretClear)
+            {
+                return;
+            }
+            if (gamemapinfo->intertextsecret)
+            {
+                F_StartFinale();
+                return;
+            }
+        }
+        else
+        {
+            if (gamemapinfo->flags & MapInfo_EndGame)
+            {
+                // game ends without a status screen.
+                gameaction = ga_victory;
+                return;
+            }
+            else if (gamemapinfo->flags & MapInfo_InterTextClear)
+            {
+                return;
+            }
+            else if (gamemapinfo->intertext)
+            {
+                F_StartFinale();
+                return;
+            }
+        }
+        // if nothing applied, use the defaults.
+    }
+
+    if (gamemode == commercial)
+    {
+        switch (gamemap)
+        {
+            case 15:
+            case 31:
+                if (!secretexit)
+                {
+                    break;
+                }
+            case 6:
+            case 11:
+            case 20:
+            case 30:
+                F_StartFinale();
+                break;
         }
     }
 }
 
 static skill_t d_skill;
-static int     d_episode;
-static int     d_map;
+static int d_episode;
+static int d_map;
 
 void G_DeferedInitNew(skill_t skill, int episode, int map)
 {
-  d_skill = skill;
-  d_episode = episode;
-  d_map = map;
-  gameaction = ga_newgame;
+    d_skill = skill;
+    d_episode = episode;
+    d_map = map;
+    gameaction = ga_newgame;
 
-  if (demorecording)
-  {
-    G_DemoRestartRecording();
-  }
+    if (demorecording)
+    {
+        G_DemoRestartRecording();
+    }
 }
 
-void G_DoNewGame (void)
+void G_DoNewGame(void)
 {
-  I_SetFastdemoTimer(false);
-  G_ReloadDefaults(false); // killough 3/1/98
-  netgame = false;               // killough 3/29/98
-  solonet = false;
-  deathmatch = false;
-  boom_basetic = gametic;             // killough 9/29/98
-  true_basetic = gametic;
+    I_SetFastdemoTimer(false);
+    G_ReloadDefaults(false); // killough 3/1/98
+    netgame = false;         // killough 3/29/98
+    solonet = false;
+    deathmatch = false;
+    boom_basetic = gametic; // killough 9/29/98
+    true_basetic = gametic;
 
-  G_InitNew(d_skill, d_episode, d_map, false);
-  gameaction = ga_nothing;
+    G_InitNew(d_skill, d_episode, d_map, false);
+    gameaction = ga_nothing;
 
-  if (demorecording)
-    G_BeginRecording();
+    if (demorecording)
+    {
+        G_BeginRecording();
+    }
 }
 
 // killough 4/10/98: New function to fix bug which caused Doom
@@ -3344,35 +3490,46 @@ void G_DoNewGame (void)
 
 void G_RefreshFastMonsters(void)
 {
-  static int fast = 0;            // remembers fast state
-  int i;
-  int fast_pending;
+    static int fast = 0; // remembers fast state
+    int fast_pending;
 
-  fast_pending = skill_info.flags & SI_FAST_MONSTERS;
+    fast_pending = skill_info.flags & SI_FAST_MONSTERS;
 
-  if (fast != fast_pending)       // only change if necessary
-  {
-    for (i = 0; i < num_mobj_types; ++i)
-      if (mobjinfo[i].altspeed != NO_ALTSPEED)
-      {
-        int swap = mobjinfo[i].speed;
-        mobjinfo[i].speed = mobjinfo[i].altspeed;
-        mobjinfo[i].altspeed = swap;
-      }
-
-    if ((fast = fast_pending))
+    if (fast != fast_pending) // only change if necessary
     {
-      for (i = 0; i < num_states; i++)
-        if (states[i].flags & STATEF_SKILL5FAST && (states[i].tics != 1 || demo_compatibility))
-          states[i].tics >>= 1;  // don't change 1->0 since it causes cycles
+        for (int i = 0; i < num_mobj_types; ++i)
+        {
+            if (mobjinfo[i].altspeed != NO_ALTSPEED)
+            {
+                int swap = mobjinfo[i].speed;
+                mobjinfo[i].speed = mobjinfo[i].altspeed;
+                mobjinfo[i].altspeed = swap;
+            }
+        }
+
+        if ((fast = fast_pending))
+        {
+            for (int i = 0; i < num_states; i++)
+            {
+                if (states[i].flags & STATEF_SKILL5FAST
+                    && (states[i].tics != 1 || demo_compatibility))
+                {
+                    states[i].tics >>=
+                        1; // don't change 1->0 since it causes cycles
+                }
+            }
+        }
+        else
+        {
+            for (int i = 0; i < num_states; i++)
+            {
+                if (states[i].flags & STATEF_SKILL5FAST)
+                {
+                    states[i].tics <<= 1;
+                }
+            }
+        }
     }
-    else
-    {
-      for (i = 0; i < num_states; i++)
-        if (states[i].flags & STATEF_SKILL5FAST)
-          states[i].tics <<= 1;
-    }
-  }
 }
 
 //
@@ -3382,196 +3539,212 @@ void G_RefreshFastMonsters(void)
 
 void G_InitNew(skill_t skill, int episode, int map, boolean from_savegame)
 {
-  int i;
-
-  if (paused)
+    if (paused)
     {
-      paused = false;
-      S_ResumeMusic();
+        paused = false;
+        S_ResumeMusic();
     }
 
-  skill = MIN(skill, num_skills - 1);
+    skill = MIN(skill, num_skills - 1);
 
-  if (episode < 1)
-    episode = 1;
-
-  // Disable all sanity checks if there are custom episode definitions. They do not make sense in this case.
-  if (!EpiCustom && W_CheckNumForName(G_MapName(episode, map)) == -1)
-  {
-
-  if (gamemode == retail)
+    if (episode < 1)
     {
-      if (episode > 4)
-        episode = 4;
+        episode = 1;
     }
-  else
-    if (gamemode == shareware)
-      {
-        if (episode > 1)
-          episode = 1; // only start episode 1 on shareware
-      }
-    else
-      if (episode > 3)
-        episode = 3;
 
-  if (map < 1)
-    map = 1;
-  if (map > 9 && gamemode != commercial)
-    map = 9;
-  }
+    // Disable all sanity checks if there are custom episode definitions. They
+    // do not make sense in this case.
+    if (!EpiCustom && W_CheckNumForName(G_MapName(episode, map)) == -1)
+    {
 
-  M_ClearRandom();
+        if (gamemode == retail)
+        {
+            if (episode > 4)
+            {
+                episode = 4;
+            }
+        }
+        else if (gamemode == shareware)
+        {
+            if (episode > 1)
+            {
+                episode = 1; // only start episode 1 on shareware
+            }
+        }
+        else if (episode > 3)
+        {
+            episode = 3;
+        }
 
-  // force players to be initialized upon first level load
-  for (i=0 ; i<MAXPLAYERS ; i++)
-    players[i].playerstate = PST_REBORN;
+        if (map < 1)
+        {
+            map = 1;
+        }
+        if (map > 9 && gamemode != commercial)
+        {
+            map = 9;
+        }
+    }
 
-  usergame = true;                // will be set false if a demo
-  paused = false;
-  demoplayback = false;
-  automapactive = false;
-  viewactive = true;
-  gameepisode = episode;
-  gamemap = map;
-  G_UpdateGameSkill(skill);
-  gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
+    M_ClearRandom();
 
-  if (skill_info.helper_dogs != -1)
-    dogs = skill_info.helper_dogs;
+    // force players to be initialized upon first level load
+    for (int i = 0; i < MAXPLAYERS; i++)
+    {
+        players[i].playerstate = PST_REBORN;
+    }
 
-  // [FG] total time for all completed levels
-  totalleveltimes = 0;
-  G_DemoResetPlaybackTic();
+    usergame = true; // will be set false if a demo
+    paused = false;
+    demoplayback = false;
+    automapactive = false;
+    viewactive = true;
+    gameepisode = episode;
+    gamemap = map;
+    G_UpdateGameSkill(skill);
+    gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
 
-  HU_ResetCommandHistory();
+    if (skill_info.helper_dogs != -1)
+    {
+        dogs = skill_info.helper_dogs;
+    }
 
-  //jff 4/16/98 force marks on automap cleared every new level start
-  AM_clearMarks();
+    // [FG] total time for all completed levels
+    totalleveltimes = 0;
+    G_DemoResetPlaybackTic();
 
-  M_LoadOptions();     // killough 11/98: read OPTIONS lump from wad
-  AM_ApplyColors(false);
+    HU_ResetCommandHistory();
 
-  if (demo_version == DV_MBF)
-    G_MBFComp();
+    // jff 4/16/98 force marks on automap cleared every new level start
+    AM_clearMarks();
 
-  G_ResetRewind(true);
+    M_LoadOptions(); // killough 11/98: read OPTIONS lump from wad
+    AM_ApplyColors(false);
 
-  G_DoLoadLevel(from_savegame);
+    if (demo_version == DV_MBF)
+    {
+        G_MBFComp();
+    }
+
+    G_ResetRewind(true);
+
+    G_DoLoadLevel(from_savegame);
 }
 
 void G_SimplifiedInitNew(int episode, int map)
 {
-  gameepisode = episode;
-  gamemap = map;
-  gamemapinfo = G_LookupMapinfo(episode, gamemap);
+    gameepisode = episode;
+    gamemap = map;
+    gamemapinfo = G_LookupMapinfo(episode, gamemap);
 
-  AM_clearMarks();
+    AM_clearMarks();
 
-  G_ResetRewind(false);
+    G_ResetRewind(false);
 
-  G_DoLoadLevel(false);
+    G_DoLoadLevel(false);
 }
 
 void G_BindGameInputVariables(void)
 {
-  BIND_BOOL(autorun, true, "Always run");
-  BIND_BOOL(dclick_use, true, "Double-click acts as use-button");
-  BIND_BOOL(novert, true, "Disable vertical mouse movement");
-  BIND_BOOL_STRICT(freelook, false, false, "Free look");
-  M_BindBool("direct_vertical_aiming", &default_direct_vertical_aiming,
-             &direct_vertical_aiming, false, wad_no, "Direct vertical aiming");
+    BIND_BOOL(autorun, true, "Always run");
+    BIND_BOOL(dclick_use, true, "Double-click acts as use-button");
+    BIND_BOOL(novert, true, "Disable vertical mouse movement");
+    BIND_BOOL_STRICT(freelook, false, false, "Free look");
+    M_BindBool("direct_vertical_aiming", &default_direct_vertical_aiming,
+               &direct_vertical_aiming, false, wad_no,
+               "Direct vertical aiming");
 }
 
 void G_BindGameVariables(void)
 {
-  BIND_BOOL(raw_input, true,
-    "Raw gamepad/mouse input for turning/looking (0 = Interpolate; 1 = Raw)");
-  BIND_BOOL(fake_longtics, true,
-    "Fake high-resolution turning when using low-resolution turning");
-  BIND_BOOL(shorttics, false, "Always use low-resolution turning");
-  BIND_NUM(quickstart_cache_tics, 0, 0, TICRATE, "Quickstart cache tics");
-  BIND_NUM(default_skill, 3, 1, 5,
-    "Default skill level (1 = ITYTD; 2 = HNTR; 3 = HMP; 4 = UV; 5 = NM)");
-  BIND_NUM(realtic_clock_rate, 100, 10, 1000,
-    "Game speed percent");
-  M_BindNum("max_player_corpse", &default_bodyquesize, NULL, 32, UL, UL, wad_no,
-    "Maximum number of player corpses (< 0 = No limit)");
-  BIND_NUM(death_use_action, 0, 0, 2,
-    "Use-button action upon death (0 = Default; 1 = Last Save; 2 = Nothing)");
-  BIND_BOOL(autosave, true,
-    "Auto save at the beginning of a map, after completing the previous one");
+    BIND_BOOL(raw_input, true,
+        "Raw gamepad/mouse input for turning/looking (0 = Interpolate; 1 = Raw)");
+    BIND_BOOL(fake_longtics, true,
+        "Fake high-resolution turning when using low-resolution turning");
+    BIND_BOOL(shorttics, false, "Always use low-resolution turning");
+    BIND_NUM(quickstart_cache_tics, 0, 0, TICRATE, "Quickstart cache tics");
+    BIND_NUM(default_skill, 3, 1, 5,
+        "Default skill level (1 = ITYTD; 2 = HNTR; 3 = HMP; 4 = UV; 5 = NM)");
+    BIND_NUM(realtic_clock_rate, 100, 10, 1000, "Game speed percent");
+    M_BindNum("max_player_corpse", &default_bodyquesize, NULL, 32, UL, UL,
+              wad_no, "Maximum number of player corpses (< 0 = No limit)");
+    BIND_NUM(death_use_action, 0, 0, 2,
+        "Use-button action upon death (0 = Default; 1 = Last Save; 2 = Nothing)");
+    BIND_BOOL(autosave, true,
+        "Auto save at the beginning of a map, after completing the previous one");
 }
 
 void G_BindEnemVariables(void)
 {
-  M_BindNum("player_helpers", &default_dogs, &dogs, 0, 0, 3, wad_yes,
-            "Number of helper dogs to spawn at map start");
-  BIND_BOOL_STRICT(ghost_monsters, true, false,
-            "Make ghost monsters (resurrected pools of gore) translucent");
+    M_BindNum("player_helpers", &default_dogs, &dogs, 0, 0, 3, wad_yes,
+              "Number of helper dogs to spawn at map start");
+    BIND_BOOL_STRICT(ghost_monsters, true, false,
+        "Make ghost monsters (resurrected pools of gore) translucent");
 
-  M_BindBool("monsters_remember", &default_monsters_remember, &monsters_remember,
-             true, wad_yes,
-             "Monsters return to their previous target after losing their current one");
-  M_BindBool("monster_infighting", &default_monster_infighting, &monster_infighting,
-             true, wad_yes,
-             "Monsters fight each other when provoked");
-  M_BindBool("monster_backing", &default_monster_backing, &monster_backing,
-             false, wad_yes,
-             "Ranged monsters back away from melee targets");
-  M_BindBool("monster_avoid_hazards", &default_monster_avoid_hazards, &monster_avoid_hazards,
-             true, wad_yes,
-             "Monsters avoid hazards such as crushing ceilings");
-  M_BindBool("monkeys", &default_monkeys, &monkeys, false, wad_yes,
-             "Monsters move up/down steep stairs");
-  M_BindBool("monster_friction", &default_monster_friction, &monster_friction,
-             true, wad_yes,
-             "Monsters are affected by friction modifiers");
-  M_BindBool("help_friends", &default_help_friends, &help_friends,
-             false, wad_yes, "Monsters prefer targets of injured allies");
-  M_BindNum("friend_distance", &default_distfriend, &distfriend, 128, 0, 999,
-            wad_yes, "Minimum distance that friends keep between each other");
-  M_BindBool("dog_jumping", &default_dog_jumping, &dog_jumping,
-             true, wad_yes, "Dogs are able to jump down from high ledges");
+    M_BindBool("monsters_remember", &default_monsters_remember,
+               &monsters_remember, true, wad_yes,
+               "Monsters return to their previous target after losing their "
+               "current one");
+    M_BindBool("monster_infighting", &default_monster_infighting,
+               &monster_infighting, true, wad_yes,
+               "Monsters fight each other when provoked");
+    M_BindBool("monster_backing", &default_monster_backing, &monster_backing,
+               false, wad_yes, "Ranged monsters back away from melee targets");
+    M_BindBool("monster_avoid_hazards", &default_monster_avoid_hazards,
+               &monster_avoid_hazards, true, wad_yes,
+               "Monsters avoid hazards such as crushing ceilings");
+    M_BindBool("monkeys", &default_monkeys, &monkeys, false, wad_yes,
+               "Monsters move up/down steep stairs");
+    M_BindBool("monster_friction", &default_monster_friction, &monster_friction,
+               true, wad_yes, "Monsters are affected by friction modifiers");
+    M_BindBool("help_friends", &default_help_friends, &help_friends, false,
+               wad_yes, "Monsters prefer targets of injured allies");
+    M_BindNum("friend_distance", &default_distfriend, &distfriend, 128, 0, 999,
+              wad_yes, "Minimum distance that friends keep between each other");
+    M_BindBool("dog_jumping", &default_dog_jumping, &dog_jumping, true, wad_yes,
+               "Dogs are able to jump down from high ledges");
 }
 
 void G_BindWeapVariables(void)
 {
-  BIND_NUM(view_bobbing_pct, 4, 0, 4,
-    "Player view bobbing (0 = 0%; 1 = 25%; ... 4 = 100%)");
-  BIND_NUM(weapon_bobbing_pct, 4, 0, 4,
-    "Player weapon bobbing (0 = 0%; 1 = 25%; ... 4 = 100%)");
-  BIND_BOOL_STRICT(hide_weapon, false, false,
-    "Disable rendering of weapon sprites");
-  BIND_NUM_STRICT(center_weapon, 0, 0, 2, 0,
-    "Weapon alignment while attacking (1 = Centered; 2 = Bobbing)");
-  BIND_BOOL(weapon_recoilpitch, false, "Recoil pitch from weapon fire");
+    BIND_NUM(view_bobbing_pct, 4, 0, 4,
+             "Player view bobbing (0 = 0%; 1 = 25%; ... 4 = 100%)");
+    BIND_NUM(weapon_bobbing_pct, 4, 0, 4,
+             "Player weapon bobbing (0 = 0%; 1 = 25%; ... 4 = 100%)");
+    BIND_BOOL_STRICT(hide_weapon, false, false,
+                     "Disable rendering of weapon sprites");
+    BIND_NUM_STRICT(center_weapon, 0, 0, 2, 0,
+        "Weapon alignment while attacking (1 = Centered; 2 = Bobbing)");
+    BIND_BOOL(weapon_recoilpitch, false, "Recoil pitch from weapon fire");
 
-  M_BindBool("weapon_recoil", &default_weapon_recoil, &weapon_recoil, false, wad_yes,
-    "Physical recoil from weapon fire (affects compatibility)");
-  BIND_BOOL(doom_weapon_toggles, true,
-    "Allow toggling between SG/SSG and Fist/Chainsaw");
-  BIND_BOOL(doom_weapon_cycle, false,
-    "Next weapon skips lower priority weapon slots (SG/SSG and Fist/Chainsaw)");
-  M_BindBool("player_bobbing", &default_player_bobbing, &player_bobbing, true, wad_no,
-    "Physical player bobbing (affects compatibility)");
+    M_BindBool("weapon_recoil", &default_weapon_recoil, &weapon_recoil, false,
+               wad_yes,
+               "Physical recoil from weapon fire (affects compatibility)");
+    BIND_BOOL(doom_weapon_toggles, true,
+              "Allow toggling between SG/SSG and Fist/Chainsaw");
+    BIND_BOOL(doom_weapon_cycle, false,
+              "Next weapon skips lower priority weapon slots (SG/SSG and "
+              "Fist/Chainsaw)");
+    M_BindBool("player_bobbing", &default_player_bobbing, &player_bobbing, true,
+               wad_no, "Physical player bobbing (affects compatibility)");
 
-#define BIND_WEAP(num, v, help) \
-  M_BindNum("weapon_choice_"#num, &weapon_preferences[0][(num) - 1], NULL, \
-      (v), 1, 9, wad_yes, help)
+#define BIND_WEAP(num, v, help)                                               \
+    M_BindNum("weapon_choice_" #num, &weapon_preferences[0][(num) - 1], NULL, \
+              (v), 1, 9, wad_yes, help)
 
-  BIND_WEAP(1, 6, "First choice for weapon (best)");
-  BIND_WEAP(2, 9, "Second choice for weapon");
-  BIND_WEAP(3, 4, "Third choice for weapon");
-  BIND_WEAP(4, 3, "Fourth choice for weapon");
-  BIND_WEAP(5, 2, "Fifth choice for weapon");
-  BIND_WEAP(6, 8, "Sixth choice for weapon");
-  BIND_WEAP(7, 5, "Seventh choice for weapon");
-  BIND_WEAP(8, 7, "Eighth choice for weapon");
-  BIND_WEAP(9, 1, "Ninth choice for weapon (worst)");
+    BIND_WEAP(1, 6, "First choice for weapon (best)");
+    BIND_WEAP(2, 9, "Second choice for weapon");
+    BIND_WEAP(3, 4, "Third choice for weapon");
+    BIND_WEAP(4, 3, "Fourth choice for weapon");
+    BIND_WEAP(5, 2, "Fifth choice for weapon");
+    BIND_WEAP(6, 8, "Sixth choice for weapon");
+    BIND_WEAP(7, 5, "Seventh choice for weapon");
+    BIND_WEAP(8, 7, "Eighth choice for weapon");
+    BIND_WEAP(9, 1, "Ninth choice for weapon (worst)");
 #undef BIND_WEAP
 
-  M_BindBoolStrict("classic_bfg", &default_classic_bfg, &classic_bfg,
-             false, wad_yes, CFG_STRICT, false, "Use pre-beta BFG2704");
+    M_BindBoolStrict("classic_bfg", &default_classic_bfg, &classic_bfg, false,
+                     wad_yes, CFG_STRICT, false, "Use pre-beta BFG2704");
 }
 
 //----------------------------------------------------------------------------

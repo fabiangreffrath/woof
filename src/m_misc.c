@@ -19,6 +19,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -752,7 +753,7 @@ boolean M_ParseVersion(const char *s, version_t *v)
     return false;
 }
 
-int M_CheckStreamLength(int32_t length)
+int M_CheckStreamLength(size_t length)
 {
     return length > 0 && length < (1 << 28); // 256 MiB
 }

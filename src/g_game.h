@@ -102,7 +102,6 @@ extern boolean freelook;
 extern fixed_t forwardmove[2];
 extern fixed_t default_sidemove[2];
 extern fixed_t *sidemove;
-extern const fixed_t angleturn[3];
 
 extern int  default_skill;      //jff 3/24/98 default skill
 extern boolean haswolflevels;  //jff 4/18/98 wolf levels present
