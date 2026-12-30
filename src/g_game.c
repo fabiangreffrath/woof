@@ -2199,6 +2199,8 @@ static boolean DoLoadGameJSON(json_t *root)
     G_ReadOptionsJSON(gameoptions_obj);
     LoadCustomSkillOptionsJSON(custonskilloptions_obj);
 
+    G_UpdateCompatibility();
+
     leveltime = JS_GetIntegerValue(root, "leveltime");
 
     boom_basetic = gametic - JS_GetIntegerValue(root, "boom_basetic");
@@ -2330,6 +2332,8 @@ static boolean DoLoadGameBinary()
     save_p = G_ReadOptionsMBF21(save_p);
   else
     save_p = G_ReadOptions(save_p);
+
+  G_UpdateCompatibility();
 
   save_p = LoadCustomSkillOptions(save_p);
 

@@ -2122,16 +2122,13 @@ static void DisableItem(boolean condition, const char *name)
 {
     for (int m = 0; m < arrlen(all_menus); ++m)
     {
-        mn_menu_t *menu = all_menus[m];
-
+        const mn_menu_t *menu = all_menus[m];
         for (int p = 0; p < menu->num_pages; ++p)
         {
-            mn_page_t *page = &menu->pages[p];
-
+            const mn_page_t *page = &menu->pages[p];
             for (int i = 0; i < page->num_items; ++i)
             {
                 mn_item_t *item = &page->items[i];
-
                 if ((item->cfg && !strcmp(item->cfg, name))
                     || (item->label && !strcmp(item->label, name)))
                 {
@@ -2150,6 +2147,26 @@ void MN_DisableItemInternal(boolean condition, const char *names[], int size)
     for (int i = 0; i < size; ++i)
     {
         DisableItem(condition, names[i]);
+    }
+}
+
+void MN_ContainerRefreshStrictItems(void)
+{
+    for (int m = 0; m < arrlen(all_menus); ++m)
+    {
+        const mn_menu_t *menu = all_menus[m];
+        for (int p = 0; p < menu->num_pages; ++p)
+        {
+            const mn_page_t *page = &menu->pages[p];
+            for (int i = 0; i < page->num_items; ++i)
+            {
+                mn_item_t *item = &page->items[i];
+                if (item->def && item->def->strict != CFG_STRICT_NONE)
+                {
+                    item->disabled = item->def->strict_active;
+                }
+            }
+        }
     }
 }
 

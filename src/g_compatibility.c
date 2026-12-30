@@ -33,6 +33,7 @@
 #include "m_config.h"
 #include "m_misc.h"
 #include "m_random.h"
+#include "mn_container.h"
 #include "p_map.h"
 #include "p_maputl.h"
 #include "p_mobj.h"
@@ -51,12 +52,26 @@ static boolean critical;
 
 compat_state_t compat;
 
+void G_ApplyStrictCompatibilityConfig(void)
+{
+    if (M_ApplyStrictConfig(strictmode, critical))
+    {
+        MN_ContainerRefreshStrictItems();
+        I_RefreshFlickStickSettings();
+    }
+}
+
+void G_RefreshSkymapCompatibility(void)
+{
+    compat.comp_skymap =
+        strictmode ? comp[comp_skymap] : default_comp[comp_skymap];
+}
+
 void G_UpdateCompatibility(void)
 {
     const boolean ctriticalmode = critical || strictmode;
 
-    M_ApplyStrictConfig(strictmode, critical);
-    I_RefreshFlickStickSettings();
+    G_ApplyStrictCompatibilityConfig();
 
     compat.strict = strictmode;
     compat.critical = critical;
@@ -70,8 +85,7 @@ void G_UpdateCompatibility(void)
         strictmode ? comp[comp_blazing] : default_comp[comp_blazing];
     compat.comp_doorlight =
         strictmode ? comp[comp_doorlight] : default_comp[comp_doorlight];
-    compat.comp_skymap =
-        strictmode ? comp[comp_skymap] : default_comp[comp_skymap];
+    G_RefreshSkymapCompatibility();
 }
 
 void G_LockLevelCompatibility(void)
@@ -299,7 +313,6 @@ void G_ApplyLevelCompatibility(map_t* map)
 
             if (!mbf21)
             {
-                G_UpdateCompatibility();
                 return;
             }
 
@@ -1094,8 +1107,6 @@ byte *G_ReadOptionsMBF21(byte *demo_p)
         comp[comp_thingsectorlight] = 0;
     }
 
-    G_UpdateCompatibility();
-
     return demo_p;
 }
 
@@ -1208,8 +1219,6 @@ byte *G_ReadOptions(byte *demo_p)
         monkeys = 0;
     }
 
-    G_UpdateCompatibility();
-
     return target;
 }
 
@@ -1264,8 +1273,6 @@ void G_ReadOptionsJSON(json_t *root)
     comp[comp_friendlyspawn] = JS_GetIntegerValue(root, "comp_friendlyspawn");
     comp[comp_voodooscroller] = JS_GetIntegerValue(root, "comp_voodooscroller");
     comp[comp_reservedlineflag] = JS_GetIntegerValue(root, "comp_reservedlineflag");
-
-    G_UpdateCompatibility();
 }
 
 void G_BindCompVariables(void)

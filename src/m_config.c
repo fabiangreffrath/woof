@@ -218,11 +218,16 @@ static boolean StrictShouldDisable(const default_t *dp, boolean strict,
     }
 }
 
-void M_ApplyStrictConfig(boolean strict, boolean critical)
+static boolean strict_config_dirty;
+
+boolean M_ApplyStrictConfig(boolean strict, boolean critical)
 {
+    boolean changed = strict_config_dirty;
+    strict_config_dirty = false;
+
     if (!defaults)
     {
-        return;
+        return changed;
     }
 
     for (default_t *dp = defaults; dp && dp->name; dp++)
@@ -238,6 +243,7 @@ void M_ApplyStrictConfig(boolean strict, boolean critical)
             {
                 dp->strict_orig = StrictReadValue(dp);
                 dp->strict_active = true;
+                changed = true;
             }
             StrictApplyValue(dp, dp->strict_value);
         }
@@ -245,8 +251,11 @@ void M_ApplyStrictConfig(boolean strict, boolean critical)
         {
             StrictApplyValue(dp, dp->strict_orig);
             dp->strict_active = false;
+            changed = true;
         }
     }
+
+    return changed;
 }
 
 void M_RestoreStrictConfig(void)
@@ -262,6 +271,7 @@ void M_RestoreStrictConfig(void)
         {
             StrictApplyValue(dp, dp->strict_orig);
             dp->strict_active = false;
+            strict_config_dirty = true;
         }
     }
 }

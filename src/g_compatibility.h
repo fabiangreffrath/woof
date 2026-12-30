@@ -60,6 +60,8 @@ void G_ParseCompDatabase(void);
 void G_ApplyLevelCompatibility(map_t* map);
 
 void G_UpdateCompatibility(void);
+void G_ApplyStrictCompatibilityConfig(void);
+void G_RefreshSkymapCompatibility(void);
 void G_LockLevelCompatibility(void);
 
 void G_ReloadDefaults(boolean keep_demover);

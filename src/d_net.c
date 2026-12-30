@@ -156,6 +156,8 @@ static void LoadGameSettings(nw_gamesettings_t *settings)
         G_ReadOptions(settings->options);
     }
 
+    G_UpdateCompatibility();
+
     deathmatch = settings->deathmatch;
     startepisode = settings->episode;
     startmap = settings->map;

@@ -597,7 +597,9 @@ void G_DoPlayDemo(void)
 
     // don't spend a lot of time in loadlevel
 
-    if (gameaction != ga_loadgame) // killough 12/98: support -loadgame
+    const boolean loadgame_demo = (gameaction == ga_loadgame); // killough 12/98
+
+    if (!loadgame_demo)
     {
         // killough 2/22/98:
         // Do it anyway for timing demos, to reduce timing noise
@@ -620,6 +622,11 @@ void G_DoPlayDemo(void)
                 G_ReadOptions(option_p);
             }
         }
+    }
+
+    if (loadgame_demo || option_p)
+    {
+        G_UpdateCompatibility();
     }
 
     precache = true;

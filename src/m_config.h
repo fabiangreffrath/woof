@@ -161,7 +161,7 @@ void M_BindFloatStrict(const char *name, double *location, double *current,
     M_BindFloatStrict(#name, &name, NULL, (v), (a), (b), wad_no, CFG_STRICT, \
                       (sval), help)
 
-void M_ApplyStrictConfig(boolean strict, boolean critical);
+boolean M_ApplyStrictConfig(boolean strict, boolean critical);
 void M_RestoreStrictConfig(void);
 
 void M_BindStr(char *name, const char **location, const char *default_val,

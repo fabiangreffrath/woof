@@ -430,7 +430,7 @@ void VX_Init (void)
 		I_Printf (VB_INFO, "done.");
 	}
 
-	G_UpdateCompatibility();
+	G_ApplyStrictCompatibilityConfig();
 }
 
 //------------------------------------------------------------------------

@@ -357,6 +357,8 @@ int MN_ContainerHighlightedIndex(const mn_menu_t *menu);
 boolean MN_ContainerPointInside(const mrect_t *rect, int x, int y);
 void MN_ContainerItemChanged(mn_item_t *item);
 
+void MN_ContainerRefreshStrictItems(void);
+
 // Clears pressed choice arrows when the left/right input is released.
 void MN_ContainerReleaseInput(void);
 

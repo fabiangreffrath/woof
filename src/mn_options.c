@@ -2064,7 +2064,6 @@ void MN_OptionsInitFreeLook(void)
 
 void MN_OptionsUpdateFreeLook(void)
 {
-    G_UpdateCompatibility();
     P_UpdateDirectVerticalAiming();
 
     if (!freelook)

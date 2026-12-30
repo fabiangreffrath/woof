@@ -945,8 +945,6 @@ void R_InvulMode(void)
   if (colormaps == NULL || beta_emulation)
     return;
 
-  G_UpdateCompatibility();
-
   switch (invul_mode)
   {
     case INVUL_VANILLA:
@@ -963,7 +961,7 @@ void R_InvulMode(void)
       break;
   }
 
-  G_UpdateCompatibility();
+  G_RefreshSkymapCompatibility();
 }
 
 void R_InitColormaps(void)

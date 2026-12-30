@@ -1503,8 +1503,6 @@ void D_SetBloodColor(void)
         return;
     }
 
-    G_UpdateCompatibility();
-
     if (colored_blood)
     {
         mobjinfo[MT_HEAD].bloodcolor = 3;    // Blue
