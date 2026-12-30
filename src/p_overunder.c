@@ -38,7 +38,7 @@ boolean P_CanOverUnder(const mobj_t *const a, const mobj_t *const b)
 {
     const boolean a_player = a->player != NULL;
     const boolean b_player = b->player != NULL;
-    const int mode = CRITICAL(overunder);
+    const int mode = overunder;
 
     return mode != OVERUNDER_OFF && passable(a) && passable(b)
            && !(a_player && b_player)
@@ -138,7 +138,7 @@ boolean P_CheckOverUnderHeight(const mobj_t *const a, const mobj_t *const b)
 // otherwise.
 static boolean hovering_player(const mobj_t *const mo)
 {
-    return CRITICAL(overunder) != OVERUNDER_OFF && mo->player
+    return overunder != OVERUNDER_OFF && mo->player
            && mo->player->mo == mo && !(mo->momx | mo->momy)
            && mo->z - mo->floorz > STEP_HEIGHT;
 }

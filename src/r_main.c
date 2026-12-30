@@ -134,7 +134,7 @@ THREADLOCAL int const *walllightoffset;
 
 int extralight;                           // bumped light from gun blasts
 
-int extra_level_brightness;               // level brightness feature
+static int extra_level_brightness;        // level brightness feature
 
 THREADLOCAL void (*colfunc)(void);        // current column draw function
 
@@ -968,7 +968,7 @@ void R_SetupFrame(player_t *player)
     viewangle += viewangleoffset;
 
     extralight = player->extralight;
-    extralight += STRICTMODE(extra_level_brightness);
+    extralight += extra_level_brightness;
 
     viewsin = finesine[viewangle >> ANGLETOFINESHIFT];
     viewcos = finecosine[viewangle >> ANGLETOFINESHIFT];
@@ -1589,7 +1589,8 @@ void R_InitAnyRes(void)
 
 void R_BindRenderVariables(void)
 {
-    BIND_NUM(extra_level_brightness, 0, 0, 4, "Level brightness");
+    BIND_NUM_STRICT(extra_level_brightness, 0, 0, 4, 0,
+                    "Level brightness");
     BIND_NUM(fuzzmode, FUZZ_BLOCKY, FUZZ_BLOCKY, FUZZ_ORIGINAL,
              "Partial Invisibility (0 = Blocky; 1 = Refraction; 2 = Shadow, 3 "
              "= Original)");
@@ -1597,7 +1598,8 @@ void R_BindRenderVariables(void)
     BIND_NUM(sky_projection, SKYPROJ_VANILLA, SKYPROJ_VANILLA, NUM_SKYPROJS - 1,
              "Sky projection (0 = Vanilla; 1 = Linear; 2 = Cylindrical)");
     BIND_BOOL(r_swirl, false, "Swirling animated flats");
-    BIND_NUM(invul_mode, INVUL_MBF, INVUL_VANILLA, INVUL_GRAY,
+    BIND_NUM_STRICT(invul_mode, INVUL_MBF, INVUL_VANILLA, INVUL_GRAY,
+             INVUL_VANILLA,
              "Invulnerability effect (0 = Vanilla; 1 = MBF; 2 = Gray)");
     BIND_BOOL(flashing_hom, true, "Enable flashing of the HOM indicator");
     BIND_NUM(screenblocks, 10, 3, UL, "Size of game-world screen");
@@ -1605,7 +1607,8 @@ void R_BindRenderVariables(void)
 
     M_BindBool("translucency", &translucency, NULL, true, wad_yes,
                "Translucency for some things");
-    BIND_BOOL(flipcorpses, false, "Randomly mirrored death animations");
+    BIND_BOOL_STRICT(flipcorpses, false, false,
+                     "Randomly mirrored death animations");
 
     // [MT] multithreaded rendering
     M_BindNum(

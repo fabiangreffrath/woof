@@ -28,6 +28,7 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_demo.h"
 #include "g_game.h"
 #include "g_compatibility.h"
 #include "g_umapinfo.h"

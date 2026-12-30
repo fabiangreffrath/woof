@@ -21,6 +21,7 @@
 #include "d_think.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
 #include "m_fixed.h"
 #include "m_random.h"
 #include "p_dirty.h"
@@ -968,7 +969,7 @@ manual_locked:
     door->direction = 1;
 
     // killough 10/98: implement gradual lighting
-    door->lighttag = !STRICTMODE_COMP(comp_doorlight) && (line->special&6) == 6 &&
+    door->lighttag = !compat.comp_doorlight && (line->special&6) == 6 &&
       line->special > GenLockedBase ? line->args[0] : 0;
 
     // setup speed of door motion
@@ -1107,7 +1108,7 @@ manual_door:
     door->line = line; // jff 1/31/98 remember line that triggered us
 
     // killough 10/98: implement gradual lighting
-    door->lighttag = !STRICTMODE_COMP(comp_doorlight) && (line->special&6) == 6 &&
+    door->lighttag = !compat.comp_doorlight && (line->special&6) == 6 &&
       line->special > GenLockedBase ? line->args[0] : 0;
 
     // set kind of door, whether it opens then close, opens, closes etc.

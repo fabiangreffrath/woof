@@ -27,6 +27,7 @@
 #include "doomstat.h"
 #include "doomtype.h"
 #include "hu_crosshair.h" // [Alaux] Lock crosshair on target
+#include "g_compatibility.h"
 #include "i_printf.h"
 #include "i_system.h"
 #include "i_video.h"
@@ -38,7 +39,6 @@
 #include "p_maputl.h"
 #include "p_mobj.h"
 #include "p_pspr.h"
-#include "p_setup.h"
 #include "p_tick.h"
 #include "r_bsp.h"
 #include "r_draw.h"
@@ -604,7 +604,7 @@ void R_DrawVisSprite(vissprite_t *vis, int x1, int x2)
       dc_translation = NULL;
     }
 
-    if (translucency && !(strictmode && demo_compatibility)
+    if (translucency && !(compat.strict && demo_compatibility)
         && vis->tranmap) // phares // ID24
     {
       dc_tranmap = vis->tranmap;   // ID24
@@ -768,7 +768,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   boolean flip = false;
 
   // [crispy] randomly flip corpse, blood and death animation sprites
-  if (STRICTMODE(flipcorpses) &&
+  if (flipcorpses &&
       (thing->flags_extra & MFX_MIRROREDCORPSE) &&
       !(thing->flags & MF_SHOOTABLE) &&
       (thing->intflags & MIF_FLIP))
@@ -982,7 +982,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   }
 
   // [Alaux] Lock crosshair on target
-  if (STRICTMODE(hud_crosshair_lockon) && thing == crosshair_target)
+  if (hud_crosshair_lockon && thing == crosshair_target)
   {
     int x = (centerxfrac + FixedMul(txc, xscale)) >> FRACBITS;
     int y = (centeryfrac + FixedMul(viewz - interpz - crosshair_target->actualheight / 2, yscale)) >> FRACBITS;
@@ -1680,7 +1680,7 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override)
   // [crispy] free look
   vis->texturemid += (centery - viewheight/2) * pspriteyiscale;
 
-  if (STRICTMODE(hide_weapon))
+  if (hide_weapon)
     return;
 
   R_DrawVisSprite(vis, vis->x1, vis->x2);

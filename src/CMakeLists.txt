@@ -54,6 +54,7 @@ set(WOOF_SOURCES
     f_finale.c             f_finale.h
     f_wipe.c               f_wipe.h
     g_compatibility.c      g_compatibility.h
+    g_demo.c               g_demo.h
     g_game.c               g_game.h
     g_input.c              g_input.h
     g_nextweapon.c         g_nextweapon.h

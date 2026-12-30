@@ -474,7 +474,7 @@ boolean P_BlockThingsIterator(int x, int y, boolean func(mobj_t*),
   // Blockmap bug fix by Terry Hearst
   // https://github.com/fabiangreffrath/crispy-doom/pull/723
   // Add other mobjs from surrounding blocks that overlap this one
-  if (CRITICAL(blockmapfix) && do_blockmapfix)
+  if (blockmapfix && do_blockmapfix)
   {
     if (demo_compatibility && overflow[emu_intercepts].enabled)
       return true;

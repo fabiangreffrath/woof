@@ -1773,7 +1773,7 @@ static boolean P_HealCorpse(mobj_t* actor, int radius, statenum_t healstate, sfx
 		  WatchResurrection(corpsehit, actor);
 
 		  // [crispy] resurrected pools of gore ("ghost monsters") are translucent
-		  if (STRICTMODE(ghost_monsters) && corpsehit->height == 0
+		  if (ghost_monsters && corpsehit->height == 0
 		      && corpsehit->radius == 0)
 		  {
 		      corpsehit->intflags |= MIF_GHOST;

@@ -34,7 +34,9 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
 #include "g_game.h"
+#include "g_input.h"
 #include "g_rewind.h"
 #include "i_flickstick.h"
 #include "i_gamepad.h"
@@ -80,9 +82,10 @@ static boolean config_help; // jff 3/3/98
 
 default_t *defaults = NULL;
 
-void M_BindNum(const char *name, void *location, void *current,
-               int default_val, int min_val, int max_val, wad_allowed_t wad,
-               const char *help)
+void M_BindNumStrict(const char *name, void *location, void *current,
+                     int default_val, int min_val, int max_val,
+                     wad_allowed_t wad, cfg_strict_t strict, int strict_val,
+                     const char *help)
 {
     default_t item = {
         .name = name,
@@ -92,9 +95,19 @@ void M_BindNum(const char *name, void *location, void *current,
         .limit = {min_val, max_val},
         .type = cfg_number,
         .wad_allowed = wad,
-        .help = help
+        .help = help,
+        .strict = strict,
+        .strict_value = {.ivalue = strict_val},
     };
     array_push(defaults, item);
+}
+
+void M_BindNum(const char *name, void *location, void *current,
+               int default_val, int min_val, int max_val, wad_allowed_t wad,
+               const char *help)
+{
+    M_BindNumStrict(name, location, current, default_val, min_val, max_val,
+                    wad, CFG_STRICT_NONE, 0, help);
 }
 
 void M_BindMenuNum(const char *name, void *location, int default_val,
@@ -116,15 +129,26 @@ void M_BindMenuBool(const char *name, boolean *location)
     M_BindMenuNum(name, location, 0, 0, 1);
 }
 
+void M_BindBoolStrict(const char *name, boolean *location, boolean *current,
+                      boolean default_val, wad_allowed_t wad,
+                      cfg_strict_t strict, boolean strict_val,
+                      const char *help)
+{
+    M_BindNumStrict(name, location, current, (int)default_val, 0, 1, wad,
+                    strict, (int)strict_val, help);
+}
+
 void M_BindBool(const char *name, boolean *location, boolean *current,
                 boolean default_val, wad_allowed_t wad, const char *help)
 {
-    M_BindNum(name, location, current, (int)default_val, 0, 1, wad, help);
+    M_BindBoolStrict(name, location, current, default_val, wad,
+                     CFG_STRICT_NONE, false, help);
 }
 
-void M_BindFloat(const char *name, double *location, double *current,
-                 double default_val, double min_val, double max_val,
-                 wad_allowed_t wad, const char *help)
+void M_BindFloatStrict(const char *name, double *location, double *current,
+                       double default_val, double min_val, double max_val,
+                       wad_allowed_t wad, cfg_strict_t strict,
+                       double strict_val, const char *help)
 {
     default_t item = {
         .name = name,
@@ -135,8 +159,111 @@ void M_BindFloat(const char *name, double *location, double *current,
         .type = cfg_float,
         .wad_allowed = wad,
         .help = help,
+        .strict = strict,
+        .strict_value = {.dvalue = strict_val},
     };
     array_push(defaults, item);
+}
+
+void M_BindFloat(const char *name, double *location, double *current,
+                 double default_val, double min_val, double max_val,
+                 wad_allowed_t wad, const char *help)
+{
+    M_BindFloatStrict(name, location, current, default_val, min_val, max_val,
+                      wad, CFG_STRICT_NONE, 0.0, help);
+}
+
+// Assign a strict-disabled entry's saved value to its live target.
+static void StrictApplyValue(default_t *dp, config_t value)
+{
+    if (dp->type == cfg_number)
+    {
+        int *target = dp->current.i ? dp->current.i : dp->location.i;
+        *target = value.ivalue;
+    }
+    else if (dp->type == cfg_float)
+    {
+        double *target = dp->current.d ? dp->current.d : dp->location.d;
+        *target = value.dvalue;
+    }
+}
+
+static config_t StrictReadValue(const default_t *dp)
+{
+    config_t value = {0};
+
+    if (dp->type == cfg_number)
+    {
+        value.ivalue = dp->current.i ? *dp->current.i : *dp->location.i;
+    }
+    else if (dp->type == cfg_float)
+    {
+        value.dvalue = dp->current.d ? *dp->current.d : *dp->location.d;
+    }
+
+    return value;
+}
+
+static boolean StrictShouldDisable(const default_t *dp, boolean strict,
+                                   boolean critical)
+{
+    switch (dp->strict)
+    {
+        case CFG_STRICT:
+            return strict;
+        case CFG_STRICT_CRITICAL:
+            return strict || critical;
+        default:
+            return false;
+    }
+}
+
+void M_ApplyStrictConfig(boolean strict, boolean critical)
+{
+    if (!defaults)
+    {
+        return;
+    }
+
+    for (default_t *dp = defaults; dp && dp->name; dp++)
+    {
+        if (dp->strict == CFG_STRICT_NONE)
+        {
+            continue;
+        }
+
+        if (StrictShouldDisable(dp, strict, critical))
+        {
+            if (!dp->strict_active)
+            {
+                dp->strict_orig = StrictReadValue(dp);
+                dp->strict_active = true;
+            }
+            StrictApplyValue(dp, dp->strict_value);
+        }
+        else if (dp->strict_active)
+        {
+            StrictApplyValue(dp, dp->strict_orig);
+            dp->strict_active = false;
+        }
+    }
+}
+
+void M_RestoreStrictConfig(void)
+{
+    if (!defaults)
+    {
+        return;
+    }
+
+    for (default_t *dp = defaults; dp && dp->name; dp++)
+    {
+        if (dp->strict_active)
+        {
+            StrictApplyValue(dp, dp->strict_orig);
+            dp->strict_active = false;
+        }
+    }
 }
 
 void M_BindStr(char *name, const char **location, const char *default_val,
@@ -382,6 +509,10 @@ void M_SaveDefaults(void)
             {
                 value.ivalue = dp->orig_default.ivalue;
             }
+            else if (dp->strict_active && !dp->current.i)
+            {
+                value.ivalue = dp->strict_orig.ivalue;
+            }
             else
             {
                 value.ivalue = *dp->location.i;
@@ -392,6 +523,10 @@ void M_SaveDefaults(void)
             if (dp->modified)
             {
                 value.dvalue = dp->orig_default.dvalue;
+            }
+            else if (dp->strict_active && !dp->current.d)
+            {
+                value.dvalue = dp->strict_orig.dvalue;
             }
             else
             {
@@ -736,6 +871,8 @@ boolean M_ParseOption(const char *p, boolean wad)
 void M_LoadOptions(void)
 {
     int lump;
+
+    M_RestoreStrictConfig();
 
     if (!M_CheckParm("-nooptions"))
     {

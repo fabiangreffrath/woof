@@ -41,6 +41,13 @@ typedef union
     double dvalue;
 } config_t;
 
+typedef enum
+{
+    CFG_STRICT_NONE = 0,
+    CFG_STRICT,          // disabled when strictmode is active
+    CFG_STRICT_CRITICAL, // disabled when critical || strictmode is active
+} cfg_strict_t;
+
 typedef struct default_s
 {
     const char *name;      // name
@@ -80,6 +87,12 @@ typedef struct default_s
     int modified;                    // Whether it's been modified
     config_t orig_default;           // Original default, if modified
     boolean disabled;                // Disabled by an OPTIONS lump
+
+    // strict/critical gating
+    cfg_strict_t strict;             // when the bound variable is disabled
+    config_t strict_value;           // value used while disabled
+    config_t strict_orig;            // saved original value
+    boolean strict_active;           // currently disabled
 } default_t;
 
 extern default_t *defaults;
@@ -97,22 +110,59 @@ void M_BindNum(const char *name, void *location, void *current,
                int default_val, int min_val, int max_val, wad_allowed_t wad,
                const char *help);
 
+void M_BindNumStrict(const char *name, void *location, void *current,
+                     int default_val, int min_val, int max_val,
+                     wad_allowed_t wad, cfg_strict_t strict, int strict_val,
+                     const char *help);
+
 #define BIND_NUM(name, v, a, b, help) \
     M_BindNum(#name, &name, NULL, (v), (a), (b), wad_no, help)
+
+#define BIND_NUM_STRICT(name, v, a, b, sval, help) \
+    M_BindNumStrict(#name, &name, NULL, (v), (a), (b), wad_no, CFG_STRICT, \
+                    (sval), help)
+
+#define BIND_NUM_CRITICAL(name, v, a, b, sval, help)           \
+    M_BindNumStrict(#name, &name, NULL, (v), (a), (b), wad_no, \
+                    CFG_STRICT_CRITICAL, (sval), help)
 
 void M_BindBool(const char *name, boolean *location, boolean *current,
                 boolean default_val, wad_allowed_t wad,
                 const char *help);
 
+void M_BindBoolStrict(const char *name, boolean *location, boolean *current,
+                      boolean default_val, wad_allowed_t wad,
+                      cfg_strict_t strict, boolean strict_val,
+                      const char *help);
+
 #define BIND_BOOL(name, v, help) \
     M_BindBool(#name, &name, NULL, (v), wad_no, help)
+
+#define BIND_BOOL_STRICT(name, v, sval, help) \
+    M_BindBoolStrict(#name, &name, NULL, (v), wad_no, CFG_STRICT, (sval), help)
+
+#define BIND_BOOL_CRITICAL(name, v, sval, help)                            \
+    M_BindBoolStrict(#name, &name, NULL, (v), wad_no, CFG_STRICT_CRITICAL, \
+                     (sval), help)
 
 void M_BindFloat(const char *name, double *location, double *current,
                  double default_val, double min_val, double max_val,
                  wad_allowed_t wad, const char *help);
 
+void M_BindFloatStrict(const char *name, double *location, double *current,
+                       double default_val, double min_val, double max_val,
+                       wad_allowed_t wad, cfg_strict_t strict,
+                       double strict_val, const char *help);
+
 #define BIND_FLOAT(name, v, a, b, help) \
     M_BindFloat(#name, &name, NULL, (v), (a), (b), wad_no, help)
+
+#define BIND_FLOAT_STRICT(name, v, a, b, sval, help) \
+    M_BindFloatStrict(#name, &name, NULL, (v), (a), (b), wad_no, CFG_STRICT, \
+                      (sval), help)
+
+void M_ApplyStrictConfig(boolean strict, boolean critical);
+void M_RestoreStrictConfig(void);
 
 void M_BindStr(char *name, const char **location, const char *default_val,
                wad_allowed_t wad, const char *help);

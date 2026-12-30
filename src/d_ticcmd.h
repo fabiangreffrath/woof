@@ -29,16 +29,16 @@
 typedef struct ticcmd_s
 {
     // [FG] signed char!
-    signed char	forwardmove;	// *2048 for move
-    signed char	sidemove;	// *2048 for move
-    short	angleturn;	// <<16 for angle delta
-    short	consistancy;	// checks for net game
-    byte	chatchar;
-    byte	buttons;
+    int8_t forwardmove;  // *2048 for move
+    int8_t sidemove;     // *2048 for move
+    int16_t angleturn;   // <<16 for angle delta
+    int16_t consistancy; // checks for net game
+    byte chatchar;
+    byte buttons;
     byte jump; // Local only, not stored in demos or sent over the network.
 
-    short pitch;
-    short ticangleturn; // Local angle delta for composite input only.
+    int16_t pitch;
+    int16_t ticangleturn; // Local angle delta for composite input only.
 } ticcmd_t;
 
 #endif

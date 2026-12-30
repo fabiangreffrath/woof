@@ -16,8 +16,8 @@
 #include "d_player.h"
 #include "d_ticcmd.h"
 #include "doomdef.h"
-#include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
 #include "m_fixed.h"
 #include "p_mobj.h"
 #include "p_user.h"
@@ -53,7 +53,7 @@ void P_PlayerJump(player_t *player, const boolean onground)
         player->jumptics = -1;
         S_StartSound(mo, sfx_jump);
     }
-    else if (!onground && CRITICAL(player->jumptics < 0))
+    else if (!onground && compat.allow_air_thrust && player->jumptics < 0)
     {
         if (cmd->forwardmove)
         {

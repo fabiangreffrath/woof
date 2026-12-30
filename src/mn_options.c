@@ -24,6 +24,7 @@
 #include "doomkeys.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
 #include "g_game.h"
 #include "hu_crosshair.h"
 #include "i_gyro.h"
@@ -1691,6 +1692,8 @@ static void BindItem(mn_item_t *item)
         {
             I_Error("Could not find config variable \"%s\"", item->cfg);
         }
+
+        item->disabled = item->def->strict_active;
     }
 
     if (item->get_choices)
@@ -2049,7 +2052,7 @@ static void SetItemLimit(const char *name, int min, int max)
 
 void MN_OptionsInitFreeLook(void)
 {
-    if (strictmode)
+    if (compat.strict)
     {
         MN_DisableItem(true, "freelook_mode");
     }
@@ -2061,6 +2064,7 @@ void MN_OptionsInitFreeLook(void)
 
 void MN_OptionsUpdateFreeLook(void)
 {
+    G_UpdateCompatibility();
     P_UpdateDirectVerticalAiming();
 
     if (!freelook)

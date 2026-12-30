@@ -21,7 +21,7 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
-#include "g_game.h"
+#include "g_compatibility.h"
 #include "g_skillinfo.h"
 #include "g_umapinfo.h"
 #include "hu_chat.h"
@@ -311,7 +311,7 @@ static void UpdateCoord(sbe_widget_t *widget, player_t *player)
 {
     ST_ClearLines(widget);
 
-    if (strictmode)
+    if (compat.strict)
     {
         return;
     }
@@ -684,7 +684,7 @@ static void UpdateCmd(sbe_widget_t *widget)
 {
     ST_ClearLines(widget);
 
-    if (!STRICTMODE(hud_command_history))
+    if (!hud_command_history)
     {
         return;
     }
@@ -845,7 +845,8 @@ void ST_BindHUDVariables(void)
     BIND_NUM(hud_player_coords, HUD_WIDGET_OFF, HUD_WIDGET_OFF, HUD_WIDGET_ADVANCED,
         "Show player coordinates widget (1 = On automap; 2 = On HUD; 3 = "
         "Always; 4 = Advanced)");
-    BIND_BOOL(hud_command_history, false, "Show command history widget");
+    BIND_BOOL_STRICT(hud_command_history, false, false,
+        "Show command history widget");
     BIND_NUM(hud_command_history_size, 10, 1, HU_MAXMESSAGES,
         "Number of commands to display for command history widget");
     BIND_BOOL(hud_hide_empty_commands, true,

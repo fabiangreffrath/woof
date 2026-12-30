@@ -29,7 +29,6 @@
 #include <string.h>
 
 #include "i_flickstick.h"
-#include "doomstat.h"
 #include "i_gamepad.h"
 #include "m_config.h"
 
@@ -201,7 +200,7 @@ void I_CalcFlickStick(axes_t *ax, float *xaxis, float *yaxis)
             {
                 flick.start_time = ax->time;
 
-                if (STRICTMODE(flick.snap > 0.0f))
+                if (flick.snap > 0.0f)
                 {
                     angle = roundf(angle / flick.snap) * flick.snap;
                 }
@@ -283,6 +282,6 @@ void I_BindFlickStickVariables(void)
         "Flick deadzone relative to camera deadzone [percent]");
     BIND_NUM(joy_flick_forward_deadzone, 7, 0, 45,
         "Forward angle range where flicks are disabled [degrees]");
-    BIND_NUM(joy_flick_snap, 0, 0, 2,
+    BIND_NUM_STRICT(joy_flick_snap, 0, 0, 2, 0,
         "Snap to cardinal directions (0 = Off; 1 = 4-way; 2 = 8-way)");
 }

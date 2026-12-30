@@ -38,6 +38,7 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "g_game.h"
+#include "g_input.h"
 #include "i_drs.h"
 #include "i_exit.h"
 #include "i_input.h"

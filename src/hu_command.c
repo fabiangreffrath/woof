@@ -241,7 +241,7 @@ void HU_UpdateCommandHistory(const ticcmd_t *cmd)
 {
     hud_cmd_t hud_cmd;
 
-    if (!STRICTMODE(hud_command_history))
+    if (!hud_command_history)
     {
         return;
     }

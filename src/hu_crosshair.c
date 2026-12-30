@@ -140,7 +140,7 @@ void HU_UpdateCrosshair(void)
         crosshair.cr = xlat[hud_crosshair_color].table;
     }
 
-    if (STRICTMODE(hud_crosshair_target || hud_crosshair_lockon))
+    if (hud_crosshair_target || hud_crosshair_lockon)
     {
         angle_t an = plr->mo->angle;
         ammotype_t ammo = weaponinfo[plr->readyweapon].ammo;

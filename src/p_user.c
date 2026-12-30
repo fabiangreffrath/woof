@@ -29,7 +29,6 @@
 #include "doomstat.h"
 #include "doomtype.h"
 #include "g_game.h"
-#include "g_nextweapon.h"
 #include "info.h"
 #include "m_cheat.h"
 #include "m_fixed.h"
@@ -567,7 +566,7 @@ void P_PlayerThink (player_t* player)
   // invulernability, and the light amp visor used the last colormap.
   // But white flashes occurred when invulnerability wore off.
 
-  if (STRICTMODE(palette_changes == PAL_CHANGE_OFF))
+  if (palette_changes == PAL_CHANGE_OFF)
   {
     if (player->powers[pw_invulnerability] || player->powers[pw_infrared])
       player->fixedcolormap = 1;

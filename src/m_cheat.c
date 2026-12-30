@@ -30,6 +30,7 @@
 #include "doomdata.h"
 #include "doomdef.h"
 #include "doomstat.h"
+#include "g_compatibility.h"
 #include "g_game.h"
 #include "g_skillinfo.h"
 #include "g_umapinfo.h"
@@ -1322,7 +1323,7 @@ static const struct
 
 boolean M_CheatResponder(event_t *ev)
 {
-    if (strictmode && demorecording)
+    if (compat.strict && demorecording)
     {
         return false;
     }

@@ -27,6 +27,7 @@
 #include "doomtype.h"
 #include "dsdh_main.h"
 #include "f_wipe.h"
+#include "g_compatibility.h"
 #include "g_game.h"
 #include "g_umapinfo.h"
 #include "i_printf.h"
@@ -407,7 +408,7 @@ static boolean MapInfo_Ticker()
 
     boolean next_level = false;
 
-    if (!demo_compatibility || !critical)
+    if (!demo_compatibility || !compat.critical)
     {
         WI_checkForAccelerate();
     }

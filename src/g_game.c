@@ -17,23 +17,18 @@
 //
 //-----------------------------------------------------------------------------
 
-#include <ctype.h>
-#include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 #include "am_map.h"
 #include "config.h"
 #include "d_event.h"
-#include "d_iwad.h"
 #include "d_main.h"
 #include "d_player.h"
 #include "d_ticcmd.h"
 #include "deh_bex_partimes.h"
-#include "deh_main.h"
 #include "deh_misc.h"
 #include "deh_strings.h"
 #include "doomdata.h"
@@ -43,7 +38,10 @@
 #include "doomtype.h"
 #include "f_finale.h"
 #include "f_wipe.h"
+#include "g_compatibility.h"
+#include "g_demo.h"
 #include "g_game.h"
+#include "g_input.h"
 #include "g_nextweapon.h"
 #include "g_rewind.h"
 #include "g_skillinfo.h"
@@ -52,7 +50,6 @@
 #include "hu_command.h"
 #include "hu_message.h"
 #include "hu_obituary.h"
-#include "i_exit.h"
 #include "i_gamepad.h"
 #include "i_gyro.h"
 #include "i_input.h"
@@ -72,7 +69,6 @@
 #include "m_misc.h"
 #include "m_random.h"
 #include "m_swap.h" // [FG] LONG
-#include "memio.h"
 #include "mn_csmenu.h"
 #include "mn_menu.h"
 #include "mn_options.h"
@@ -116,18 +112,10 @@
 
 #define SAVEGAMESIZE  0x20000
 #define SAVESTRINGSIZE  24
+#define MIN_MAXPLAYERS 32
 
 size_t savegamesize = SAVEGAMESIZE; // killough
-static char     *demoname = NULL;
-// the original name of the demo, without "-00000" and file extension
-static char     *demoname_orig = NULL;
-static boolean  netdemo;
-static byte     *demobuffer;   // made some static -- killough
-static size_t   maxdemosize;
-byte            *demo_p;
 static byte     consistancy[MAXPLAYERS][BACKUPTICS];
-
-static int G_GameOptionSize(void);
 
 gameaction_t    gameaction;
 gamestate_t     gamestate;
@@ -145,8 +133,6 @@ boolean         sendsave;      // send a save event next tic
 boolean         sendreload;    // send a reload level event next tic
 boolean         sendjoin;      // send a join demo event next tic
 boolean         usergame;      // ok to save / end game
-boolean         timingdemo;    // if true, exit with report on completion
-boolean         fastdemo;      // if true, run at full speed -- killough
 boolean         nodrawers;     // for comparative timing purposes
 boolean         noblit;        // for comparative timing purposes
 int             starttime;     // for comparative timing purposes
@@ -165,13 +151,6 @@ int             true_basetic;
 int             totalkills, totalitems, totalsecret;    // for intermission
 int             max_kill_requirement; // DSDA UV Max category requirements
 int             totalleveltimes; // [FG] total time for all completed levels
-boolean         demorecording;
-boolean         longtics;             // cph's doom 1.91 longtics hack
-boolean         fake_longtics;        // Fake longtics when using shorttics.
-boolean         shorttics;            // Config key for low resolution turning.
-boolean         lowres_turn;          // low resolution turning for longtics
-boolean         demoplayback;
-boolean         singledemo;           // quit after playing a demo from cmdline
 boolean         precache = true;      // if true, load all graphics at start
 wbstartstruct_t wminfo;               // parms for world map / intermission
 boolean         haswolflevels = false;// jff 4/18/98 wolf levels present
@@ -184,17 +163,8 @@ boolean         freelook = false;
 int             realtic_clock_rate = 100;
 static boolean  doom_weapon_toggles;
 
-complevel_t     force_complevel, default_complevel;
-
 // ID24 exit line specials
 boolean reset_inventory = false;
-
-boolean         strictmode;
-
-boolean         critical;
-
-// [crispy] store last cmd to track joins
-static ticcmd_t* last_cmd = NULL;
 
 //
 // controls (have defaults)
@@ -301,69 +271,9 @@ static weapontype_t WeaponSSG(void)
     return wp_nochange;
 }
 
-// [FG] toggle demo warp mode
-void G_EnableWarp(boolean warp)
-{
-  static boolean nodrawers_old;
-  static boolean nomusicparm_old, nosfxparm_old;
-
-  if (warp)
-  {
-    nodrawers_old = nodrawers;
-    nomusicparm_old = nomusicparm;
-    nosfxparm_old = nosfxparm;
-
-    I_SetFastdemoTimer(true);
-    nodrawers = true;
-    nomusicparm = true;
-    nosfxparm = true;
-  }
-  else
-  {
-    I_SetFastdemoTimer(false);
-    nodrawers = nodrawers_old;
-    nomusicparm = nomusicparm_old;
-    nosfxparm = nosfxparm_old;
-  }
-}
-
-static int playback_levelstarttic;
-int playback_skiptics = 0;
-
-static void G_DemoSkipTics(void)
-{
-  static boolean warp = false;
-
-  if (!playback_skiptics || !playback_totaltics)
-    return;
-
-  if (playback_warp >= 0)
-    warp = true;
-
-  if (playback_warp == -1)
-  {
-    int curtic;
-
-    if (playback_skiptics < 0)
-    {
-      playback_skiptics = playback_totaltics + playback_skiptics;
-      warp = false; // ignore -warp
-    }
-
-    curtic = (warp ? playback_tic - playback_levelstarttic : playback_tic);
-
-    if (playback_skiptics < curtic)
-    {
-      playback_skiptics = 0;
-      G_EnableWarp(false);
-      S_RestartMusic();
-    }
-  }
-}
-
 void G_SetTimeScale(void)
 {
-    if (strictmode || D_CheckNetConnect())
+    if (compat.strict || D_CheckNetConnect())
     {
         I_SetTimeScale(100);
         return;
@@ -510,7 +420,7 @@ void G_PrepMouseTiccmd(void)
     mousex = 0.0f;
   }
 
-  if (mousey && STRICTMODE(freelook))
+  if (mousey && freelook)
   {
     localview.rawpitch += G_CalcMousePitch(mousey);
     basecmd.pitch = G_CarryPitch(localview.rawpitch);
@@ -534,7 +444,7 @@ void G_PrepGamepadTiccmd(void)
       axes[AXIS_TURN] = 0.0f;
     }
 
-    if (axes[AXIS_LOOK] && STRICTMODE(freelook))
+    if (axes[AXIS_LOOK] && freelook)
     {
       localview.rawpitch -= G_CalcGamepadPitch();
       basecmd.pitch = G_CarryPitch(localview.rawpitch);
@@ -687,7 +597,7 @@ void G_BuildTiccmd(ticcmd_t* cmd)
   // Composite input
 
   // turn 180 degrees in one keystroke?                           // phares
-  if (STRICTMODE(M_InputGameActive(input_reverse)))
+  if (compat.allow_reverse && M_InputGameActive(input_reverse))
   {
     angle += QUICKREVERSE;
     M_InputGameDeactivate(input_reverse);
@@ -761,7 +671,7 @@ void G_BuildTiccmd(ticcmd_t* cmd)
     side += G_CarrySide(mouseside);
   }
 
-  if (mousey && !STRICTMODE(freelook) && !novert)
+  if (mousey && !freelook && !novert)
   {
     const double mousevert = G_CalcMouseVert(mousey);
     forward += G_CarryVert(mousevert);
@@ -812,7 +722,7 @@ void G_BuildTiccmd(ticcmd_t* cmd)
 
     // Jumping is not part of the demo format, so it must never be active in
     // demos or netgames.
-    if (CRITICAL(M_InputGameActive(input_jump)))
+    if (compat.allow_jump && M_InputGameActive(input_jump))
     {
         cmd->jump = 1;
     }
@@ -1001,7 +911,7 @@ static void G_DoLoadLevel(boolean from_savegame)
 
   levelstarttic = gametic;        // for time calculation
 
-  playback_levelstarttic = playback_tic;
+  G_DemoLevelStart();
 
   if (!demo_compatibility && demo_version < DV_MBF)   // killough 9/29/98
     boom_basetic = gametic;
@@ -1025,13 +935,14 @@ static void G_DoLoadLevel(boolean from_savegame)
 
   headsecnode = NULL;
 
-  critical = (gameaction == ga_playdemo || demorecording || demoplayback || D_CheckNetConnect());
+  G_LockLevelCompatibility();
 
   P_UpdateCheckSight();
 
   // ID24 exit line specials
   // [crispy] pistol start
-  if (reset_inventory || CRITICAL(skill_info.flags & SI_PISTOL_START))
+  if (reset_inventory || (compat.allow_pistol_start
+                          && (skill_info.flags & SI_PISTOL_START)))
   {
     for (int player = 0; player < MAXPLAYERS; player++)
     {
@@ -1112,9 +1023,7 @@ static void G_ReloadLevel(void)
 
   if (demorecording)
   {
-    ddt_cheating = 0;
-    G_CheckDemoStatus();
-    G_RecordDemo(demoname_orig);
+    G_DemoRestartRecording();
   }
 
   G_InitNew(gameskill, gameepisode, gamemap, false);
@@ -1132,7 +1041,7 @@ static boolean G_StrictModeSkipEvent(event_t *ev)
   static boolean enable_gamepad = false;
   static boolean first_event = true;
 
-  if (!strictmode || !demorecording)
+  if (!compat.strict || !demorecording)
     return false;
 
   switch (ev->type)
@@ -1377,167 +1286,6 @@ boolean G_Responder(event_t* ev)
       break;
     }
   return false;
-}
-
-int D_GetPlayersInNetGame(void);
-
-static void CheckPlayersInNetGame(void)
-{
-  int i;
-  int playerscount = 0;
-  for (i = 0; i < MAXPLAYERS; ++i)
-  {
-    if (playeringame[i])
-      ++playerscount;
-  }
-
-  if (playerscount != D_GetPlayersInNetGame())
-    I_Error("Not enough players to continue the demo.");
-}
-
-//
-// DEMO RECORDING
-//
-
-int playback_tic = 0, playback_totaltics = 0;
-
-static const char *defdemoname;
-
-#define DEMOMARKER    0x80
-
-// Stay in the game, hand over controls to the player and continue recording the
-// demo under a different name
-static void G_JoinDemo(void)
-{
-  if (netgame)
-    CheckPlayersInNetGame();
-
-  if (!demoname_orig)
-  {
-    byte *actualbuffer = demobuffer;
-    size_t actualsize = maxdemosize;
-
-    // [crispy] find a new name for the continued demo
-    G_RecordDemo(defdemoname);
-
-    // [crispy] discard the newly allocated demo buffer
-    Z_Free(demobuffer);
-    demobuffer = actualbuffer;
-    maxdemosize = actualsize;
-  }
-
-  // [crispy] continue recording
-  demoplayback = false;
-  usergame = true;
-
-  // clear progress demo bar
-  ST_Start();
-
-  displaymsg("Demo recording: %s", demoname);
-}
-
-static void G_ReadDemoTiccmd(ticcmd_t *cmd)
-{
-  if (*demo_p == DEMOMARKER)
-  {
-    last_cmd = cmd; // [crispy] remember last cmd to track joins
-    G_CheckDemoStatus();      // end of demo data stream
-  }
-  else
-    {
-      cmd->forwardmove = ((signed char)*demo_p++);
-      cmd->sidemove = ((signed char)*demo_p++);
-      if (!longtics)
-      {
-      cmd->angleturn = ((unsigned char)*demo_p++)<<8;
-      }
-      else
-      {
-        cmd->angleturn = *demo_p++;
-        cmd->angleturn |= (*demo_p++) << 8;
-      }
-      cmd->buttons = (unsigned char)*demo_p++;
-
-      // killough 3/26/98, 10/98: Ignore savegames in demos
-      if (demoplayback &&
-	  cmd->buttons & BT_SPECIAL &&
-	  cmd->buttons & BT_SPECIALMASK &&
-	  cmd->buttons & BTS_SAVEGAME)
-	{
-	  cmd->buttons &= ~BT_SPECIALMASK;
-	  displaymsg("Game Saved (Suppressed)");
-	}
-    }
-}
-
-static void CheckDemoBuffer(size_t size)
-{
-  ptrdiff_t position = demo_p - demobuffer;
-  if (position + size > maxdemosize)
-  {
-    maxdemosize += size + 128 * 1024; // add another 128K
-    demobuffer = Z_Realloc(demobuffer, maxdemosize, PU_STATIC, 0);
-    demo_p = position + demobuffer;
-  }
-}
-
-// Demo limits removed -- killough
-
-int G_DemoPointerOffset(void)
-{
-  if (demobuffer == NULL || demo_p < demobuffer)
-  {
-    return -1;
-  }
-
-  return (int)(demo_p - demobuffer);
-}
-
-void G_SetDemoPointerOffset(int offset)
-{
-  if (demobuffer != NULL && offset >= 0)
-  {
-    demo_p = demobuffer + offset;
-  }
-}
-
-static void G_WriteDemoTiccmd(ticcmd_t* cmd)
-{
-  // Ending the recording is a one-time side effect: a resimulation only
-  // rewrites the bytes of the tics it replays.
-
-  if (!rollback_resim && M_InputGameActive(input_demo_quit)) // press to end demo recording
-  {
-    // With rollback the recording cannot end until the tic carrying the
-    // request is confirmed; the tics written past it would be predicted.
-    if (!rollback_enabled || !RB_RecordEndDemo())
-    {
-      G_CheckDemoStatus();
-
-      if (!demorecording)
-      {
-        return;
-      }
-    }
-  }
-
-  demo_p[0] = cmd->forwardmove;
-  demo_p[1] = cmd->sidemove;
-  if (!longtics)
-  {
-  demo_p[2] = (cmd->angleturn+128)>>8;
-  demo_p[3] = cmd->buttons;
-  }
-  else
-  {
-    demo_p[2] = (cmd->angleturn & 0xff);
-    demo_p[3] = (cmd->angleturn >> 8) & 0xff;
-    demo_p[4] = cmd->buttons;
-  }
-
-  CheckDemoBuffer(16);   // killough 8/23/98
-
-  G_ReadDemoTiccmd (cmd);         // make SURE it is exactly the same
 }
 
 boolean secretexit;
@@ -1928,314 +1676,6 @@ static void G_DoWorldDone(void)
 // or savegame. This is used to prevent problems, in
 // case more players in a game are supported later.
 
-#define MIN_MAXPLAYERS 32
-
-static void InvalidDemo(void)
-{
-    gameaction = ga_nothing;
-    demoplayback = true;
-    G_CheckDemoStatus();
-}
-
-static char *SanitizeSignature(const char *orig, size_t len)
-{
-    char *san = malloc(4 * len + 1);
-
-    for (int i = 0, j = 0; i < len; i++)
-    {
-        j += M_snprintf(&san[j], 5, isprint(orig[i]) ? "%c" : "%#x", orig[i]);
-    }
-
-    return san;
-}
-
-static void G_DoPlayDemo(void)
-{
-  skill_t skill;
-  int i, episode, map;
-  demo_version_t demover;
-  byte *option_p = NULL;      // killough 11/98
-  int demolength;
-
-  if (gameaction != ga_loadgame)      // killough 12/98: support -loadgame
-  {
-      boom_basetic = gametic;  // killough 9/29/98
-      true_basetic = gametic;
-  }
-
-  // [crispy] in demo continue mode free the obsolete demo buffer
-  // of size 'maxdemosize' previously allocated in G_RecordDemo()
-  if (demorecording)
-  {
-      Z_Free(demobuffer);
-  }
-
-  char *filename = NULL;
-  if (singledemo)
-  {
-      filename = D_FindLMPByName(defdemoname);
-  }
-
-  if (singledemo && filename)
-  {
-      M_ReadFile(filename, &demobuffer);
-      demolength = M_FileLength(filename);
-      demo_p = demobuffer;
-      I_Printf(VB_DEMO, "G_DoPlayDemo: %s", filename);
-  }
-  else
-  {
-      char lumpname[9] = {0};
-      W_ExtractFileBase(defdemoname, lumpname);           // killough
-      int lumpnum = W_GetNumForName(lumpname);
-      demolength = W_LumpLength(lumpnum);
-      demobuffer = demo_p = W_CacheLumpNum(lumpnum, PU_STATIC);  // killough
-      I_Printf(VB_DEMO, "G_DoPlayDemo: %s (%s)", lumpname, W_WadNameForLump(lumpnum));
-  }
-
-  // [FG] ignore too short demo lumps
-  if (demolength < 0xd)
-  {
-    I_Printf(VB_WARNING, "G_DoPlayDemo: Short demo lump %s.", defdemoname);
-    InvalidDemo();
-    return;
-  }
-
-  demover = *demo_p++;
-
-  // skip UMAPINFO demo header
-  if (demover == DV_UM)
-  {
-    // we check for the PR+UM signature.
-    // Eternity Engine also uses 255 demover, with other signatures.
-    if (memcmp(demo_p, "PR+UM", 5))
-    {
-      char *san = SanitizeSignature((const char *)demo_p, 6);
-      I_Printf(VB_WARNING,
-            "Extended demo format %d found with unknown signature: %s",
-            demover, san);
-      free(san);
-      InvalidDemo();
-      return;
-    }
-
-    demo_p += 6;
-
-    if (*demo_p++ != 1)
-    {
-      I_Error("Unknown demo format.");
-    }
-
-    // the defunct format had only one extension (in two bytes)
-    if (*demo_p++ != 1 || *demo_p++ != 0)
-    {
-      I_Error("Unknown demo format.");
-    }
-
-    if (*demo_p++ != 8)
-    {
-      I_Error("Unknown demo format.");
-    }
-
-    if (memcmp(demo_p, "UMAPINFO", 8))
-    {
-      I_Error("Unknown demo format.");
-    }
-
-    demo_p += 8;
-
-    // skip map name
-    demo_p += 8;
-
-    // "real" demover
-    demover = *demo_p++;
-  }
-
-  // killough 2/22/98, 2/28/98: autodetect old demos and act accordingly.
-  // Old demos turn on demo_compatibility => compatibility; new demos load
-  // compatibility flag, and other flags as well, as a part of the demo.
-
-  demo_version = demover;     // killough 7/19/98: use the version id stored in demo
-
-  // [FG] PrBoom's own demo format starts with demo version 210
-  if (demover >= 210 && !mbf21)
-  {
-    I_Printf(VB_WARNING, "Unknown demo format %d.", demover);
-    InvalidDemo();
-    return;
-  }
-
-  longtics = false;
-
-  if (demover < DV_BOOM200)     // Autodetect old demos
-    {
-      if (demover == DV_LONGTIC)
-      {
-        longtics = true;
-      }
-      compatibility = true;
-      memset(comp, 0xff, sizeof comp);  // killough 10/98: a vector now
-
-      // killough 3/2/98: force these variables to be 0 in demo_compatibility
-
-      variable_friction = 0;
-
-      weapon_recoil = 0;
-
-      allow_pushers = 0;
-
-      monster_infighting = 1;           // killough 7/19/98
-
-      classic_bfg = 0;                  // killough 7/19/98
-      beta_emulation = 0;               // killough 7/24/98
-
-      dogs = 0;                         // killough 7/19/98
-      dog_jumping = 0;                  // killough 10/98
-
-      monster_backing = 0;              // killough 9/8/98
-
-      monster_avoid_hazards = 0;        // killough 9/9/98
-
-      monster_friction = 0;             // killough 10/98
-      help_friends = 0;                 // killough 9/9/98
-      monkeys = 0;
-
-      // killough 3/6/98: rearrange to fix savegame bugs (moved fastparm,
-      // respawnparm, nomonsters flags to G_LoadOptions()/G_SaveOptions())
-
-      if (demover >= 100)         // For demos from versions >= 1.4
-        {
-          skill = *demo_p++;
-          episode = *demo_p++;
-          map = *demo_p++;
-          deathmatch = *demo_p++;
-          respawnparm = *demo_p++;
-          fastparm = *demo_p++;
-          nomonsters = *demo_p++;
-          consoleplayer = *demo_p++;
-        }
-      else
-        {
-          skill = (int)demover;
-          episode = *demo_p++;
-          map = *demo_p++;
-          deathmatch = respawnparm = fastparm =
-            nomonsters = consoleplayer = 0;
-        }
-    }
-  else    // new versions of demos
-    {
-      demo_p += 6;               // skip signature;
-
-      if (mbf21)
-      {
-        longtics = true;
-        compatibility = 0;
-      }
-      else
-      {
-      compatibility = *demo_p++;       // load old compatibility flag
-      }
-      skill = *demo_p++;
-      episode = *demo_p++;
-      map = *demo_p++;
-      deathmatch = *demo_p++;
-      consoleplayer = *demo_p++;
-
-      // killough 11/98: save option pointer for below
-      if (demover >= DV_MBF)
-	option_p = demo_p;
-
-      // killough 3/1/98: Read game options
-      if (mbf21)
-        demo_p = G_ReadOptionsMBF21(demo_p);
-      else
-        demo_p = G_ReadOptions(demo_p);
-
-      if (demover == DV_BOOM200) // killough 6/3/98: partially fix v2.00 demos
-        demo_p += 256-G_GameOptionSize();
-    }
-
-  if ((unsigned)skill > 5 || (unsigned)episode > 9 || (unsigned)map > 99)
-  {
-    I_Printf(VB_WARNING, "G_DoPlayDemo: Invalid demo %s.", defdemoname);
-    InvalidDemo();
-    return;
-  }
-
-  if (demo_compatibility)  // only 4 players can exist in old demos
-    {
-      for (i=0; i<4; i++)  // intentionally hard-coded 4 -- killough
-        playeringame[i] = *demo_p++;
-      for (;i < MAXPLAYERS; i++)
-        playeringame[i] = 0;
-    }
-  else
-    {
-      for (i=0 ; i < MAXPLAYERS; i++)
-        playeringame[i] = *demo_p++;
-      demo_p += MIN_MAXPLAYERS - MAXPLAYERS;
-    }
-
-  if (playeringame[1])
-    netgame = netdemo = true;
-
-  // don't spend a lot of time in loadlevel
-
-  if (gameaction != ga_loadgame)      // killough 12/98: support -loadgame
-    {
-      // killough 2/22/98:
-      // Do it anyway for timing demos, to reduce timing noise
-      precache = timingdemo;
-
-      G_InitNew(skill, episode, map, false);
-
-      // killough 11/98: If OPTIONS were loaded from the wad in G_InitNew(),
-      // reload any demo sync-critical ones from the demo itself, to be exactly
-      // the same as during recording.
-
-      if (option_p)
-      {
-        if (mbf21)
-          G_ReadOptionsMBF21(option_p);
-        else
-          G_ReadOptions(option_p);
-      }
-    }
-
-  precache = true;
-  usergame = false;
-  demoplayback = true;
-
-  for (i=0; i<MAXPLAYERS;i++)         // killough 4/24/98
-    players[i].cheats = 0;
-
-  gameaction = ga_nothing;
-
-  maxdemosize = demolength;
-
-  // [crispy] demo progress bar
-  {
-    int i;
-    int playerscount = 0;
-    byte *demo_ptr = demo_p;
-
-    playback_totaltics = playback_tic = 0;
-
-    for (i = 0; i < MAXPLAYERS; ++i)
-    {
-      if (playeringame[i])
-        ++playerscount;
-    }
-
-    while (*demo_ptr != DEMOMARKER && (demo_ptr - demobuffer) < demolength)
-    {
-      demo_ptr += playerscount * (longtics ? 5 : 4);
-      ++playback_totaltics;
-    }
-  }
-}
-
 #define VERSIONSIZE   16
 
 static const char *saveg_versions[] =
@@ -2404,7 +1844,7 @@ char* G_MBFSaveGameName(int slot, int page)
 
 void G_Rewind(void)
 {
-    if (!strictmode)
+    if (!compat.strict)
     {
         gameaction = ga_rewind;
     }
@@ -2439,7 +1879,6 @@ static uint64_t G_Signature(int sig_epi, int sig_map)
   return s;
 }
 
-static json_mut_t *WriteOptionsJSON(json_mut_doc_t * doc);
 static json_mut_t *WriteCustomSkillOptionsJSON(json_mut_doc_t *doc);
 
 static void DoSaveGame(char *name)
@@ -2488,7 +1927,7 @@ static void DoSaveGame(char *name)
               idmusnum); // jff 3/17/98 save idmus state
 
     JS_SetObject(doc, root_mut, "gameoptions",
-                 WriteOptionsJSON(doc)); // killough 3/1/98: save game options
+                 G_WriteOptionsJSON(doc)); // killough 3/1/98: save game options
 
     JS_SetObject(doc, root_mut, "customskilloptions",
                  WriteCustomSkillOptionsJSON(doc)); // killough 3/1/98: save game options
@@ -2680,8 +2119,6 @@ static void LoadCustomSkillOptionsJSON(json_t *root)
     G_UpdateCustomSkill(num_cskill);
 }
 
-static void ReadOptionsJSON(json_t *root);
-
 static boolean DoLoadGameJSON(json_t *root)
 {
     saveg_compat = saveg_current;
@@ -2750,7 +2187,7 @@ static boolean DoLoadGameJSON(json_t *root)
 
     /* cph 2001/05/23 - Must read options before we set up the level */
     json_t *gameoptions_obj = JS_GetObject(root, "gameoptions");
-    ReadOptionsJSON(gameoptions_obj);
+    G_ReadOptionsJSON(gameoptions_obj);
     json_t *custonskilloptions_obj = JS_GetObject(root, "customskilloptions");
     LoadCustomSkillOptionsJSON(custonskilloptions_obj);
 
@@ -2759,7 +2196,7 @@ static boolean DoLoadGameJSON(json_t *root)
 
     /* cph - MBF needs to reread the savegame options because G_InitNew
      * rereads the WAD options. The demo playback code does this too. */
-    ReadOptionsJSON(gameoptions_obj);
+    G_ReadOptionsJSON(gameoptions_obj);
     LoadCustomSkillOptionsJSON(custonskilloptions_obj);
 
     leveltime = JS_GetIntegerValue(root, "leveltime");
@@ -3325,7 +2762,7 @@ void G_Ticker(void)
 	          cmd->buttons & BT_SPECIAL && cmd->buttons & BT_SPECIALMASK &&
 	          cmd->buttons & BTS_RELOAD)
 	      {
-	        playback_tic = 0;
+	        G_DemoResetPlaybackTic();
 	        gameaction = ga_playdemo;
 	      }
 
@@ -3396,7 +2833,7 @@ void G_Ticker(void)
         RB_RecordDemoOffset(G_DemoPointerOffset());
 
       if (demoplayback)
-        ++playback_tic;
+        G_DemoAdvancePlaybackTic();
 
       if (!rollback_resim)
         HU_UpdateCommandHistory(&players[displayplayer].cmd);
@@ -3877,482 +3314,7 @@ void G_DeferedInitNew(skill_t skill, int episode, int map)
 
   if (demorecording)
   {
-    ddt_cheating = 0;
-    G_CheckDemoStatus();
-    G_RecordDemo(demoname_orig);
-  }
-}
-
-// killough 7/19/98: Marine's best friend :)
-static int G_GetHelpers(void)
-{
-  int j = M_CheckParm ("-dog");
-
-  if (!j)
-    j = M_CheckParm ("-dogs");
-  return j ? (j+1 < myargc && myargv[j+1][0] != '-') ? M_ParmArgToInt(j) : 1 : default_dogs;
-}
-
-// [FG] support named complevels on the command line, e.g. "-complevel boom"
-
-static int named_complevel_id = -1;
-
-demo_version_t G_GetNamedComplevel(const char *arg)
-{
-    const struct
-    {
-        const char *const name;
-        demo_version_t demover;
-        GameVersion_t exe;
-    } named_complevel[] = {
-        {"vanilla",  DV_VANILLA, exe_indetermined},
-        {"doom2",    DV_VANILLA, exe_doom_1_9    },
-        {"1.9",      DV_VANILLA, exe_doom_1_9    },
-        {"2",        DV_VANILLA, exe_doom_1_9    },
-        {"ultimate", DV_VANILLA, exe_ultimate    },
-        {"3",        DV_VANILLA, exe_ultimate    },
-        {"final",    DV_VANILLA, exe_final       },
-        {"tnt",      DV_VANILLA, exe_final       },
-        {"plutonia", DV_VANILLA, exe_final       },
-        {"4",        DV_VANILLA, exe_final       },
-        {"boom",     DV_BOOM,    exe_indetermined},
-        {"9",        DV_BOOM,    exe_indetermined},
-        {"mbf",      DV_MBF,     exe_indetermined},
-        {"11",       DV_MBF,     exe_indetermined},
-        {"mbf21",    DV_MBF21,   exe_indetermined},
-        {"21",       DV_MBF21,   exe_indetermined},
-        {"id24",     DV_ID24,    exe_indetermined},
-        {"24",       DV_ID24,    exe_indetermined},
-    };
-
-    for (int i = 0; i < arrlen(named_complevel); i++)
-    {
-        if (!strcasecmp(arg, named_complevel[i].name))
-        {
-            if (named_complevel[i].exe != exe_indetermined)
-            {
-                gameversion = named_complevel[i].exe;
-            }
-            named_complevel_id = i;
-
-            return named_complevel[i].demover;
-        }
-    }
-
-    return DV_NONE;
-}
-
-static struct
-{
-    demo_version_t demover;
-    complevel_t complevel;
-} demover_complevel[] = {
-    {DV_VANILLA, CL_VANILLA},
-    {DV_BOOM,    CL_BOOM   },
-    {DV_MBF,     CL_MBF    },
-    {DV_MBF21,   CL_MBF21  },
-    {DV_ID24,    CL_ID24   },
-};
-
-static complevel_t GetComplevel(demo_version_t demover)
-{
-    for (int i = 0; i < arrlen(demover_complevel); ++i)
-    {
-        if (demover == demover_complevel[i].demover)
-        {
-            return demover_complevel[i].complevel;
-        }
-    }
-
-    return CL_NONE;
-}
-
-static demo_version_t GetDemover(complevel_t complevel)
-{
-    for (int i = 0; i < arrlen(demover_complevel); ++i)
-    {
-        if (complevel == demover_complevel[i].complevel)
-        {
-            return demover_complevel[i].demover;
-        }
-    }
-
-    return DV_NONE;
-}
-
-const char *G_GetCurrentComplevelName(void)
-{
-    switch (demo_version)
-    {
-        case DV_VANILLA:
-            return gameversions[gameversion].description;
-        case DV_BOOM:
-            return "Boom";
-        case DV_MBF:
-            return "MBF";
-        case DV_MBF21:
-            return "MBF21";
-        case DV_ID24:
-            return "ID24";
-        default:
-            return "Unknown";
-    }
-}
-
-static GameVersion_t GetWadGameVersion(void)
-{
-    int lumpnum = W_CheckNumForName("GAMEVERS");
-
-    if (lumpnum < 0)
-    {
-        return exe_indetermined;
-    }
-
-    int length = W_LumpLength(lumpnum);
-    char *data = W_CacheLumpNum(lumpnum, PU_CACHE);
-
-    if (length >= 5 && !strncasecmp("1.666", data, 5))
-    {
-        return exe_doom_1_9;
-    }
-    else if (length >= 3 && !strncasecmp("1.9", data, 3))
-    {
-        return exe_doom_1_9;
-    }
-    else if (length >= 8 && !strncasecmp("ultimate", data, 8))
-    {
-        return exe_ultimate;
-    }
-    else if (length >= 5 && !strncasecmp("final", data, 5))
-    {
-        return exe_final;
-    }
-
-    return exe_indetermined;
-}
-
-static demo_version_t GetWadDemover(void)
-{
-    int lumpnum = W_CheckNumForName("COMPLVL");
-
-    if (lumpnum < 0)
-    {
-        return DV_NONE;
-    }
-
-    int length = W_LumpLength(lumpnum);
-    char *data = W_CacheLumpNum(lumpnum, PU_CACHE);
-
-    if (length == 7 && !strncasecmp("vanilla", data, 7))
-    {
-        return DV_VANILLA;
-    }
-    else if (length == 4 && !strncasecmp("boom", data, 4))
-    {
-        return DV_BOOM;
-    }
-    else if (length == 3 && !strncasecmp("mbf", data, 3))
-    {
-        return DV_MBF;
-    }
-    else if (length == 5 && !strncasecmp("mbf21", data, 5))
-    {
-        return DV_MBF21;
-    }
-    else if (length == 4 && !strncasecmp("id24", data, 4))
-    {
-        return DV_ID24;
-    }
-
-    return DV_NONE;
-}
-
-static void G_MBFDefaults(void)
-{
-  weapon_recoil = 0;
-  monsters_remember = 1;
-  monster_infighting = 1;
-  monster_backing = 0;
-  monster_avoid_hazards = 1;
-  monkeys = 0;
-  monster_friction = 1;
-  help_friends = 0;
-  dogs = 0;
-  distfriend = 128;
-  dog_jumping = 1;
-
-  memset(comp, 0, sizeof comp);
-
-  comp[comp_zombie] = 1;
-  comp[comp_thingsectorlight] = 1;
-}
-
-static void G_MBF21Defaults(void)
-{
-  G_MBFDefaults();
-
-  comp[comp_pursuit] = 1;
-
-  comp[comp_respawn] = 0;
-  comp[comp_soul] = 0;
-  comp[comp_ledgeblock] = 1;
-  comp[comp_friendlyspawn] = 1;
-  comp[comp_voodooscroller] = 0;
-  comp[comp_reservedlineflag] = 1;
-  comp[comp_thingsectorlight] = 0;
-}
-
-static void G_MBFComp()
-{
-  comp[comp_respawn] = 1;
-  comp[comp_soul] = 1;
-  comp[comp_ledgeblock] = 0;
-  comp[comp_friendlyspawn] = 1;
-  comp[comp_voodooscroller] = 1;
-  comp[comp_reservedlineflag] = 0;
-  comp[comp_thingsectorlight] = 1;
-}
-
-static void G_BoomComp()
-{
-  comp[comp_telefrag] = 1;
-  comp[comp_dropoff]  = 0;
-  comp[comp_falloff]  = 1;
-  comp[comp_skymap]   = 1;
-  comp[comp_pursuit]  = 1;
-  comp[comp_staylift] = 1;
-  comp[comp_zombie]   = 1;
-  comp[comp_infcheat] = 1;
-
-  comp[comp_respawn] = 1;
-  comp[comp_soul] = 1;
-  comp[comp_ledgeblock] = 0;
-  comp[comp_friendlyspawn] = 1;
-  comp[comp_voodooscroller] = 0;
-  comp[comp_reservedlineflag] = 0;
-  comp[comp_thingsectorlight] = 0;
-}
-
-static void CheckDemoParams(boolean specified_complevel)
-{
-  const boolean use_recordfrom = (M_CheckParmWithArgs("-recordfrom", 2)
-                                  || M_CheckParmWithArgs("-recordfromto", 2));
-
-  if (use_recordfrom || M_CheckParmWithArgs("-record", 1))
-  {
-
-    strictmode = !M_ParmExists("-tas");
-
-    if (!specified_complevel)
-    {
-      I_Error("You must specify a compatibility level when recording a demo!\n"
-              "Example: %s -iwad DOOM.WAD -complevel ultimate -skill 4 -record demo",
-              PROJECT_SHORTNAME);
-    }
-
-    if (!use_recordfrom && !M_ParmExists("-skill") && !M_ParmExists("-uv")
-        && !M_ParmExists("-nm"))
-    {
-      I_Error("You must specify a skill level when recording a demo!\n"
-              "Example: %s -iwad DOOM.WAD -complevel ultimate -skill 4 -record demo",
-              PROJECT_SHORTNAME);
-    }
-
-    if (M_ParmExists("-pistolstart"))
-    {
-      I_Error("The -pistolstart option is not allowed when recording a demo!");
-    }
-  }
-  else
-  {
-    strictmode = false;
-  }
-}
-
-// killough 3/1/98: function to reload all the default parameter
-// settings before a new game begins
-
-void G_ReloadDefaults(boolean keep_demover)
-{
-  // killough 3/1/98: Initialize options based on config file
-  // (allows functions above to load different values for demos
-  // and savegames without messing up defaults).
-
-  weapon_recoil = default_weapon_recoil;    // weapon recoil
-
-  player_bobbing = default_player_bobbing;  // whether player bobs or not
-
-  variable_friction = allow_pushers = true;
-
-  monsters_remember = default_monsters_remember;   // remember former enemies
-
-  monster_infighting = default_monster_infighting; // killough 7/19/98
-
-  dogs = netgame ? 0 : G_GetHelpers();             // killough 7/19/98
-  dog_jumping = default_dog_jumping;
-
-  distfriend = default_distfriend;                 // killough 8/8/98
-
-  monster_backing = default_monster_backing;     // killough 9/8/98
-
-  monster_avoid_hazards = default_monster_avoid_hazards; // killough 9/9/98
-
-  monster_friction = default_monster_friction;     // killough 10/98
-
-  help_friends = default_help_friends;             // killough 9/9/98
-
-  monkeys = default_monkeys;
-
-  classic_bfg = default_classic_bfg;               // killough 7/19/98
-  beta_emulation = !!M_CheckParm("-beta");         // killough 7/24/98
-
-  // jff 1/24/98 reset play mode to command line spec'd version
-  // killough 3/1/98: moved to here
-  respawnparm = clrespawnparm;
-  fastparm = clfastparm;
-  nomonsters = clnomonsters;
-  pistolstart = clpistolstart;
-  coopspawns = clcoopspawns;
-
-  //jff 3/24/98 set startskill from defaultskill in config file, unless
-  // it has already been set by a -skill parameter
-  if (startskill == sk_default)
-    startskill = (skill_t)(default_skill - 1);
-
-  demoplayback = false;
-  singledemo = false;            // killough 9/29/98: don't stop after 1 demo
-  netdemo = false;
-
-  // killough 2/21/98:
-  memset(playeringame+1, 0, sizeof(*playeringame)*(MAXPLAYERS-1));
-
-  consoleplayer = 0;
-
-  compatibility = false;     // killough 10/98: replaced by comp[] vector
-  memcpy(comp, default_comp, sizeof comp);
-
-  int p;
-  if (!keep_demover)
-  {
-    demo_version_t demover = DV_NONE;
-
-    p = M_CheckParmWithArgs("-complevel", 1);
-
-    if (!p)
-    {
-      p = M_CheckParmWithArgs("-cl", 1);
-    }
-
-    if (p > 0)
-    {
-      demover = G_GetNamedComplevel(myargv[p + 1]);
-      if (demover == DV_NONE)
-      {
-        I_Error("Invalid parameter '%s' for -complevel, "
-                "valid values are vanilla, boom, mbf, mbf21.", myargv[p + 1]);
-      }
-    }
-
-    CheckDemoParams(p > 0);
-
-    if (demover == DV_NONE)
-    {
-      demover = GetWadDemover();
-      if (demover == DV_VANILLA)
-      {
-        GameVersion_t gamever = GetWadGameVersion();
-        if (gamever != exe_indetermined)
-          gameversion = gamever;
-      }
-    }
-
-    if (demover == DV_NONE)
-    {
-      demo_version = GetDemover(default_complevel);
-      force_complevel = CL_NONE;
-    }
-    else
-    {
-      demo_version = demover;
-      force_complevel = GetComplevel(demo_version);
-    }
-  }
-
-  G_UpdateSideMove();
-
-  // Reset MBF compatibility options in strict mode
-  if (strictmode)
-  {
-    if (demo_version == DV_MBF)
-      G_MBFDefaults();
-    else if (mbf21)
-      G_MBF21Defaults();
-  }
-
-  D_SetMaxHealth();
-
-  D_SetBloodColor();
-
-  R_InvulMode();
-
-  if (!mbf21)
-  {
-    // Set new compatibility options
-    G_MBFComp();
-  }
-
-  // killough 3/31/98, 4/5/98: demo sync insurance
-  demo_insurance = 0;
-
-  // haleyjd
-  rngseed = time(NULL);
-
-  if (beta_emulation && demo_version != DV_MBF)
-    I_Error("Beta emulation requires complevel MBF.");
-
-  if ((M_CheckParm("-dog") || M_CheckParm("-dogs")) && demo_version < DV_MBF)
-    I_Error("Helper dogs require complevel MBF or MBF21.");
-
-  if (M_CheckParm("-skill") && startskill == sk_none && !demo_compatibility)
-    I_Error("'-skill 0' requires complevel Vanilla.");
-
-  if ((p = M_CheckParm("-gameversion")) && named_complevel_id != 0)
-    I_Error("'-gameversion %s' requires explicit '-complevel vanilla'.", myargv[p+1]);
-
-  if (demorecording && demo_version == DV_ID24)
-    I_Error("Recording ID24 demos is currently not enabled. "
-            "Demo-compability in Complevel ID24 is not yet stable.");
-
-  if (demo_version < DV_MBF)
-  {
-    monster_infighting = 1;
-    monster_backing = 0;
-    monster_avoid_hazards = 0;
-    monster_friction = 0;
-    help_friends = 0;
-
-    dogs = 0;
-    dog_jumping = 0;
-
-    monkeys = 0;
-
-    if (demo_version == DV_VANILLA)
-    {
-      compatibility = true;
-      memset(comp, 0xff, sizeof comp);
-    }
-    else if (demo_version == DV_BOOM)
-    {
-      memset(comp, 0, sizeof comp);
-      G_BoomComp();
-    }
-  }
-  else if (mbf21)
-  {
-    // These are not configurable
-    variable_friction = 1;
-    allow_pushers = 1;
-    classic_bfg = 0;
+    G_DemoRestartRecording();
   }
 }
 
@@ -4475,7 +3437,7 @@ void G_InitNew(skill_t skill, int episode, int map, boolean from_savegame)
 
   // [FG] total time for all completed levels
   totalleveltimes = 0;
-  playback_tic = 0;
+  G_DemoResetPlaybackTic();
 
   HU_ResetCommandHistory();
 
@@ -4506,824 +3468,12 @@ void G_SimplifiedInitNew(int episode, int map)
   G_DoLoadLevel(false);
 }
 
-//
-// G_RecordDemo
-//
-
-void G_RecordDemo(const char *name)
-{
-  int i;
-
-  // the original name of the demo, without "-00000" and file extension
-  if (!demoname_orig)
-  {
-    demoname_orig = M_StringDuplicate(name);
-    if (M_StringCaseEndsWith(demoname_orig, ".lmp"))
-    {
-      demoname_orig[strlen(demoname_orig) - 4] = '\0';
-    }
-  }
-
-  demo_insurance = 0;
-  usergame = false;
-
-  // + 11 for "-00000.lmp\0"
-  size_t demoname_size = strlen(demoname_orig) + 11;
-  demoname = I_Realloc(demoname, demoname_size);
-  M_snprintf(demoname, demoname_size, "%s.lmp", demoname_orig);
-
-  // demo file name suffix counter
-  static int j;
-  while (M_FileExistsNotDir(demoname))
-  {
-    M_snprintf(demoname, demoname_size, "%s-%05d.lmp", demoname_orig, j++);
-  }
-
-  i = M_CheckParm ("-maxdemo");
-  if (i && i<myargc-1)
-    maxdemosize = M_ParmArgToInt(i) * 1024;
-  if (maxdemosize < 0x20000)  // killough
-    maxdemosize = 0x20000;
-  demobuffer = Z_Malloc(maxdemosize, PU_STATIC, 0); // killough
-  demorecording = true;
-}
-
-// These functions are used to read and write game-specific options in demos
-// and savegames so that demo sync is preserved and savegame restoration is
-// complete. Not all options (for example "compatibility"), however, should
-// be loaded and saved here. It is extremely important to use the same
-// positions as before for the variables, so if one becomes obsolete, the
-// byte(s) should still be skipped over or padded with 0's.
-// Lee Killough 3/1/98
-
-static int G_GameOptionSize(void) {
-  return mbf21 ? MBF21_GAME_OPTION_SIZE : GAME_OPTION_SIZE;
-}
-
-static byte* G_WriteOptionsMBF21(byte* demo_p)
-{
-  int i;
-  byte *target = demo_p + MBF21_GAME_OPTION_SIZE;
-
-  *demo_p++ = monsters_remember;
-  *demo_p++ = weapon_recoil;
-  *demo_p++ = player_bobbing;
-
-  *demo_p++ = respawnparm;
-  *demo_p++ = fastparm;
-  *demo_p++ = nomonsters;
-
-  *demo_p++ = (byte)((rngseed >> 24) & 0xff);
-  *demo_p++ = (byte)((rngseed >> 16) & 0xff);
-  *demo_p++ = (byte)((rngseed >>  8) & 0xff);
-  *demo_p++ = (byte)( rngseed        & 0xff);
-
-  *demo_p++ = monster_infighting;
-  *demo_p++ = dogs;
-
-  *demo_p++ = (distfriend >> 8) & 0xff;
-  *demo_p++ =  distfriend       & 0xff;
-
-  *demo_p++ = monster_backing;
-  *demo_p++ = monster_avoid_hazards;
-  *demo_p++ = monster_friction;
-  *demo_p++ = help_friends;
-  *demo_p++ = dog_jumping;
-  *demo_p++ = monkeys;
-
-  *demo_p++ = MBF21_COMP_TOTAL;
-
-  for (i = 0; i < MBF21_COMP_TOTAL; i++)
-    *demo_p++ = comp[i] != 0;
-
-  if (demo_p != target)
-    I_Error("MBF21_GAME_OPTION_SIZE is too small");
-
-  return demo_p;
-}
-
-byte *G_WriteOptions(byte *demo_p)
-{
-  byte *target = demo_p + GAME_OPTION_SIZE;
-
-  if (mbf21)
-  {
-    return G_WriteOptionsMBF21(demo_p);
-  }
-
-  *demo_p++ = monsters_remember;  // part of monster AI
-
-  *demo_p++ = variable_friction;  // ice & mud
-
-  *demo_p++ = weapon_recoil;      // weapon recoil
-
-  *demo_p++ = allow_pushers;      // MT_PUSH Things
-
-  *demo_p++ = 0;
-
-  *demo_p++ = player_bobbing;  // whether player bobs or not
-
-  // killough 3/6/98: add parameters to savegame, move around some in demos
-  *demo_p++ = respawnparm;
-  *demo_p++ = fastparm;
-  *demo_p++ = nomonsters;
-
-  *demo_p++ = demo_insurance;        // killough 3/31/98
-
-  // killough 3/26/98: Added rngseed. 3/31/98: moved here
-  *demo_p++ = (byte)((rngseed >> 24) & 0xff);
-  *demo_p++ = (byte)((rngseed >> 16) & 0xff);
-  *demo_p++ = (byte)((rngseed >>  8) & 0xff);
-  *demo_p++ = (byte) (rngseed        & 0xff);
-
-  // Options new to v2.03 begin here
-
-  *demo_p++ = monster_infighting;   // killough 7/19/98
-
-  *demo_p++ = dogs;                 // killough 7/19/98
-
-  *demo_p++ = classic_bfg;          // killough 7/19/98
-  *demo_p++ = beta_emulation;       // killough 7/24/98
-
-  *demo_p++ = (distfriend >> 8) & 0xff;  // killough 8/8/98
-  *demo_p++ =  distfriend       & 0xff;  // killough 8/8/98
-
-  *demo_p++ = monster_backing;         // killough 9/8/98
-
-  *demo_p++ = monster_avoid_hazards;    // killough 9/9/98
-
-  *demo_p++ = monster_friction;         // killough 10/98
-
-  *demo_p++ = help_friends;             // killough 9/9/98
-
-  *demo_p++ = dog_jumping;
-
-  *demo_p++ = monkeys;
-
-  // killough 10/98: a compatibility vector now
-  for (int i = 0; i < MBF_COMP_TOTAL; i++)
-    *demo_p++ = comp[i] != 0;
-
-  //----------------
-  // Padding at end
-  //----------------
-  while (demo_p < target)
-    *demo_p++ = 0;
-
-  if (demo_p != target)
-    I_Error("GAME_OPTION_SIZE is too small");
-
-  return target;
-}
-
-static json_mut_t *WriteOptionsJSON(json_mut_doc_t *doc)
-{
-    json_mut_t *obj = JS_NewObject(doc);
-
-    JS_SetInt(doc, obj, "monsters_remember", monsters_remember); // part of monster AI
-    JS_SetInt(doc, obj, "variable_friction", variable_friction); // ice & mud
-    JS_SetInt(doc, obj, "weapon_recoil", weapon_recoil); // weapon recoil
-    JS_SetInt(doc, obj, "allow_pushers", allow_pushers); // MT_PUSH Things
-
-    JS_SetInt(doc, obj, "player_bobbing", player_bobbing); // whether player bobs or not
-
-    // killough 3/6/98: add parameters to savegame, move around some in demos
-    JS_SetInt(doc, obj, "respawnparm", respawnparm);
-    JS_SetInt(doc, obj, "fastparm", fastparm);
-    JS_SetInt(doc, obj, "nomonsters", nomonsters);
-
-    JS_SetInt(doc, obj, "demo_insurance", demo_insurance); // killough 3/31/98
-
-    // killough 3/26/98: Added rngseed. 3/31/98: moved here
-    JS_SetUInt(doc, obj, "rngseed", rngseed);
-
-    // Options new to v2.03 begin here
-
-    JS_SetInt(doc, obj, "monster_infighting", monster_infighting); // killough 7/19/98
-    JS_SetInt(doc, obj, "dogs", dogs); // killough 7/19/98
-    JS_SetInt(doc, obj, "classic_bfg", classic_bfg); // killough 7/19/98
-    JS_SetInt(doc, obj, "beta_emulation", beta_emulation); // killough 7/24/98
-    JS_SetInt(doc, obj, "distfriend", distfriend); // killough 8/8/98
-    JS_SetInt(doc, obj, "monster_backing", monster_backing); // killough 9/8/98
-    JS_SetInt(doc, obj, "monster_avoid_hazards", monster_avoid_hazards); // killough 9/9/98
-    JS_SetInt(doc, obj, "monster_friction", monster_friction); // killough 10/98
-    JS_SetInt(doc, obj, "help_friends", help_friends); // killough 9/9/98
-    JS_SetInt(doc, obj, "dog_jumping", dog_jumping);
-    JS_SetInt(doc, obj, "monkeys", monkeys);
-
-    JS_SetInt(doc, obj, "comp_telefrag", comp[comp_telefrag]);
-    JS_SetInt(doc, obj, "comp_dropoff", comp[comp_dropoff]);
-    JS_SetInt(doc, obj, "comp_vile", comp[comp_vile]);
-    JS_SetInt(doc, obj, "comp_pain", comp[comp_pain]);
-    JS_SetInt(doc, obj, "comp_skull", comp[comp_skull]);
-    JS_SetInt(doc, obj, "comp_blazing", comp[comp_blazing]);
-    JS_SetInt(doc, obj, "comp_doorlight", comp[comp_doorlight]);
-    JS_SetInt(doc, obj, "comp_model", comp[comp_model]);
-    JS_SetInt(doc, obj, "comp_god", comp[comp_god]);
-    JS_SetInt(doc, obj, "comp_falloff", comp[comp_falloff]);
-    JS_SetInt(doc, obj, "comp_floors", comp[comp_floors]);
-    JS_SetInt(doc, obj, "comp_skymap", comp[comp_skymap]);
-    JS_SetInt(doc, obj, "comp_pursuit", comp[comp_pursuit]);
-    JS_SetInt(doc, obj, "comp_doorstuck", comp[comp_doorstuck]);
-    JS_SetInt(doc, obj, "comp_staylift", comp[comp_staylift]);
-    JS_SetInt(doc, obj, "comp_zombie", comp[comp_zombie]);
-    JS_SetInt(doc, obj, "comp_stairs", comp[comp_stairs]);
-    JS_SetInt(doc, obj, "comp_infcheat", comp[comp_infcheat]);
-    JS_SetInt(doc, obj, "comp_zerotags", comp[comp_zerotags]);
-    // from PrBoom+/Eternity Engine (part of mbf21 spec)
-    JS_SetInt(doc, obj, "comp_respawn", comp[comp_respawn]);
-    JS_SetInt(doc, obj, "comp_soul", comp[comp_soul]);
-    // mbf21
-    JS_SetInt(doc, obj, "comp_ledgeblock", comp[comp_ledgeblock]);
-    JS_SetInt(doc, obj, "comp_friendlyspawn", comp[comp_friendlyspawn]);
-    JS_SetInt(doc, obj, "comp_voodooscroller", comp[comp_voodooscroller]);
-    JS_SetInt(doc, obj, "comp_reservedlineflag", comp[comp_reservedlineflag]);
-
-    return obj;
-}
-
-// Same, but read instead of write
-
-byte *G_ReadOptionsMBF21(byte *demo_p)
-{
-  int i, count;
-
-  // not configurable in mbf21
-  variable_friction = 1;
-  allow_pushers = 1;
-  demo_insurance = 0;
-  classic_bfg = 0;
-  beta_emulation = 0;
-
-  monsters_remember = *demo_p++;
-  weapon_recoil = *demo_p++;
-  player_bobbing = *demo_p++;
-
-  respawnparm = *demo_p++;
-  fastparm = *demo_p++;
-  nomonsters = *demo_p++;
-
-  rngseed  = *demo_p++ & 0xff;
-  rngseed <<= 8;
-  rngseed += *demo_p++ & 0xff;
-  rngseed <<= 8;
-  rngseed += *demo_p++ & 0xff;
-  rngseed <<= 8;
-  rngseed += *demo_p++ & 0xff;
-
-  monster_infighting = *demo_p++;
-  dogs = *demo_p++;
-
-  distfriend  = *demo_p++ << 8;
-  distfriend += *demo_p++;
-
-  monster_backing = *demo_p++;
-  monster_avoid_hazards = *demo_p++;
-  monster_friction = *demo_p++;
-  help_friends = *demo_p++;
-  dog_jumping = *demo_p++;
-  monkeys = *demo_p++;
-
-  count = *demo_p++;
-
-  if (count > MBF21_COMP_TOTAL)
-    I_Error("Encountered unknown mbf21 compatibility options!");
-
-  for (i = 0; i < count; i++)
-    comp[i] = *demo_p++;
-
-  if (count <= comp_voodooscroller)
-    comp[comp_voodooscroller] = 1;
-
-  if (count <= comp_reservedlineflag)
-    comp[comp_reservedlineflag] = 0;
-
-  if (count <= comp_thingsectorlight)
-    comp[comp_thingsectorlight] = 0;
-
-  return demo_p;
-}
-
-byte *G_ReadOptions(byte *demo_p)
-{
-  byte *target = demo_p + GAME_OPTION_SIZE;
-
-  monsters_remember = *demo_p++;
-
-  variable_friction = *demo_p;  // ice & mud
-  demo_p++;
-
-  weapon_recoil = *demo_p;       // weapon recoil
-  demo_p++;
-
-  allow_pushers = *demo_p;      // MT_PUSH Things
-  demo_p++;
-
-  demo_p++;
-
-  player_bobbing = *demo_p;     // whether player bobs or not
-  demo_p++;
-
-  // killough 3/6/98: add parameters to savegame, move from demo
-  respawnparm = *demo_p++;
-  fastparm = *demo_p++;
-  nomonsters = *demo_p++;
-
-  demo_insurance = *demo_p++;              // killough 3/31/98
-
-  // killough 3/26/98: Added rngseed to demos; 3/31/98: moved here
-
-  rngseed  = *demo_p++ & 0xff;
-  rngseed <<= 8;
-  rngseed += *demo_p++ & 0xff;
-  rngseed <<= 8;
-  rngseed += *demo_p++ & 0xff;
-  rngseed <<= 8;
-  rngseed += *demo_p++ & 0xff;
-
-  // Options new to v2.03
-  if (demo_version >= DV_MBF)
-    {
-      monster_infighting = *demo_p++;   // killough 7/19/98
-
-      dogs = *demo_p++;                 // killough 7/19/98
-
-      classic_bfg = *demo_p++;          // killough 7/19/98
-      beta_emulation = *demo_p++;       // killough 7/24/98
-
-      if (beta_emulation && !M_CheckParm("-beta"))
-	I_Error("The -beta option is required to play "
-		"back beta emulation demos");
-
-      distfriend = *demo_p++ << 8;      // killough 8/8/98
-      distfriend+= *demo_p++;
-
-      monster_backing = *demo_p++;     // killough 9/8/98
-
-      monster_avoid_hazards = *demo_p++; // killough 9/9/98
-
-      monster_friction = *demo_p++;      // killough 10/98
-
-      help_friends = *demo_p++;          // killough 9/9/98
-
-      dog_jumping = *demo_p++;           // killough 10/98
-
-      monkeys = *demo_p++;
-
-      // killough 10/98: a compatibility vector now
-      for (int i = 0; i < MBF_COMP_TOTAL; i++)
-        comp[i] = *demo_p++;
-
-      G_MBFComp();
-    }
-  else  // defaults for versions < 2.02
-    {
-      // killough 10/98: a compatibility vector now
-      for (int i = 0; i < MBF_COMP_TOTAL; i++)
-        comp[i] = compatibility;
-
-      if (demo_version == DV_BOOM || demo_version == DV_BOOM201)
-        G_BoomComp();
-
-      monster_infighting = 1;           // killough 7/19/98
-
-      monster_backing = 0;              // killough 9/8/98
-
-      monster_avoid_hazards = 0;        // killough 9/9/98
-
-      monster_friction = 0;             // killough 10/98
-
-      help_friends = 0;                 // killough 9/9/98
-
-      classic_bfg = 0;                  // killough 7/19/98
-      beta_emulation = 0;               // killough 7/24/98
-
-      dogs = 0;                         // killough 7/19/98
-      dog_jumping = 0;                  // killough 10/98
-      monkeys = 0;
-    }
-
-  return target;
-}
-
-static void ReadOptionsJSON(json_t *root)
-{
-    monsters_remember = JS_GetIntegerValue(root, "monsters_remember");
-    variable_friction = JS_GetIntegerValue(root, "variable_friction");
-    weapon_recoil = JS_GetIntegerValue(root, "weapon_recoil");
-    allow_pushers = JS_GetIntegerValue(root, "allow_pushers");
-    player_bobbing = JS_GetIntegerValue(root, "player_bobbing");
-    respawnparm = JS_GetIntegerValue(root, "respawnparm");
-    fastparm = JS_GetIntegerValue(root, "fastparm");
-    nomonsters = JS_GetIntegerValue(root, "nomonsters");
-    demo_insurance = JS_GetIntegerValue(root, "demo_insurance");
-    rngseed = JS_GetUIntegerValue(root, "rngseed");
-    monster_infighting = JS_GetIntegerValue(root, "monster_infighting");
-    dogs = JS_GetIntegerValue(root, "dogs");
-    classic_bfg = JS_GetIntegerValue(root, "classic_bfg");
-    beta_emulation = JS_GetIntegerValue(root, "beta_emulation");
-    distfriend = JS_GetIntegerValue(root, "distfriend");
-    monster_backing = JS_GetIntegerValue(root, "monster_backing");
-    monster_avoid_hazards = JS_GetIntegerValue(root, "monster_avoid_hazards");
-    monster_friction = JS_GetIntegerValue(root, "monster_friction");
-    help_friends = JS_GetIntegerValue(root, "help_friends");
-    dog_jumping = JS_GetIntegerValue(root, "dog_jumping");
-    monkeys = JS_GetIntegerValue(root, "monkeys");
-
-    comp[comp_telefrag] = JS_GetIntegerValue(root, "comp_telefrag");
-    comp[comp_dropoff] = JS_GetIntegerValue(root, "comp_dropoff");
-    comp[comp_vile] = JS_GetIntegerValue(root, "comp_vile");
-    comp[comp_pain] = JS_GetIntegerValue(root, "comp_pain");
-    comp[comp_skull] = JS_GetIntegerValue(root, "comp_skull");
-    comp[comp_blazing] = JS_GetIntegerValue(root, "comp_blazing");
-    comp[comp_doorlight] = JS_GetIntegerValue(root, "comp_doorlight");
-    comp[comp_model] = JS_GetIntegerValue(root, "comp_model");
-    comp[comp_god] = JS_GetIntegerValue(root, "comp_god");
-    comp[comp_falloff] = JS_GetIntegerValue(root, "comp_falloff");
-    comp[comp_floors] = JS_GetIntegerValue(root, "comp_floors");
-    comp[comp_skymap] = JS_GetIntegerValue(root, "comp_skymap");
-    comp[comp_pursuit] = JS_GetIntegerValue(root, "comp_pursuit");
-    comp[comp_doorstuck] = JS_GetIntegerValue(root, "comp_doorstuck");
-    comp[comp_staylift] = JS_GetIntegerValue(root, "comp_staylift");
-    comp[comp_zombie] = JS_GetIntegerValue(root, "comp_zombie");
-    comp[comp_stairs] = JS_GetIntegerValue(root, "comp_stairs");
-    comp[comp_infcheat] = JS_GetIntegerValue(root, "comp_infcheat");
-    comp[comp_zerotags] = JS_GetIntegerValue(root, "comp_zerotags");
-    comp[comp_respawn] = JS_GetIntegerValue(root, "comp_respawn");
-    comp[comp_soul] = JS_GetIntegerValue(root, "comp_soul");
-    comp[comp_ledgeblock] = JS_GetIntegerValue(root, "comp_ledgeblock");
-    comp[comp_friendlyspawn] = JS_GetIntegerValue(root, "comp_friendlyspawn");
-    comp[comp_voodooscroller] = JS_GetIntegerValue(root, "comp_voodooscroller");
-    comp[comp_reservedlineflag] = JS_GetIntegerValue(root, "comp_reservedlineflag");
-}
-
-void G_BeginRecording(void)
-{
-  int i;
-
-  demo_p = demobuffer;
-
-  if (demo_version >= DV_MBF)
-  {
-  *demo_p++ = demo_version;
-
-  // signature
-  *demo_p++ = 0x1d;
-  *demo_p++ = 'M';
-  *demo_p++ = 'B';
-  *demo_p++ = 'F';
-  *demo_p++ = 0xe6;
-  *demo_p++ = '\0';
-
-  if (!mbf21)
-  {
-  // killough 2/22/98: save compatibility flag in new demos
-  *demo_p++ = compatibility;       // killough 2/22/98
-  }
-
-  *demo_p++ = gameskill;
-  *demo_p++ = gameepisode;
-  *demo_p++ = gamemap;
-  *demo_p++ = deathmatch;
-  *demo_p++ = consoleplayer;
-
-  demo_p = G_WriteOptions(demo_p); // killough 3/1/98: Save game options
-
-  for (i=0 ; i<MAXPLAYERS ; i++)
-    *demo_p++ = playeringame[i];
-
-  // killough 2/28/98:
-  // We always store at least MIN_MAXPLAYERS bytes in demo, to
-  // support enhancements later w/o losing demo compatibility
-
-  for (; i<MIN_MAXPLAYERS; i++)
-    *demo_p++ = 0;
-  }
-  else if (demo_version == DV_BOOM)
-  {
-    *demo_p++ = demo_version;
-
-    // signature
-    *demo_p++ = 0x1d;
-    *demo_p++ = 'B';
-    *demo_p++ = 'o';
-    *demo_p++ = 'o';
-    *demo_p++ = 'm';
-    *demo_p++ = 0xe6;
-
-    /* CPhipps - save compatibility level in demos */
-    *demo_p++ = 0;
-
-    *demo_p++ = gameskill;
-    *demo_p++ = gameepisode;
-    *demo_p++ = gamemap;
-    *demo_p++ = deathmatch;
-    *demo_p++ = consoleplayer;
-
-    demo_p = G_WriteOptions(demo_p); // killough 3/1/98: Save game options
-
-    for (i=0 ; i<MAXPLAYERS ; i++)
-      *demo_p++ = playeringame[i];
-
-    // killough 2/28/98:
-    // We always store at least MIN_MAXPLAYERS bytes in demo, to
-    // support enhancements later w/o losing demo compatibility
-
-    for (; i<MIN_MAXPLAYERS; i++)
-      *demo_p++ = 0;
-  }
-  else if (demo_version == DV_VANILLA)
-  {
-    if (longtics)
-    {
-      *demo_p++ = DV_LONGTIC;
-    }
-    else
-    {
-      *demo_p++ = demo_version;
-    }
-    *demo_p++ = gameskill;
-    *demo_p++ = gameepisode;
-    *demo_p++ = gamemap;
-    *demo_p++ = deathmatch;
-    *demo_p++ = respawnparm;
-    *demo_p++ = fastparm;
-    *demo_p++ = nomonsters;
-    *demo_p++ = consoleplayer;
-    for (i=0; i<4; i++)  // intentionally hard-coded 4 -- killough
-      *demo_p++ = playeringame[i];
-  }
-
-  displaymsg("Demo Recording: %s", M_BaseName(demoname));
-}
-
-//
-// G_PlayDemo
-//
-
-void D_CheckNetPlaybackSkip(void);
-
-void G_DeferedPlayDemo(const char* name)
-{
-  defdemoname = name;
-  gameaction = ga_playdemo;
-
-  D_CheckNetPlaybackSkip();
-
-  // [FG] fast-forward demo to the desired map
-  if (playback_warp >= 0 || playback_skiptics)
-  {
-    G_EnableWarp(true);
-  }
-}
-
-#define DEMO_FOOTER_SEPARATOR "\n"
-#define NUM_DEMO_FOOTER_LUMPS 4
-
-static size_t WriteCmdLineLump(MEMFILE *stream)
-{
-  int i;
-  char *tmp;
-  boolean has_files = false;
-
-  long pos = mem_ftell(stream);
-
-  tmp = M_StringJoin("-iwad \"", M_BaseName(wadfiles[0]), "\"");
-  mem_fputs(tmp, stream);
-  free(tmp);
-
-  for (i = 1; i < array_size(wadfiles); i++)
-  {
-    const char *basename = M_BaseName(wadfiles[i]);
-
-    if (!strcasecmp("brghtmps.lmp", basename) ||
-        !strcasecmp("woofhud.lmp", basename))
-    {
-      continue;
-    }
-
-    if (!has_files)
-    {
-      mem_fputs(" -file", stream);
-      has_files = true;
-    }
-
-    tmp = M_StringJoin(" \"", basename, "\"");
-    mem_fputs(tmp, stream);
-    free(tmp);
-  }
-
-  char **dehfiles = DEH_GetFileNames();
-  if (dehfiles)
-  {
-    mem_fputs(" -deh", stream);
-    for (i = 0; i < array_size(dehfiles); ++i)
-    {
-      tmp = M_StringJoin(" \"", M_BaseName(dehfiles[i]), "\"");
-      mem_fputs(tmp, stream);
-      free(tmp);
-    }
-  }
-
-  if (demo_compatibility)
-  {
-    if (gameversion == exe_doom_1_9)
-      mem_fputs(" -complevel 2", stream);
-    else if (gameversion == exe_ultimate)
-      mem_fputs(" -complevel 3", stream);
-    else if (gameversion == exe_final)
-      mem_fputs(" -complevel 4", stream);
-  }
-
-  if (coopspawns)
-  {
-    mem_fputs(" -coop_spawns", stream);
-  }
-
-  if (M_CheckParm("-solo-net"))
-  {
-    mem_fputs(" -solo-net", stream);
-  }
-
-  if (M_CheckParm("-chain_episodes"))
-  {
-    mem_fputs(" -chain_episodes", stream);
-  }
-
-  for (i = 0; i < EMU_TOTAL; ++i)
-  {
-     if (overflow[i].triggered)
-     {
-        mem_fputs(" -", stream);
-        mem_fputs(overflow[i].str, stream);
-     }
-  }
-
-  return mem_ftell(stream) - pos;
-}
-
-static long WriteFileInfo(const char *name, size_t size, long filepos,
-                          MEMFILE *stream)
-{
-  filelump_t fileinfo = { 0 };
-
-  fileinfo.filepos = LONG(filepos);
-  fileinfo.size = LONG(size);
-
-  if (name)
-    M_CopyLumpName(fileinfo.name, name);
-
-  mem_fwrite(&fileinfo, 1, sizeof(fileinfo), stream);
-
-  filepos += size;
-  return filepos;
-}
-
-static void G_AddDemoFooter(void)
-{
-  byte *data;
-  size_t size;
-
-  MEMFILE *stream = mem_fopen_write();
-
-  wadinfo_t header = { "PWAD" };
-  header.numlumps = LONG(NUM_DEMO_FOOTER_LUMPS);
-  mem_fwrite(&header, 1, sizeof(header), stream);
-
-  mem_fputs(PROJECT_STRING, stream);
-  mem_fputs(DEMO_FOOTER_SEPARATOR, stream);
-  size = WriteCmdLineLump(stream);
-  mem_fputs(DEMO_FOOTER_SEPARATOR, stream);
-
-  header.infotableofs = LONG(mem_ftell(stream));
-  mem_fseek(stream, 0, MEM_SEEK_SET);
-  mem_fwrite(&header, 1, sizeof(header), stream);
-  mem_fseek(stream, 0, MEM_SEEK_END);
-
-  long filepos = sizeof(wadinfo_t);
-  filepos = WriteFileInfo("PORTNAME", strlen(PROJECT_STRING), filepos, stream);
-  filepos = WriteFileInfo(NULL, strlen(DEMO_FOOTER_SEPARATOR), filepos, stream);
-  filepos = WriteFileInfo("CMDLINE", size, filepos, stream);
-  WriteFileInfo(NULL, strlen(DEMO_FOOTER_SEPARATOR), filepos, stream);
-
-  mem_get_buf(stream, (void **)&data, &size);
-
-  CheckDemoBuffer(size);
-
-  memcpy(demo_p, data, size);
-  demo_p += size;
-
-  mem_fclose(stream);
-}
-
-//===================
-//=
-//= G_CheckDemoStatus
-//=
-//= Called after a death or level completion to allow demos to be cleaned up
-//= Returns true if a new demo loop action will take place
-//===================
-
-boolean G_CheckDemoStatus(void)
-{
-  // [crispy] catch the last cmd to track joins
-  ticcmd_t* cmd = last_cmd;
-  last_cmd = NULL;
-
-  if (timingdemo)
-    {
-      int endtime = I_GetTime_RealTime();
-      // killough -- added fps information and made it work for longer demos:
-      unsigned realtics = endtime-starttime;
-      I_MessageBox("Timed %u gametics in %u realtics = %-.1f frames per second",
-                   (unsigned)gametic, realtics,
-                   realtics ? (unsigned)gametic * (double)TICRATE / realtics : 0);
-      I_SafeExit(0);
-    }
-
-  if (demoplayback)
-    {
-      if (demorecording)
-      {
-        if (netgame)
-          CheckPlayersInNetGame();
-
-        demoplayback = false;
-
-        // clear progress demo bar
-        ST_Start();
-
-        // [crispy] record demo join
-        if (cmd != NULL)
-        {
-          cmd->buttons |= BT_JOIN;
-        }
-
-        displaymsg("Demo Recording: %s", M_BaseName(demoname));
-
-        return true;
-      }
-
-      if (singledemo)
-        I_SafeExit(0);  // killough
-
-      // [FG] ignore empty demo lumps
-      if (demobuffer)
-      {
-        Z_ChangeTag(demobuffer, PU_CACHE);
-      }
-
-      G_ReloadDefaults(false); // killough 3/1/98
-      netgame = false;       // killough 3/29/98
-      solonet = false;
-      deathmatch = false;
-      D_AdvanceDemo();
-      G_ResetRewind(true);
-      return true;
-    }
-
-  if (demorecording)
-    {
-      demorecording = false;
-
-      if (!demo_p)
-        return false;
-
-      *demo_p++ = DEMOMARKER;
-
-      G_AddDemoFooter();
-
-      if (!M_WriteFile(demoname, demobuffer, demo_p - demobuffer))
-	I_Error("Error recording demo %s", demoname); // killough 11/98
-
-      Z_Free(demobuffer);
-      demobuffer = NULL;  // killough
-      I_Printf(VB_ALWAYS, "Demo %s recorded", demoname);
-      // [crispy] if a new game is started during demo recording, start a new demo
-      if (gameaction != ga_newgame && gameaction != ga_reloadlevel)
-      {
-        I_SafeExit(0);
-      }
-      return false;  // killough
-    }
-
-  return false;
-}
-
-void G_CheckDemoRecordingStatus(void)
-{
-    if (demorecording)
-    {
-        G_CheckDemoStatus();
-    }
-}
-
 void G_BindGameInputVariables(void)
 {
   BIND_BOOL(autorun, true, "Always run");
   BIND_BOOL(dclick_use, true, "Double-click acts as use-button");
   BIND_BOOL(novert, true, "Disable vertical mouse movement");
-  BIND_BOOL(freelook, false, "Free look");
+  BIND_BOOL_STRICT(freelook, false, false, "Free look");
   M_BindBool("direct_vertical_aiming", &default_direct_vertical_aiming,
              &direct_vertical_aiming, false, wad_no, "Direct vertical aiming");
 }
@@ -5352,7 +3502,7 @@ void G_BindEnemVariables(void)
 {
   M_BindNum("player_helpers", &default_dogs, &dogs, 0, 0, 3, wad_yes,
             "Number of helper dogs to spawn at map start");
-  BIND_BOOL(ghost_monsters, true,
+  BIND_BOOL_STRICT(ghost_monsters, true, false,
             "Make ghost monsters (resurrected pools of gore) translucent");
 
   M_BindBool("monsters_remember", &default_monsters_remember, &monsters_remember,
@@ -5380,70 +3530,15 @@ void G_BindEnemVariables(void)
              true, wad_yes, "Dogs are able to jump down from high ledges");
 }
 
-void G_BindCompVariables(void)
-{
-  BIND_NUM(default_complevel, CL_MBF21, CL_VANILLA, CL_MBF21,
-    "Default compatibility level (0 = Vanilla; 1 = Boom; 2 = MBF; 3 = MBF21)");
-  BIND_BOOL(autostrafe50, false, "Automatic strafe50 (SR50)");
-  BIND_BOOL(hangsolid, false, "Enable walking under solid hanging bodies");
-  BIND_NUM(overunder, OVERUNDER_OFF, OVERUNDER_OFF, OVERUNDER_ALL,
-    "Move over/under monsters (0 = Off; 1 = Player only; 2 = Player and Monsters)");
-  BIND_BOOL(blockmapfix, false, "Fix blockmap bug (improves hit detection)");
-  BIND_BOOL(checksight12, false, "Fast blockmap-based line-of-sight calculation");
-
-#define BIND_COMP(id, v, help) \
-  M_BindNum(#id, &default_comp[(id)], &comp[(id)], (v), 0, 1, wad_yes, help)
-
-  // Boom & MBF
-  BIND_COMP(comp_zombie,    1, "Dead players can trigger linedef actions");
-  BIND_COMP(comp_infcheat,  0, "Powerup cheats don't last forever");
-  BIND_COMP(comp_stairs,    0, "Build stairs exactly the same way that Doom does");
-  BIND_COMP(comp_telefrag,  0, "Monsters can only telefrag on MAP30");
-  BIND_COMP(comp_dropoff,   0, "Some objects never move over tall ledges");
-  BIND_COMP(comp_falloff,   0, "Objects don't fall off ledges under their own weight");
-  BIND_COMP(comp_staylift,  0, "Monsters randomly walk off of moving lifts");
-  BIND_COMP(comp_doorstuck, 0, "Monsters get stuck in door tracks");
-  BIND_COMP(comp_pursuit,   1, "Monsters can infight immediately when alerted");
-  BIND_COMP(comp_vile,      0, "Arch-viles can create ghost monsters");
-  BIND_COMP(comp_pain,      0, "Pain elementals are limited to 20 lost souls");
-  BIND_COMP(comp_skull,     0, "Lost souls can spawn past impassable lines");
-  BIND_COMP(comp_blazing,   0, "Incorrect sound behavior for blazing doors");
-  BIND_COMP(comp_doorlight, 0, "Door lighting changes are immediate");
-  BIND_COMP(comp_god,       0, "God mode isn't absolute");
-  BIND_COMP(comp_skymap,    0, "Don't apply invulnerability palette to skies");
-  BIND_COMP(comp_floors,    0, "Use exactly Doom's floor motion behavior");
-  BIND_COMP(comp_model,     0, "Use exactly Doom's linedef trigger model");
-  BIND_COMP(comp_zerotags,  0, "Linedef actions work on sectors with tag 0");
-
-  // MBF21
-  BIND_COMP(comp_soul,      0, "Lost souls bounce on floors and ceilings");
-  BIND_COMP(comp_respawn,   0, "Monsters not spawned at level start respawn at map origin");
-  BIND_COMP(comp_ledgeblock, 1, "Ledges block monsters");
-  BIND_COMP(comp_friendlyspawn, 1, "Things spawned by A_Spawn inherit friendliness of spawner");
-  BIND_COMP(comp_voodooscroller, 0, "Voodoo dolls on slow scrollers move too slowly");
-  BIND_COMP(comp_reservedlineflag, 1, "ML_RESERVED clears extended flags");
-  BIND_COMP(comp_thingsectorlight, 0, "Sprites are lit according to the average of transferred light levels");
-#undef BIND_COMP
-
-#define BIND_EMU(id, v, help) \
-  M_BindBool(#id, &overflow[(id)].enabled, NULL, (v), wad_no, help)
-
-  BIND_EMU(emu_spechits, true, "Emulate SPECHITS overflow");
-  BIND_EMU(emu_reject, true, "Emulate REJECT overflow");
-  BIND_EMU(emu_intercepts, true, "Emulate INTERCEPTS overflow");
-  BIND_EMU(emu_missedbackside, false, "Emulate overflow caused by two-sided lines with missing backsides");
-  BIND_EMU(emu_donut, true, "Emulate donut overflow");
-#undef BIND_EMU
-}
-
 void G_BindWeapVariables(void)
 {
   BIND_NUM(view_bobbing_pct, 4, 0, 4,
     "Player view bobbing (0 = 0%; 1 = 25%; ... 4 = 100%)");
   BIND_NUM(weapon_bobbing_pct, 4, 0, 4,
     "Player weapon bobbing (0 = 0%; 1 = 25%; ... 4 = 100%)");
-  BIND_BOOL(hide_weapon, false, "Disable rendering of weapon sprites");
-  BIND_NUM(center_weapon, 0, 0, 2, 
+  BIND_BOOL_STRICT(hide_weapon, false, false,
+    "Disable rendering of weapon sprites");
+  BIND_NUM_STRICT(center_weapon, 0, 0, 2, 0,
     "Weapon alignment while attacking (1 = Centered; 2 = Bobbing)");
   BIND_BOOL(weapon_recoilpitch, false, "Recoil pitch from weapon fire");
 
@@ -5471,8 +3566,8 @@ void G_BindWeapVariables(void)
   BIND_WEAP(9, 1, "Ninth choice for weapon (worst)");
 #undef BIND_WEAP
 
-  M_BindBool("classic_bfg", &default_classic_bfg, &classic_bfg,
-             false, wad_yes, "Use pre-beta BFG2704");
+  M_BindBoolStrict("classic_bfg", &default_classic_bfg, &classic_bfg,
+             false, wad_yes, CFG_STRICT, false, "Use pre-beta BFG2704");
 }
 
 //----------------------------------------------------------------------------

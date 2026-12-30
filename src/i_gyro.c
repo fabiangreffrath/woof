@@ -28,7 +28,7 @@
 #include <string.h>
 
 #include "i_gyro.h"
-#include "i_input.h"
+#include "doomstat.h"
 #include "i_printf.h"
 #include "g_game.h"
 #include "i_gamepad.h"

@@ -44,8 +44,8 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
 #include "i_system.h"
-#include "i_thread.h"
 #include "i_video.h"
 #include "m_fixed.h"
 #include "r_data.h"
@@ -706,8 +706,7 @@ static void DrawSkyDef(visplane_t *pl, sky_t *sky)
     //
     // killough 7/19/98: fix hack to be more realistic:
 
-    if (STRICTMODE_COMP(comp_skymap)
-        || !(dc_colormap = fixedcolormap))
+    if (compat.comp_skymap || !(dc_colormap = fixedcolormap))
     {
         dc_colormap = fullcolormap; // killough 3/20/98
     }

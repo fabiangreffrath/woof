@@ -22,6 +22,7 @@
 #include "doomstat.h"
 #include "doomtype.h"
 #include "f_wipe.h"
+#include "g_compatibility.h"
 #include "i_video.h"
 #include "m_random.h"
 #include "r_main.h"
@@ -446,7 +447,7 @@ int wipe_ScreenWipe(int x, int y, int width, int height, int ticks)
 void F_SetWipe(void)
 {
     wipegamestate = GS_NONE;
-    screen_wipe_internal = (strictmode) ? wipe_Melt : screen_wipe;
+    screen_wipe_internal = (compat.strict) ? wipe_Melt : screen_wipe;
 }
 
 //----------------------------------------------------------------------------

@@ -23,6 +23,7 @@
 #include "d_player.h"
 #include "doomdef.h"
 #include "doomstat.h"
+#include "g_compatibility.h"
 #include "g_game.h"
 #include "g_skillinfo.h"
 #include "hu_message.h"
@@ -57,8 +58,9 @@ int max_pitch_angle = 32 * ANG1, default_max_pitch_angle;
 
 void P_UpdateDirectVerticalAiming(void)
 {
-  direct_vertical_aiming = (CRITICAL(default_direct_vertical_aiming)
-                            && freelook);
+  direct_vertical_aiming =
+      (compat.allow_direct_vertical_aiming && default_direct_vertical_aiming
+       && freelook);
   max_pitch_angle = default_max_pitch_angle * ANG1;
 }
 
