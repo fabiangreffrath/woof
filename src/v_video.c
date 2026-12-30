@@ -1038,6 +1038,37 @@ void V_RestoreBuffer(void)
     linesize = video.height;
 }
 
+static void V_ScreenShot(void);
+
+static boolean screenshot_pending;
+static boolean screenshot_clean;
+
+// Screenshots are a local presentation request: they are served by D_Display
+// at the frame boundary and never touch simulation, rollback or networking.
+
+void V_RequestScreenshot(boolean clean)
+{
+    screenshot_pending = true;
+    screenshot_clean = clean;
+}
+
+boolean V_ScreenshotClean(void)
+{
+    return screenshot_pending && screenshot_clean;
+}
+
+void V_ProcessScreenshot(void)
+{
+    if (!screenshot_pending)
+    {
+        return;
+    }
+
+    screenshot_pending = false;
+    screenshot_clean = false;
+    V_ScreenShot();
+}
+
 //
 // V_ScreenShot
 //
@@ -1046,7 +1077,7 @@ void V_RestoreBuffer(void)
 //
 // killough 10/98: improved error-handling
 
-void V_ScreenShot(void)
+static void V_ScreenShot(void)
 {
     boolean success = false;
 

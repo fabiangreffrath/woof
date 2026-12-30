@@ -3360,32 +3360,6 @@ static void CheckSaveAutoSave(void)
   }
 }
 
-boolean clean_screenshot;
-
-void G_CleanScreenshot(void)
-{
-  const int old_screenblocks = screenblocks;
-  const int old_hud_crosshair = hud_crosshair;
-  const boolean old_hide_weapon = hide_weapon;
-
-  V_ResetPalette();
-
-  if (gamestate != GS_LEVEL)
-      return;
-
-  screenblocks = ST_FullscreenStatusbar();
-  hud_crosshair = 0;
-  hide_weapon = true;
-
-  R_SetViewSize(screenblocks);
-  R_ExecuteSetViewSize();
-  R_RenderPlayerView(&players[displayplayer]);
-  R_SetViewSize(screenblocks = old_screenblocks);
-
-  hud_crosshair = old_hud_crosshair;
-  hide_weapon = old_hide_weapon;
-}
-
 //
 // G_Ticker
 // Make ticcmd_ts for the players.
@@ -3430,15 +3404,6 @@ void G_Ticker(void)
 	break;
       case ga_worlddone:
 	G_DoWorldDone();
-	break;
-      case ga_screenshot:
-	if (clean_screenshot)
-	{
-	  G_CleanScreenshot();
-	  clean_screenshot = false;
-	}
-	V_ScreenShot();
-	gameaction = ga_nothing;
 	break;
       case ga_reloadlevel:
 	G_ReloadLevel();
@@ -3928,11 +3893,6 @@ void G_DoReborn(int playernum)
         }
       P_SpawnPlayer (&playerstarts[playernum]);
     }
-}
-
-void G_ScreenShot(void)
-{
-  gameaction = ga_screenshot;
 }
 
 // Commit actions requested from simulation are performed by the presentation

@@ -59,6 +59,7 @@
 #include "g_compatibility.h"
 #include "g_game.h"
 #include "g_skillinfo.h"
+#include "hu_crosshair.h"
 #include "g_umapinfo.h"
 #include "i_endoom.h"
 #include "i_exit.h"
@@ -247,6 +248,8 @@ gamestate_t wipegamestate = GS_DEMOSCREEN;
 wipefx_t screen_wipe_internal = wipe_Default;
 wipefx_t screen_wipe = wipe_None;
 
+static void CleanScreenshot(void);
+
 void D_Display(void)
 {
     static boolean viewactivestate = false;
@@ -311,6 +314,13 @@ void D_Display(void)
     if (gamestate == GS_LEVEL && gametic)
     {
         ST_Erase();
+    }
+
+    if (V_ScreenshotClean() && gamestate == GS_LEVEL && gametic)
+    {
+        CleanScreenshot();
+        oldgamestate = GS_NONE; // force background redraw
+        borderdrawcount = true;
     }
 
     RB_BeginPresentedView();
@@ -422,6 +432,8 @@ void D_Display(void)
         ST_DemoProgressBar(true);
     }
 
+    V_ProcessScreenshot();
+
     // normal update
     if (!wipe)
     {
@@ -448,6 +460,29 @@ void D_Display(void)
     } while (!done);
 
     MP_AfterStartWipe();
+}
+
+static void CleanScreenshot(void)
+{
+    const int old_screenblocks = screenblocks;
+    const int old_hud_crosshair = hud_crosshair;
+    const boolean old_hide_weapon = hide_weapon;
+
+    screenblocks = ST_FullscreenStatusbar();
+    hud_crosshair = 0;
+    hide_weapon = true;
+
+    R_SetViewSize(screenblocks);
+    R_ExecuteSetViewSize();
+    R_RenderPlayerView(&players[displayplayer]);
+    V_ProcessScreenshot();
+
+    screenblocks = old_screenblocks;
+    hud_crosshair = old_hud_crosshair;
+    hide_weapon = old_hide_weapon;
+
+    R_SetViewSize(screenblocks);
+    R_ExecuteSetViewSize();
 }
 
 //
