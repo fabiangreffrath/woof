@@ -38,6 +38,7 @@
 #include "m_config.h"
 #include "m_input.h"
 #include "m_misc.h"
+#include "mididevice.h"
 #include "mn_container.h"
 #include "mn_csmenu.h"
 #include "mn_defs.h"
@@ -51,6 +52,7 @@
 #include "r_defs.h"
 #include "r_main.h"
 #include "s_sound.h"
+#include "s_trakinfo.h"
 #include "sounds.h"
 #include "st_stuff.h"
 #include "st_widgets.h"
@@ -2012,6 +2014,16 @@ void MN_GetMidiPlayerLabel(mn_item_t *item)
     item->text = midi_player;
 }
 
+static boolean menu_reset_delay_auto;
+static int menu_reset_delay;
+
+void MN_OptionsUpdateDelayAfterReset(void)
+{
+    MIDIDevice_SetResetDelay(menu_reset_delay_auto ? -1 : menu_reset_delay);
+    MN_DisableItem(menu_reset_delay_auto, "menu_reset_delay");
+    S_RestartMusic();
+}
+
 void MN_OptionsEqualizerPreset(void)
 {
     MN_DisableItem(!I_OAL_EqualizerInitialized(), "snd_equalizer");
@@ -2022,7 +2034,7 @@ static void UpdateGainItems(void)
 #if defined (HAVE_FLUIDSYNTH)
     MN_DisableItem(auto_gain, "fl_gain");
 #endif
-    MN_DisableItem(auto_gain, "opl_gain");
+    MN_DisableItem(auto_gain, "opl_gain", "clap_gain");
 }
 
 void MN_OptionsResetAutoGain(void)
@@ -2352,6 +2364,9 @@ void MN_OptionsInit(void)
     MN_OptionsResetHudLayout();
     MN_OptionsUpdateStatsFormatItem();
     MN_UpdateBackKeyString();
+    MN_DisableItem(!trakinfo_found, "extra_music");
+    menu_reset_delay_auto = (MIDIDevice_GetResetDelay() == -1);
+    MN_DisableItem(menu_reset_delay_auto, "menu_reset_delay");
 
     MN_SetHUFontKerning();
     mn_fnt_h = MN_StringHeight("A");
@@ -2382,6 +2397,8 @@ void MN_BindOptionsVariables(void)
     BIND_NUM_MENU(fpslimit_idx, 0, 0, UL);
     BIND_NUM_MENU(fpstarget_idx, 0, 0, UL);
     BIND_NUM_MENU(window_size_idx, 0, 0, UL);
+    BIND_BOOL_MENU(menu_reset_delay_auto, true);
+    BIND_NUM_MENU(menu_reset_delay, 0, 0, 1000);
 
     BIND_BOOL(menu_pause_demos, false,
         "Pause demo loop while menu is open");

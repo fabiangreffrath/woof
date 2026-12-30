@@ -124,9 +124,9 @@ void M_BindMenuNum(const char *name, void *location, int default_val,
 
 #define BIND_NUM_MENU(name, v, a, b) M_BindMenuNum(#name, &name, (v), (a), (b))
 
-void M_BindMenuBool(const char *name, boolean *current);
+void M_BindMenuBool(const char *name, boolean *current, boolean default_val);
 
-#define BIND_BOOL_MENU(name) M_BindMenuBool(#name, &name)
+#define BIND_BOOL_MENU(name, v) M_BindMenuBool(#name, &name, (v))
 
 #define UL (-123456789) /* magic number for no min or max for parameter */
 

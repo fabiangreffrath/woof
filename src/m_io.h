@@ -25,6 +25,7 @@ int M_remove(const char *path);
 int M_rename(const char *oldname, const char *newname);
 void M_MakeDirectory(const char *dir);
 const char *M_getenv(const char *name);
+int M_setenv(const char *name, const char *value, int overwrite);
 
 #ifdef _WIN32
 char *M_ConvertWideToUtf8(const wchar_t *wstr);

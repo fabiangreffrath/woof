@@ -790,6 +790,16 @@ void MIDIDevice_HandleEvent(const midi_event_t *event)
     }
 }
 
+void MIDIDevice_SetResetDelay(int delay)
+{
+    midi_reset_delay = delay;
+}
+
+int MIDIDevice_GetResetDelay(void)
+{
+    return midi_reset_delay;
+}
+
 void MIDIDevice_BindVariables(void)
 {
     BIND_NUM(midi_reset_type, RESET_TYPE_GM, 0, RESET_NUM - 1,

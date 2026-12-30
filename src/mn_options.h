@@ -62,6 +62,7 @@ void MN_OptionsSetSoundModule(void);
 void MN_OptionsRestartMusic(void);
 void MN_OptionsEqualizerPreset(void);
 void MN_GetMidiPlayerLabel(mn_item_t *item);
+void MN_OptionsUpdateDelayAfterReset(void);
 void MN_OptionsResetAutoGain(void);
 void MN_OptionsUpdateAdvancedSoundItems(boolean toggle);
 

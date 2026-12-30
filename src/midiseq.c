@@ -63,6 +63,11 @@ static uint64_t TicksToUS(unsigned int ticks)
 
 static void UpdateTempo(const midi_event_t *event)
 {
+    if (event->data.meta.length < 3)
+    {
+        return;
+    }
+
     const byte *data = event->data.meta.data;
     us_per_beat = (data[0] << 16) | (data[1] << 8) | data[2];
 }
@@ -175,7 +180,8 @@ static void ProcessMetaEvent(const midi_event_t *event, midi_track_t *track)
 
 static void DispatchEvent(const midi_event_t *event)
 {
-    if (event->event_type < MIDI_EVENT_SYSEX)
+    if (event->event_type >= MIDI_EVENT_NOTE_OFF
+        && event->event_type <= MIDI_EVENT_PITCH_BEND)
     {
         channel_used[event->data.channel.channel] = true;
     }
@@ -386,14 +392,15 @@ static void ResetControllersVolume(void)
     midi_event_t event = {0};
 
     event.event_type = MIDI_EVENT_CONTROLLER;
-    event.data.channel.param2 = 0;
 
     for (int i = 0; i < MIDI_CHANNELS_PER_TRACK; i++)
     {
         if (channel_used[i])
         {
+            // DispatchEvent() would mark the channel as used again.
             event.data.channel.channel = i;
             event.data.channel.param1 = MIDI_CONTROLLER_RESET_ALL_CTRLS;
+            event.data.channel.param2 = 0;
             event_handler(&event);
 
             event.data.channel.param1 = MIDI_CONTROLLER_VOLUME_MSB;

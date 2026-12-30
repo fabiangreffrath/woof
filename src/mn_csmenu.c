@@ -101,12 +101,12 @@ void MN_CSMenuGetLevelLabel(mn_item_t *item)
 void MN_BindCSMenuVariables(void)
 {
     BIND_NUM_MENU(csmenu_skill, sk_medium, sk_baby, sk_nightmare);
-    BIND_BOOL_MENU(csmenu.nomonsters);
-    BIND_BOOL_MENU(csmenu.fastparm);
-    BIND_BOOL_MENU(csmenu.respawnparm);
-    BIND_BOOL_MENU(csmenu.pistolstart);
-    BIND_BOOL_MENU(csmenu.coopspawns);
-    BIND_BOOL_MENU(csmenu.doubleammo);
-    BIND_BOOL_MENU(csmenu.halfplayerdamage);
-    BIND_BOOL_MENU(csmenu.aggromonsters);
+    BIND_BOOL_MENU(csmenu.nomonsters, false);
+    BIND_BOOL_MENU(csmenu.fastparm, false);
+    BIND_BOOL_MENU(csmenu.respawnparm, false);
+    BIND_BOOL_MENU(csmenu.pistolstart, false);
+    BIND_BOOL_MENU(csmenu.coopspawns, false);
+    BIND_BOOL_MENU(csmenu.doubleammo, false);
+    BIND_BOOL_MENU(csmenu.halfplayerdamage, false);
+    BIND_BOOL_MENU(csmenu.aggromonsters, false);
 }

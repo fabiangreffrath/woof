@@ -227,3 +227,32 @@ const char *M_getenv(const char *name)
     return getenv(name);
 #endif
 }
+
+int M_setenv(const char *name, const char *value, int overwrite)
+{
+#ifdef _WIN32
+    wchar_t *wname = ConvertUtf8ToWide(name);
+
+    if (!wname)
+    {
+        return -1;
+    }
+
+    wchar_t *wvalue = ConvertUtf8ToWide(value);
+
+    if (!wvalue)
+    {
+        free(wname);
+        return -1;
+    }
+
+    boolean result = SetEnvironmentVariableW(wname, wvalue);
+
+    free(wname);
+    free(wvalue);
+
+    return result ? 0 : -1;
+#else
+    return SDL_setenv_unsafe(name, value, overwrite);
+#endif
+}

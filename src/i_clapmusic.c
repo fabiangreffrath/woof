@@ -30,6 +30,7 @@
 #include "i_system.h"
 #include "m_array.h"
 #include "m_misc.h"
+#include "m_io.h"
 #include "mididevice.h"
 #include "midifile.h"
 #include "midiseq.h"
@@ -65,8 +66,7 @@ typedef struct
 
 typedef struct
 {
-    uint8_t *data;
-    int len;
+    uint8_t *sysex_data;
     union
     {
         clap_event_midi_t midi;
@@ -90,13 +90,11 @@ typedef struct
     midi_position_t position;
     boolean event_pending;
     boolean song_finished;
-    boolean looping;
     uint64_t song_frames;
 
     ALenum format;
     ALsizei freq;
     ALsizei frame_size;
-    int channels;
 } clap_stream_t;
 
 typedef struct
@@ -109,6 +107,7 @@ typedef struct
 static clap_stream_t clap_stream = {0};
 static boolean clap_initialized = false;
 static clap_plugins_t **clap_plugins = NULL;
+static const char **clap_devices = NULL;
 
 static clap_host_t clap_host;
 
@@ -179,6 +178,24 @@ static boolean ValidPlugin(const clap_plugin_descriptor_t *desc)
     return (has_instrument && has_synthesizer && has_stereo);
 }
 
+static boolean AddClapPlugin(const char *path, const char *name,
+                             uint32_t plugin_index)
+{
+    clap_plugins_t *plugin = malloc(sizeof(clap_plugins_t));
+
+    if (!plugin)
+    {
+        return false;
+    }
+
+    plugin->path = M_StringDuplicate(path);
+    plugin->name = M_StringDuplicate(name);
+    plugin->index = plugin_index;
+    array_push(clap_plugins, plugin);
+
+    return true;
+}
+
 static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
                                     uint32_t plugin_count)
 {
@@ -186,7 +203,8 @@ static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
         lib->factory->get_plugin_descriptor(lib->factory, 0);
     const char *sc55_clap_id_base = "net.johnnovak.nuked_sc55_clap";
 
-    if (strncmp(desc->id, sc55_clap_id_base, strlen(sc55_clap_id_base)))
+    if (!desc || !desc->id
+        || strncmp(desc->id, sc55_clap_id_base, strlen(sc55_clap_id_base)))
     {
         // This isn't Nuked-SC55-CLAP.
         return false;
@@ -225,17 +243,11 @@ static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
         {
             if (strcmp(desc->id, sc55_clap_ids[id_index]) == 0)
             {
-                clap_plugins_t *plugin = malloc(sizeof(clap_plugins_t));
-
-                if (!plugin)
+                if (!AddClapPlugin(path, sc55_short_names[id_index],
+                                   plugin_index))
                 {
                     return true;
                 }
-
-                plugin->path = M_StringDuplicate(path);
-                plugin->name = M_StringDuplicate(sc55_short_names[id_index]);
-                plugin->index = plugin_index;
-                array_push(clap_plugins, plugin);
                 break;
             }
         }
@@ -244,17 +256,10 @@ static boolean FindNukedSC55Plugins(clap_library_t *lib, const char *path,
         // anyway and use the default plugin name.
         if (id_index == arrlen(sc55_clap_ids))
         {
-            clap_plugins_t *plugin = malloc(sizeof(clap_plugins_t));
-
-            if (!plugin)
+            if (!AddClapPlugin(path, desc->name, plugin_index))
             {
                 return true;
             }
-
-            plugin->path = M_StringDuplicate(path);
-            plugin->name = M_StringDuplicate(desc->name);
-            plugin->index = plugin_index;
-            array_push(clap_plugins, plugin);
         }
     }
 
@@ -298,17 +303,10 @@ static void FindLibraryPlugins(const char *path)
             continue;
         }
 
-        clap_plugins_t *plugin = malloc(sizeof(clap_plugins_t));
-
-        if (!plugin)
+        if (!AddClapPlugin(path, desc->name, plugin_index))
         {
             break;
         }
-
-        plugin->path = M_StringDuplicate(path);
-        plugin->name = M_StringDuplicate(desc->name);
-        plugin->index = plugin_index;
-        array_push(clap_plugins, plugin);
     }
 
     UnloadClapLibrary(lib);
@@ -335,6 +333,22 @@ static void ScanPluginsDir(const char *dir)
     }
 
     I_EndGlob(glob);
+}
+
+static char *env_paths = NULL;
+
+static void BuildEnv(const char *path)
+{
+    if (env_paths == NULL)
+    {
+        env_paths = M_StringJoin(path, DIR_SEPARATOR_S, "roms");
+    }
+    else
+    {
+        char *tmp = env_paths;
+        env_paths = M_StringJoin(tmp, PATH_SEPARATOR_S, path, DIR_SEPARATOR_S, "roms");
+        free(tmp);
+    }
 }
 
 static void GetClapPlugins(void)
@@ -371,15 +385,18 @@ static void GetClapPlugins(void)
         {
             char *dir = M_StringJoin(d.func(), DIR_SEPARATOR_S, d.dir);
             ScanPluginsDir(dir);
+            BuildEnv(dir);
             free(dir);
         }
         else if (d.dir)
         {
             ScanPluginsDir(d.dir);
+            BuildEnv(d.dir);
         }
         else if (d.func)
         {
             ScanPluginsDir(d.func());
+            BuildEnv(d.func());
         }
     }
 }
@@ -490,11 +507,52 @@ static boolean ValidateNotePorts(const clap_plugin_t *plugin)
     return true;
 }
 
+static uint32_t ClapInputEventsSize(const struct clap_input_events *list)
+{
+    clap_event_list_t *evlist = (clap_event_list_t *)list->ctx;
+    return evlist->count;
+}
+
+static const clap_event_header_t *
+ClapInputEventsGet(const struct clap_input_events *list, uint32_t index)
+{
+    clap_event_list_t *evlist = (clap_event_list_t *)list->ctx;
+    if (index >= (uint32_t)evlist->count)
+    {
+        return NULL;
+    }
+
+    clap_midi_event_t *ev = &evlist->events[index];
+
+    if (ev->sysex_data)
+    {
+        return (const clap_event_header_t *)&ev->event.sysex;
+    }
+
+    return (const clap_event_header_t *)&ev->event.midi;
+}
+
+static bool ClapOutputEventsTryPush(const struct clap_output_events *list,
+                                    const clap_event_header_t *event)
+{
+    (void)list;
+    (void)event;
+    return false;
+}
+
+static clap_input_events_t clap_input_events = {
+    .ctx = NULL,
+    .size = ClapInputEventsSize,
+    .get = ClapInputEventsGet
+};
+
+static clap_output_events_t clap_output_events = {
+    .ctx = NULL,
+    .try_push = ClapOutputEventsTryPush
+};
+
 static boolean ValidateAudioPorts(const clap_plugin_t *plugin,
-                                  uint32_t *input_channel_counts,
-                                  uint32_t *input_port_count,
-                                  uint32_t *output_channel_counts,
-                                  uint32_t *output_port_count)
+                                  uint32_t *input_channel_count)
 {
     const clap_plugin_audio_ports_t *audio_ports =
         plugin->get_extension(plugin, CLAP_EXT_AUDIO_PORTS);
@@ -507,49 +565,43 @@ static boolean ValidateAudioPorts(const clap_plugin_t *plugin,
     }
 
     uint32_t num_in_ports = audio_ports->count(plugin, true);
-    *input_port_count = num_in_ports;
+    *input_channel_count = 0;
 
-    for (uint32_t i = 0; i < num_in_ports; ++i)
-    {
-        clap_audio_port_info_t port = {0};
-        if (!audio_ports->get(plugin, i, true, &port)
-            || port.channel_count == 0)
-        {
-            I_Printf(VB_DEBUG, "CLAP: Invalid audio input port %u", i);
-            return false;
-        }
-        input_channel_counts[i] = port.channel_count;
-    }
-
-    uint32_t num_out_ports = audio_ports->count(plugin, false);
-    if (num_out_ports == 0)
+    if (num_in_ports > 1)
     {
         I_Printf(VB_DEBUG,
-                 "CLAP: Plugins must have at least one audio output port");
+                 "CLAP: Plugins with more than one audio input port are not "
+                 "supported");
         return false;
     }
-    *output_port_count = num_out_ports;
 
-    for (uint32_t i = 0; i < num_out_ports; ++i)
+    if (num_in_ports == 1)
     {
         clap_audio_port_info_t port = {0};
-        if (!audio_ports->get(plugin, i, false, &port)
-            || port.channel_count == 0)
+        if (!audio_ports->get(plugin, 0, true, &port)
+            || port.channel_count == 0 || port.channel_count > 2)
         {
-            I_Printf(VB_DEBUG, "CLAP: Invalid audio output port %u", i);
+            I_Printf(VB_DEBUG, "CLAP: Invalid audio input port 0");
             return false;
         }
+        *input_channel_count = port.channel_count;
+    }
 
-        if (i == 0
-            && !(port.channel_count == 2 && port.port_type
-                 && strcmp(port.port_type, CLAP_PORT_STEREO) == 0))
-        {
-            I_Printf(VB_DEBUG, "CLAP: The first audio output port must be "
-                               "stereo with two channels");
-            return false;
-        }
+    if (audio_ports->count(plugin, false) != 1)
+    {
+        I_Printf(VB_DEBUG,
+                 "CLAP: Plugins must have exactly one audio output port");
+        return false;
+    }
 
-        output_channel_counts[i] = port.channel_count;
+    clap_audio_port_info_t port = {0};
+    if (!audio_ports->get(plugin, 0, false, &port)
+        || port.channel_count != 2 || !port.port_type
+        || strcmp(port.port_type, CLAP_PORT_STEREO) != 0)
+    {
+        I_Printf(VB_DEBUG, "CLAP: The audio output port must be stereo with "
+                           "two channels");
+        return false;
     }
 
     return true;
@@ -586,12 +638,9 @@ static clap_plugin_instance_t *CreatePluginInstance(clap_library_t *lib,
         return NULL;
     }
 
-    uint32_t input_channel_counts[16];
-    uint32_t output_channel_counts[16];
-    uint32_t input_port_count, output_port_count;
+    uint32_t input_channel_count;
 
-    if (!ValidateAudioPorts(plugin, input_channel_counts, &input_port_count,
-                              output_channel_counts, &output_port_count))
+    if (!ValidateAudioPorts(plugin, &input_channel_count))
     {
         plugin->destroy(plugin);
         return NULL;
@@ -607,35 +656,29 @@ static clap_plugin_instance_t *CreatePluginInstance(clap_library_t *lib,
     instance->plugin = plugin;
     instance->library = lib;
 
-    for (uint32_t i = 0; i < input_port_count; ++i)
+    for (uint32_t i = 0; i < input_channel_count; ++i)
     {
-        instance->audio_in_data[i][0] = 0.0f;
         instance->audio_in_channels[i] = instance->audio_in_data[i];
     }
     instance->audio_in.data32 = instance->audio_in_channels;
-    instance->audio_in.channel_count = 0;
-    for (uint32_t i = 0; i < input_port_count; ++i)
-    {
-        instance->audio_in.channel_count += input_channel_counts[i];
-    }
+    instance->audio_in.channel_count = input_channel_count;
 
-    for (uint32_t i = 0; i < output_port_count; ++i)
+    for (uint32_t i = 0; i < 2; ++i)
     {
-        instance->audio_out_data[i][0] = 0.0f;
         instance->audio_out_channels[i] = instance->audio_out_data[i];
     }
     instance->audio_out.data32 = instance->audio_out_channels;
-    instance->audio_out.channel_count = 0;
-    for (uint32_t i = 0; i < output_port_count; ++i)
-    {
-        instance->audio_out.channel_count += output_channel_counts[i];
-    }
+    instance->audio_out.channel_count = 2;
 
+    instance->process.steady_time = -1;
+    instance->process.transport = NULL;
+    instance->process.in_events = &clap_input_events;
+    instance->process.out_events = &clap_output_events;
     instance->process.audio_inputs =
-        instance->audio_in.channel_count > 0 ? &instance->audio_in : NULL;
-    instance->process.audio_inputs_count = input_port_count;
+        input_channel_count > 0 ? &instance->audio_in : NULL;
+    instance->process.audio_inputs_count = input_channel_count > 0 ? 1 : 0;
     instance->process.audio_outputs = &instance->audio_out;
-    instance->process.audio_outputs_count = output_port_count;
+    instance->process.audio_outputs_count = 1;
 
     I_Printf(VB_INFO, "CLAP: Plugin '%s' loaded", plugin_id);
 
@@ -665,18 +708,12 @@ static void DestroyPluginInstance(clap_plugin_instance_t *instance)
     free(instance);
 }
 
-static void ClapEventListInit(clap_event_list_t *list)
-{
-    list->events = NULL;
-    list->count = 0;
-    list->capacity = 0;
-}
-
 static void ClapEventListClear(clap_event_list_t *list)
 {
     for (int i = 0; i < list->count; ++i)
     {
-        free(list->events[i].data);
+        free(list->events[i].sysex_data);
+        list->events[i].sysex_data = NULL;
     }
     list->count = 0;
 }
@@ -700,23 +737,24 @@ static void ClapEventListAddMsg(clap_event_list_t *list,
     }
 
     clap_midi_event_t *ev = &list->events[list->count];
-    ev->data = malloc(len);
-    if (!ev->data)
-    {
-        return;
-    }
-    memcpy(ev->data, msg, len);
-    ev->len = len;
+    ev->sysex_data = NULL;
 
-    if (msg[0] == 0xF0)
+    if (msg[0] == MIDI_EVENT_SYSEX)
     {
+        ev->sysex_data = malloc(len);
+        if (!ev->sysex_data)
+        {
+            return;
+        }
+        memcpy(ev->sysex_data, msg, len);
+
         clap_event_midi_sysex_t *sev = &ev->event.sysex;
         memset(sev, 0, sizeof(*sev));
         sev->header.size = sizeof(*sev);
         sev->header.time = sample_offset;
         sev->header.space_id = CLAP_CORE_EVENT_SPACE_ID;
         sev->header.type = CLAP_EVENT_MIDI_SYSEX;
-        sev->buffer = ev->data;
+        sev->buffer = ev->sysex_data;
         sev->size = len;
     }
     else
@@ -729,7 +767,7 @@ static void ClapEventListAddMsg(clap_event_list_t *list,
         mev->header.type = CLAP_EVENT_MIDI;
         for (int i = 0; i < len && i < 3; ++i)
         {
-            mev->data[i] = ev->data[i];
+            mev->data[i] = msg[i];
         }
     }
 
@@ -740,57 +778,13 @@ static void ClapEventListFree(clap_event_list_t *list)
 {
     for (int i = 0; i < list->count; ++i)
     {
-        free(list->events[i].data);
+        free(list->events[i].sysex_data);
     }
     free(list->events);
     list->events = NULL;
     list->count = 0;
     list->capacity = 0;
 }
-
-static uint32_t ClapInputEventsSize(const struct clap_input_events *list)
-{
-    clap_event_list_t *evlist = (clap_event_list_t *)list->ctx;
-    return evlist->count;
-}
-
-static const clap_event_header_t *
-ClapInputEventsGet(const struct clap_input_events *list, uint32_t index)
-{
-    clap_event_list_t *evlist = (clap_event_list_t *)list->ctx;
-    if (index >= (uint32_t)evlist->count)
-    {
-        return NULL;
-    }
-
-    clap_midi_event_t *ev = &evlist->events[index];
-
-    if (ev->data[0] == 0xF0)
-    {
-        return (const clap_event_header_t *)&ev->event.sysex;
-    }
-
-    return (const clap_event_header_t *)&ev->event.midi;
-}
-
-static bool ClapOutputEventsTryPush(const struct clap_output_events *list,
-                                    const clap_event_header_t *event)
-{
-    (void)list;
-    (void)event;
-    return false;
-}
-
-static clap_input_events_t clap_input_events = {
-    .ctx = NULL,
-    .size = ClapInputEventsSize,
-    .get = ClapInputEventsGet
-};
-
-static clap_output_events_t clap_output_events = {
-    .ctx = NULL,
-    .try_push = ClapOutputEventsTryPush
-};
 
 static void ClapStreamProcess(int frames, float *output_buffer)
 {
@@ -799,33 +793,19 @@ static void ClapStreamProcess(int frames, float *output_buffer)
         return;
     }
 
-    static float temp_left[CLAP_BUFFER_SAMPLES];
-    static float temp_right[CLAP_BUFFER_SAMPLES];
-    float *temp_channels[2] = {temp_left, temp_right};
-
     clap_stream.plugin->process.frames_count = frames;
-    clap_stream.plugin->process.steady_time = -1;
-    clap_stream.plugin->process.transport = NULL;
-    clap_stream.plugin->process.in_events = &clap_input_events;
-    clap_stream.plugin->process.out_events = &clap_output_events;
-    clap_input_events.ctx = &clap_stream.event_list;
-    clap_output_events.ctx = &clap_stream.event_list;
-
-    clap_stream.plugin->audio_out.data32 = temp_channels;
-    clap_stream.plugin->audio_out.channel_count = 2;
-    clap_stream.plugin->audio_out.constant_mask = 0;
-    clap_stream.plugin->process.audio_outputs = &clap_stream.plugin->audio_out;
-    clap_stream.plugin->process.audio_outputs_count = 1;
 
     clap_stream.plugin->plugin->process(clap_stream.plugin->plugin,
                                         &clap_stream.plugin->process);
 
     if (output_buffer)
     {
+        const float *left = clap_stream.plugin->audio_out_data[0];
+        const float *right = clap_stream.plugin->audio_out_data[1];
         for (int i = 0; i < frames; ++i)
         {
-            *output_buffer++ = temp_left[i];
-            *output_buffer++ = temp_right[i];
+            *output_buffer++ = left[i];
+            *output_buffer++ = right[i];
         }
     }
 
@@ -842,7 +822,9 @@ static boolean I_CLAP_InitStream(int device)
 
     GetClapPlugins();
 
-    if (device >= array_size(clap_plugins))
+    M_setenv("SOUNDCANVAS_ROM_PATH", env_paths, false);
+
+    if (device < 0 || device >= array_size(clap_plugins))
     {
         I_Printf(VB_ERROR, "CLAP: Invalid plugin device index %d", device);
         return false;
@@ -880,7 +862,8 @@ static boolean I_CLAP_InitStream(int device)
     }
 
     clap_stream.library = lib;
-    ClapEventListInit(&clap_stream.event_list);
+    clap_input_events.ctx = &clap_stream.event_list;
+    clap_output_events.ctx = &clap_stream.event_list;
     clap_initialized = true;
 
     return true;
@@ -931,27 +914,12 @@ static void I_CLAP_ShutdownStream(void)
 
     ClapEventListFree(&clap_stream.event_list);
 
-    // Free the plugin list
-    for (int i = 0; i < array_size(clap_plugins); ++i)
-    {
-        free(clap_plugins[i]->path);
-        free(clap_plugins[i]->name);
-        free(clap_plugins[i]);
-    }
-    array_free(clap_plugins);
-    clap_plugins = NULL;
-
     MIDIDevice_SetSink(NULL);
 
     clap_initialized = false;
 }
 
-static void I_CLAP_SendShortMsg(const byte *message, unsigned int length)
-{
-    ClapEventListAddMsg(&clap_stream.event_list, message, length, 0);
-}
-
-static void I_CLAP_SendLongMsg(const byte *message, unsigned int length)
+static void I_CLAP_SendMsg(const byte *message, unsigned int length)
 {
     ClapEventListAddMsg(&clap_stream.event_list, message, length, 0);
 }
@@ -994,8 +962,8 @@ static void I_CLAP_DelayMS(int ms)
 
 static const midi_output_sink_t clap_sink =
 {
-    I_CLAP_SendShortMsg,
-    I_CLAP_SendLongMsg,
+    I_CLAP_SendMsg,
+    I_CLAP_SendMsg,
     I_CLAP_DelayUS,
     I_CLAP_DelayMS,
 };
@@ -1028,7 +996,6 @@ static boolean I_CLAP_OpenStream(void *data, ALsizei size, ALenum *format,
     clap_stream.format = AL_FORMAT_STEREO_FLOAT32;
     clap_stream.freq = SND_SAMPLERATE;
     clap_stream.frame_size = 2 * sizeof(float);
-    clap_stream.channels = 2;
 
     // Activation happens here, on the main thread, and not on the audio thread.
 
@@ -1132,7 +1099,6 @@ static void I_CLAP_PlayStream(boolean looping)
         clap_stream.plugin->processing = true;
     }
 
-    clap_stream.looping = looping;
     clap_stream.event_pending = false;
     clap_stream.song_finished = false;
     ClapEventListClear(&clap_stream.event_list);
@@ -1160,11 +1126,9 @@ static void I_CLAP_PlayStream(boolean looping)
 
 static const char **I_CLAP_DeviceList(void)
 {
-    static const char **devices = NULL;
-
-    if (array_size(devices))
+    if (array_size(clap_devices))
     {
-        return devices;
+        return clap_devices;
     }
 
     GetClapPlugins();
@@ -1180,11 +1144,11 @@ static const char **I_CLAP_DeviceList(void)
                 break;
             }
         }
-        array_push(devices, M_StringJoin(path, ": ", clap_plugins[i]->name));
+        array_push(clap_devices, M_StringJoin(path, ": ", clap_plugins[i]->name));
         free(path);
     }
 
-    return devices;
+    return clap_devices;
 }
 
 static void I_CLAP_BindVariables(void)
