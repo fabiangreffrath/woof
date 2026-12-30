@@ -40,6 +40,7 @@
 #include "r_main.h"
 #include "r_voxel.h"
 #include "rb_present.h"
+#include "rb_rollback.h"
 #include "st_sbardef.h"
 #include "st_stuff.h"
 #include "v_video.h"
@@ -89,6 +90,15 @@ static boolean message_review;
 
 static void UpdateMessage(sbe_widget_t *widget)
 {
+    // A resimulation replays game time that already passed: it must not
+    // consume the remaining duration, pop a pending message or clear the
+    // lines that are currently on screen.
+
+    if (rollback_resim)
+    {
+        return;
+    }
+
     ST_ClearLines(widget);
 
     static char string[HU_MAXLINELENGTH];
@@ -144,6 +154,14 @@ static boolean announce_secret;
 
 static void UpdateAnnounceMessage(sbe_widget_t *widget)
 {
+    // A resimulation must not consume the announcement's remaining duration
+    // or pop a pending announcement.
+
+    if (rollback_resim)
+    {
+        return;
+    }
+
     ST_ClearLines(widget);
 
     static char string[HU_MAXLINELENGTH];
