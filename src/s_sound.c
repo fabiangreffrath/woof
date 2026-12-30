@@ -23,7 +23,7 @@
 #include <string.h>
 
 #include "deh_strings.h"
-#include "d_rollback.h"
+#include "rb_rollback.h"
 #include "doomdef.h"
 #include "doomstat.h"
 #include "g_umapinfo.h"
@@ -36,6 +36,7 @@
 #include "m_random.h"
 #include "p_ambient.h"
 #include "p_mobj.h"
+#include "rb_present.h"
 #include "s_musinfo.h" // [crispy] struct musinfo
 #include "s_sound.h"
 #include "s_trakinfo.h"
@@ -646,6 +647,38 @@ void S_StartSoundPreset(const mobj_t *origin, int sfx_id,
 void S_StartSoundPain(const mobj_t *origin, int sfx_id)
 {
     StartSound(origin, sfx_id, PITCH_FULL, RumbleType(origin, RUMBLE_PAIN));
+}
+
+static void StartConfirmedSound(const mobj_t *origin, int sfx_id,
+                                pitchrange_t pitch_range,
+                                rumble_type_t rumble_type)
+{
+    if (rollback_enabled
+        && RB_RecordSound(origin, sfx_id, (int)pitch_range, (int)rumble_type))
+    {
+        return;
+    }
+
+    StartSoundEx(origin, sfx_id, pitch_range, rumble_type, NULL);
+}
+
+void S_StartSoundConfirmed(const mobj_t *origin, int sfx_id)
+{
+    StartConfirmedSound(origin, sfx_id, PITCH_FULL,
+                        RumbleType(origin, RUMBLE_PLAYER));
+}
+
+void S_StartSoundPainConfirmed(const mobj_t *origin, int sfx_id)
+{
+    StartConfirmedSound(origin, sfx_id, PITCH_FULL,
+                        RumbleType(origin, RUMBLE_PAIN));
+}
+
+void S_PlayRecordedSound(const mobj_t *origin, int sfx_id, int pitch_range,
+                         int rumble_type)
+{
+    StartSoundEx(origin, sfx_id, (pitchrange_t)pitch_range,
+                 (rumble_type_t)rumble_type, NULL);
 }
 
 void S_StartSoundHitFloor(const mobj_t *origin, int sfx_id)

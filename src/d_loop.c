@@ -21,7 +21,8 @@
 #include "d_event.h"
 #include "d_loop.h"
 #include "d_net.h"
-#include "d_rollback.h"
+#include "rb_rollback.h"
+#include "rb_present.h"
 #include "d_ticcmd.h"
 #include "doomdef.h"
 #include "doomstat.h"
@@ -196,6 +197,19 @@ static void UpdatePacing(void)
         NW_Log("network: pacing %s, depth=%d, retarded by %dms",
                pace ? "on" : "off", depth, pace_slow_ms);
     }
+}
+
+// Used while the game runs in lockstep (intermission and other non-level
+// states): no prediction is needed there, so do not carry the rollback
+// pacing delay across.
+
+static void ResetRollbackPacing(void)
+{
+    pace_last_ms = I_GetTimeMS();
+    pace_slow_ms = 0;
+    pace_frac = 0;
+    pace_active = false;
+    I_SetTimeOffsetMS(0);
 }
 
 // 35 fps clock adjusted by offsetms milliseconds
@@ -416,9 +430,10 @@ void D_ReceiveTic(ticcmd_t *ticcmds, boolean *players_mask)
     if (rollback_enabled)
     {
         RB_ReceiveTic(recvtic, ticcmds, players_mask);
-        ++recvtic;
-        return;
     }
+
+    // ticdata is also filled during rollback: intermission and other
+    // non-level states run in lockstep and take the commands from there.
 
     for (i = 0; i < NW_MAXPLAYERS; ++i)
     {
@@ -1007,21 +1022,14 @@ static void TryRunTicsRollback(void)
         {
             rollback_resim = true;
 
+            // Exits are committed only once confirmed, and intermission
+            // runs in lockstep, so a rollback never crosses a transition:
+            // every resimulated tic is a level tic with a keyframe.
+
             for (int i = start_tic; i < end_tic; ++i)
             {
                 ticcmd_t cmds[NW_MAXPLAYERS];
                 boolean ingame[NW_MAXPLAYERS];
-
-                // Once the game leaves the predictable state, only
-                // resimulate tics whose inputs are known. Applying a
-                // transition on top of predicted input would make it
-                // impossible to roll back across.
-
-                if (!RB_PredictionAllowed() && !RB_TicReceived(i))
-                {
-                    RB_DiscardTics(i, end_tic);
-                    break;
-                }
 
                 RB_PrepareTic(i, &ticdata[i % BACKUPTICS].cmds[localplayer],
                               cmds, ingame);
@@ -1036,6 +1044,11 @@ static void TryRunTicsRollback(void)
             rollback_resim = false;
         }
     }
+
+    // Release confirmed presentation here as well: a pending exit must be
+    // committed even on frames that run no tic.
+
+    RB_DispatchEvents();
 
     // Decide how many tics to run.
 
@@ -1070,6 +1083,8 @@ static void TryRunTicsRollback(void)
             {
                 return;
             }
+
+            RB_DispatchEvents();
 
             counts = RB_RunLimit() - gametic / ticdup;
 
@@ -1114,10 +1129,20 @@ static void TryRunTicsRollback(void)
 
         NetUpdate(); // check for new console commands
 
+        RB_DispatchEvents();
+
         // Resolve a newly detected misprediction before running more
         // tics; the next call will roll back first.
 
         if (RB_NeedsRollback())
+        {
+            break;
+        }
+
+        // A committed exit is processed by G_Ticker of the transition tic;
+        // once that tic has left the level, intermission runs in lockstep.
+
+        if (gamestate != GS_LEVEL)
         {
             break;
         }
@@ -1138,10 +1163,18 @@ void TryRunTics(void)
     int counts;
 
     if (rollback_enabled && nw_client_connected && !drone
-        && !MP_WaitScreenActive())
+        && !MP_WaitScreenActive() && gamestate == GS_LEVEL)
     {
         TryRunTicsRollback();
         return;
+    }
+
+    // Intermission and other non-level states run in lockstep: lag there
+    // does not matter, so no prediction or rollback is used.
+
+    if (rollback_enabled && gamestate != GS_LEVEL)
+    {
+        ResetRollbackPacing();
     }
 
 // [AM] If we've uncapped the framerate and there are no tics
@@ -1163,6 +1196,11 @@ void TryRunTics(void)
     else
     {
         NetUpdate();
+    }
+
+    if (rollback_enabled)
+    {
+        RB_DispatchEvents();
     }
 
     lowtic = GetLowTic();

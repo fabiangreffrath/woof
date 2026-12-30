@@ -43,6 +43,14 @@ boolean G_MovementResponder(struct event_s *ev);
 boolean G_Responder(struct event_s *ev);
 boolean G_CheckDemoStatus(void);
 void G_CheckDemoRecordingStatus(void);
+
+// Commit actions requested by simulation (special ticcmd buttons, demo end):
+// the presentation layer calls these once the requesting tic is confirmed.
+
+void G_ConfirmedSaveGame(int slot);
+void G_ConfirmedReloadLevel(void);
+void G_ConfirmedLevelExit(boolean secret);
+void G_ConfirmedEndDemo(int demo_offset);
 void G_DeathMatchSpawnPlayer(int playernum);
 void G_InitNew(skill_t skill, int episode, int map, boolean from_savegame);
 void G_SimplifiedInitNew(int episode, int map);
@@ -64,7 +72,6 @@ void G_ExitLevel(void);
 void G_SecretExitLevel(void);
 void G_WorldDone(void);
 void G_Ticker(void);
-void G_ScreenShot(void);
 void G_ReloadDefaults(boolean keep_demover); // killough 3/1/98: loads game defaults
 char *G_AutoSaveName(void);
 char *G_SaveGameName(int, int); // killough 3/22/98: sets savegame filename

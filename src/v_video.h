@@ -172,7 +172,9 @@ void V_ShadeScreen(void);
 
 void V_ShadeRect(int x, int y, int width, int height, int opacity);
 
-void V_ScreenShot(void);
+void V_RequestScreenshot(boolean clean);
+boolean V_ScreenshotClean(void);
+void V_ProcessScreenshot(void);
 
 #endif
 

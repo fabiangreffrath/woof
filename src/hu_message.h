@@ -38,24 +38,16 @@ void HU_Message(struct player_s *target, msg_category_t category,
 
 void HU_PostMessage(const char *text);
 
+// Release a formatted message or announcement to the HUD queue. Called for
+// messages that are not tied to a simulated tic (menus, console feedback,
+// rewind) and by the presentation layer for confirmed tics.
+
+void HU_QueueMessage(const char *text);
+void HU_QueueAnnouncement(const char *text);
+
 boolean HU_AnnounceSecret(struct player_s *target, int count, int total);
 
-// Record the character a remote player typed on the given tic.
-
-void HU_ChatChar(int tic, int player, char ch);
-
-// Prepare the chat slot of a tic that is about to be simulated and start
-// collecting its messages. A tic can be resimulated, so its slot is replaced
-// rather than appended to.
-
-void HU_BeginTic(int tic);
-
-// Show the messages of the tic that just ran and release the chat of the
-// tics that can no longer change.
-
-void HU_DispatchEvents(void);
-
-// Drop every pending event. Called whenever a level is loaded.
+// Drop every pending HUD message. Called whenever a level is loaded.
 
 void HU_ResetMessages(void);
 

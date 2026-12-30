@@ -15,8 +15,8 @@
 //     Rollback netcode for multiplayer games.
 //
 
-#ifndef D_ROLLBACK_H
-#define D_ROLLBACK_H
+#ifndef RB_ROLLBACK_H
+#define RB_ROLLBACK_H
 
 #include "d_ticcmd.h"
 #include "doomtype.h"
@@ -97,12 +97,6 @@ boolean RB_NeedsRollback(void);
 // cannot be performed yet.
 
 boolean RB_BeginRollback(int *start_tic, int *end_tic);
-
-// Forget the recorded ticcmd sets for tics that were simulated before
-// a rollback but are not part of the resimulated range. Their stored
-// inputs must not be compared against confirmations later.
-
-void RB_DiscardTics(int start_tic, int end_tic);
 
 // Discard all keyrames and pending rollback state. Called whenever a
 // level is loaded or reloaded: keyfames never span level loads, and

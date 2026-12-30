@@ -37,6 +37,7 @@
 #include "p_tick.h"
 #include "r_defs.h"
 #include "r_main.h"
+#include "rb_present.h"
 #include "s_sound.h"
 #include "sounds.h"
 #include "st_widgets.h"
@@ -731,9 +732,16 @@ static void P_KillMobj(mobj_t *source, mobj_t *inflictor, mobj_t *target, method
       // [crispy] center view when dying
       target->player->centering = true;
 
-      if (target->player == &players[consoleplayer] && automapactive)
-	if (!demoplayback) // killough 11/98: don't switch out in demos, though
-	  AM_Stop();    // don't die in auto map; switch view prior to dying
+      // Leaving the automap is UI state, not simulation state: it is
+      // recorded for the tic and applied once the death is confirmed, so a
+      // predicted death does not switch the view.
+      if (target->player == &players[consoleplayer] && automapactive
+          && !demoplayback) // killough 11/98: don't switch out in demos, though
+      {
+        // don't die in auto map; switch view prior to dying
+        if (!RB_RecordAutomapStop())
+          AM_Stop();
+      }
 
       HU_Obituary(target, inflictor, source, mod);
     }

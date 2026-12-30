@@ -12,7 +12,6 @@ set(WOOF_SOURCES
     d_main.c               d_main.h
     d_net.c                d_net.h
                            d_player.h
-    d_rollback.c           d_rollback.h
                            d_think.h
                            d_ticcmd.h
                            doomdata.h
@@ -182,6 +181,8 @@ set(WOOF_SOURCES
     p_tick.c               p_tick.h
     p_udmf.c               p_udmf.h
     p_user.c               p_user.h
+    rb_present.c           rb_present.h
+    rb_rollback.c          rb_rollback.h
     r_bsp.c                r_bsp.h
     r_data.c               r_data.h
                            r_defs.h

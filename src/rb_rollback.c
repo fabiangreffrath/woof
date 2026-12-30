@@ -18,7 +18,7 @@
 #include <string.h>
 
 #include "d_event.h"
-#include "d_rollback.h"
+#include "rb_rollback.h"
 #include "doomdef.h"
 #include "doomstat.h"
 #include "hu_message.h"
@@ -29,6 +29,7 @@
 #include "nw_common.h"
 #include "nw_defs.h"
 #include "p_keyframe.h"
+#include "rb_present.h"
 
 // How many tics we are allowed to run ahead of the confirmed data.
 
@@ -58,11 +59,6 @@ static int rollback_pending = -1;
 // confirmed data.
 
 static boolean rb_stalled = false;
-
-// Whether a rollback was dropped because it targeted a committed
-// transition or a previous level. Warn once per level, not per tic.
-
-static boolean rb_warned_stale = false;
 
 static keyframe_t *keyframes[BACKUPTICS];
 
@@ -148,7 +144,6 @@ void RB_Shutdown(void)
     rollback_resim = false;
     rollback_pending = -1;
     rb_stalled = false;
-    rb_warned_stale = false;
 }
 
 void RB_Init(int consoleplayer)
@@ -290,7 +285,7 @@ void RB_ReceiveTic(int tic, ticcmd_t *ticcmds, boolean *players_mask)
 
         if (i < MAXPLAYERS && ticcmds[i].chatchar)
         {
-            HU_ChatChar(tic, i, ticcmds[i].chatchar);
+            RB_ChatChar(tic, i, ticcmds[i].chatchar);
         }
     }
 
@@ -327,7 +322,7 @@ boolean RB_TicReceived(int tic)
 boolean RB_PredictionAllowed(void)
 {
     return rollback_enabled && gamestate == GS_LEVEL
-           && gameaction == ga_nothing;
+           && gameaction == ga_nothing && !RB_PendingLevelExit();
 }
 
 boolean RB_RawCameraAllowed(void)
@@ -381,6 +376,16 @@ int RB_RunLimit(void)
     if (limit > maketic)
     {
         limit = maketic;
+    }
+
+    // A recorded exit stops the simulation after the tic that produced it
+    // until the exit is confirmed and committed.
+
+    const int exit_tic = RB_PendingLevelExitTic();
+
+    if (exit_tic >= 0 && limit > exit_tic + 1)
+    {
+        limit = exit_tic + 1;
     }
 
     return limit;
@@ -511,23 +516,15 @@ boolean RB_BeginRollback(int *start_tic, int *end_tic)
 
     rollback_pending = -1;
 
-    // A transition may already be in progress: a level tic whose
-    // confirmation arrived late still needs to be corrected, and a
-    // level keyframe resimulated up to the current tic reproduces the
-    // exit deterministically. Only targets from before the current
-    // level are stale (their keyframes are gone).
+    // Rollbacks never cross a level transition (exits and intermission
+    // are confirmed/lockstep only), so a keyframe from another level is
+    // the only stale target possible.
 
     if (target < levelstarttic)
     {
-        if (!rb_warned_stale)
-        {
-            I_Printf(VB_WARNING,
-                     "Dropped stale rollback at tic %d "
-                     "(levelstarttic %d)",
-                     target, levelstarttic);
-            rb_warned_stale = true;
-        }
-
+        I_Printf(VB_WARNING,
+                 "Dropped stale rollback at tic %d (levelstarttic %d)",
+                 target, levelstarttic);
         return false;
     }
 
@@ -544,10 +541,7 @@ boolean RB_BeginRollback(int *start_tic, int *end_tic)
     {
         const int slot = t % BACKUPTICS;
 
-        if (keyframes[slot] && keyframes[slot]->tic == t
-            && keyframes[slot]->tic >= levelstarttic
-            && keyframes[slot]->episode == gameepisode
-            && keyframes[slot]->map == gamemap)
+        if (keyframes[slot] && keyframes[slot]->tic == t)
         {
             keyframe = keyframes[slot];
             keyframe_tic = t;
@@ -604,20 +598,12 @@ boolean RB_BeginRollback(int *start_tic, int *end_tic)
         FreeSlotKeyframe(t % BACKUPTICS);
     }
 
+    // Pending presentation of the tics about to be resimulated is
+    // replaced by what the resimulation produces.
+
+    RB_OnRollbackStart(keyframe_tic);
+
     return true;
-}
-
-void RB_DiscardTics(int start_tic, int end_tic)
-{
-    // These tics were run before the rollback but will not be
-    // resimulated now (their inputs are not confirmed yet). Invalidate
-    // the recorded data so that a later confirmation does not compare
-    // against a discarded simulation.
-
-    for (int t = start_tic; t < end_tic; ++t)
-    {
-        used_tic[t % BACKUPTICS] = -1;
-    }
 }
 
 void RB_OnLevelLoad(void)
@@ -646,5 +632,4 @@ void RB_OnLevelLoad(void)
 
     rollback_pending = -1;
     rb_stalled = false;
-    rb_warned_stale = false;
 }

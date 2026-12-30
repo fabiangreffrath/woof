@@ -20,7 +20,7 @@
 #include "d_loop.h"
 #include "d_main.h"
 #include "d_player.h"
-#include "d_rollback.h"
+#include "rb_rollback.h"
 #include "d_ticcmd.h"
 #include "doomdef.h"
 #include "doomstat.h"
@@ -35,6 +35,7 @@
 #include "nw_defs.h"
 #include "p_mobj.h"
 #include "r_main.h"
+#include "rb_present.h"
 #include "tables.h"
 
 ticcmd_t *netcmds;
@@ -60,18 +61,20 @@ static void PlayerQuitGame(player_t *player)
     // [crispy] don't interpolate players who left the game
     player->mo->interp = false;
 
-    // The quit is replayed when a rollback crosses it; only the first,
-    // forward run may notify the user or touch the demo recording.
+    // The quit is replayed when a rollback crosses it. The message is
+    // recorded into the presentation slot of the tic, which the resimulated
+    // run replaces, and the demo end waits until the tic is confirmed.
 
-    if (!rollback_resim)
+    displaymsg("%s", exitmsg);
+
+    if (demorecording)
     {
-        displaymsg("%s", exitmsg);
-
-        // TODO: check if it is sensible to do this:
-
-        if (demorecording)
+        if (!rollback_enabled || !RB_RecordEndDemo())
         {
-            G_CheckDemoStatus();
+            if (!rollback_resim)
+            {
+                G_CheckDemoStatus();
+            }
         }
     }
 }
@@ -85,7 +88,7 @@ void D_RunTic(ticcmd_t *cmds, boolean *ingame)
     // Every run of a tic, forward or resimulated, starts with an empty
     // event slot: the last simulation of a tic decides what it produced.
 
-    HU_BeginTic(gametic / ticdup);
+    RB_BeginTic(gametic / ticdup);
 
     // Check for player quits.
 
@@ -106,6 +109,16 @@ void D_RunTic(ticcmd_t *cmds, boolean *ingame)
         D_DoAdvanceDemo ();
 
     G_Ticker ();
+
+    // Capture the local player's presentation state of the completed tic.
+    // A rollback overwrites the slot with the corrected state.
+
+    RB_RecordView(gametic / ticdup);
+
+    // Presentation recorded anywhere in the tic (including the palette at
+    // the end of ST_Ticker) belongs to this tic's slot until here.
+
+    RB_EndTic();
 }
 
 // Load game settings from the specified structure and

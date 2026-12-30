@@ -2201,14 +2201,13 @@ boolean M_Responder(event_t *ev)
 
     if ((devparm && ch == key_help) || M_InputActivated(input_screenshot))
     {
-        G_ScreenShot();
+        V_RequestScreenshot(false);
         // return true; // [FG] don't let toggles eat keys
     }
 
     if (M_InputActivated(input_clean_screenshot))
     {
-        clean_screenshot = true;
-        G_ScreenShot();
+        V_RequestScreenshot(true);
     }
 
     if (MN_ContainerActive())

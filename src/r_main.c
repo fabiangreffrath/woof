@@ -30,7 +30,7 @@
 #include "d_event.h"
 #include "d_loop.h"
 #include "d_player.h"
-#include "d_rollback.h"
+#include "rb_rollback.h"
 #include "doomdata.h"
 #include "doomdef.h"
 #include "doomstat.h"
@@ -1490,11 +1490,6 @@ void R_RenderPlayerView(player_t *player)
         AutoDetectHOM();
     }
 
-    // check for new console commands.
-    // [MT] kept before the parallel render starts; the NetUpdate() calls that
-    // used to sit between the render phases are gone.
-    NetUpdate();
-
     const int contexts = R_ActiveContexts();
 
     R_EnsureContextStamps(contexts);
@@ -1532,9 +1527,6 @@ void R_RenderPlayerView(player_t *player)
     }
 
     R_AggregateStats(contexts);
-
-    // Check for new console commands.
-    NetUpdate();
 }
 
 //

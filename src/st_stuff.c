@@ -53,6 +53,8 @@
 #include "p_user.h"
 #include "hu_crosshair.h"
 #include "r_data.h"
+#include "rb_present.h"
+#include "rb_rollback.h"
 #include "r_defs.h"
 #include "r_draw.h"
 #include "r_main.h"
@@ -2238,9 +2240,19 @@ boolean ST_Responder(event_t *ev)
 
 pal_change_t palette_changes = PAL_CHANGE_ON;
 
-static void DoPaletteStuff(player_t *player)
+void ST_SetPaletteLayer(int layer)
 {
     static palette_layer_t old_layer = PAL_LAYER_BASE;
+
+    if (layer != old_layer)
+    {
+        old_layer = layer;
+        I_SetPalette(PAL_GLOBAL, (palette_layer_t)layer);
+    }
+}
+
+static void DoPaletteStuff(player_t *player)
+{
     palette_layer_t layer = PAL_LAYER_BASE;
 
     int damagecount = player->damagecount;
@@ -2310,11 +2322,15 @@ static void DoPaletteStuff(player_t *player)
         layer = PAL_LAYER_BASE;
     }
 
-    if (layer != old_layer)
+    // The palette presents simulated damage and pickups: with rollback it is
+    // applied only when the tic is confirmed, so a mispredicted death does
+    // not flash it.
+    if (rollback_enabled && RB_RecordPalette(layer))
     {
-        old_layer = layer;
-        I_SetPalette(PAL_GLOBAL, layer);
+        return;
     }
+
+    ST_SetPaletteLayer(layer);
 }
 
 void ST_Ticker(void)
@@ -2322,7 +2338,7 @@ void ST_Ticker(void)
     // Release the messages and chat characters of the tics that can no
     // longer be rolled back.
 
-    HU_DispatchEvents();
+    RB_DispatchEvents();
 
     if (!sbardef)
     {

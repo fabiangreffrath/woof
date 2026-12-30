@@ -31,23 +31,22 @@
 #include "d_iwad.h"
 #include "d_main.h"
 #include "d_player.h"
-#include "d_rollback.h"
 #include "d_ticcmd.h"
 #include "deh_bex_partimes.h"
 #include "deh_main.h"
-#include "deh_strings.h"
 #include "deh_misc.h"
+#include "deh_strings.h"
 #include "doomdata.h"
 #include "doomdef.h"
 #include "doomkeys.h"
 #include "doomstat.h"
 #include "doomtype.h"
 #include "f_finale.h"
-#include "g_game.h"
-#include "g_skillinfo.h"
 #include "f_wipe.h"
+#include "g_game.h"
 #include "g_nextweapon.h"
 #include "g_rewind.h"
+#include "g_skillinfo.h"
 #include "g_umapinfo.h"
 #include "hu_chat.h"
 #include "hu_command.h"
@@ -85,9 +84,9 @@
 #include "p_inter.h"
 #include "p_keyframe.h"
 #include "p_map.h"
-#include "p_overunder.h"
 #include "p_maputl.h"
 #include "p_mobj.h"
+#include "p_overunder.h"
 #include "p_pspr.h"
 #include "p_saveg.h"
 #include "p_setup.h"
@@ -99,6 +98,8 @@
 #include "r_main.h"
 #include "r_sky.h"
 #include "r_state.h"
+#include "rb_present.h"
+#include "rb_rollback.h"
 #include "s_musinfo.h"
 #include "s_sound.h"
 #include "sounds.h"
@@ -620,7 +621,12 @@ static void AdjustWeaponSelection(int *newweapon)
 
 static boolean FilterDeathUseAction(void)
 {
-    if (players[consoleplayer].playerstate == PST_DEAD && gamestate == GS_LEVEL)
+    // The local death is simulated ahead of its confirmation; the death
+    // actions must not consume input before the death is final.
+    const boolean dead = players[consoleplayer].playerstate == PST_DEAD
+                         && (!rollback_enabled || RB_LocalDeathConfirmed());
+
+    if (dead && gamestate == GS_LEVEL)
     {
         switch (death_use_action)
         {
@@ -1660,7 +1666,19 @@ static void G_WriteDemoTiccmd(ticcmd_t* cmd)
   // rewrites the bytes of the tics it replays.
 
   if (!rollback_resim && M_InputGameActive(input_demo_quit)) // press to end demo recording
-    G_CheckDemoStatus();
+  {
+    // With rollback the recording cannot end until the tic carrying the
+    // request is confirmed; the tics written past it would be predicted.
+    if (!rollback_enabled || !RB_RecordEndDemo())
+    {
+      G_CheckDemoStatus();
+
+      if (!demorecording)
+      {
+        return;
+      }
+    }
+  }
 
   demo_p[0] = cmd->forwardmove;
   demo_p[1] = cmd->sidemove;
@@ -1685,6 +1703,9 @@ boolean secretexit;
 
 void G_ExitLevel(void)
 {
+  if (RB_RecordLevelExit(false))
+    return;
+
   secretexit = false;
   gameaction = ga_completed;
 }
@@ -1694,7 +1715,12 @@ void G_ExitLevel(void)
 
 void G_SecretExitLevel(void)
 {
-  secretexit = gamemode != commercial || haswolflevels;
+  const boolean secret = gamemode != commercial || haswolflevels;
+
+  if (RB_RecordLevelExit(secret))
+    return;
+
+  secretexit = secret;
   gameaction = ga_completed;
 }
 
@@ -3342,32 +3368,6 @@ static void CheckSaveAutoSave(void)
   }
 }
 
-boolean clean_screenshot;
-
-void G_CleanScreenshot(void)
-{
-  const int old_screenblocks = screenblocks;
-  const int old_hud_crosshair = hud_crosshair;
-  const boolean old_hide_weapon = hide_weapon;
-
-  V_ResetPalette();
-
-  if (gamestate != GS_LEVEL)
-      return;
-
-  screenblocks = ST_FullscreenStatusbar();
-  hud_crosshair = 0;
-  hide_weapon = true;
-
-  R_SetViewSize(screenblocks);
-  R_ExecuteSetViewSize();
-  R_RenderPlayerView(&players[displayplayer]);
-  R_SetViewSize(screenblocks = old_screenblocks);
-
-  hud_crosshair = old_hud_crosshair;
-  hide_weapon = old_hide_weapon;
-}
-
 //
 // G_Ticker
 // Make ticcmd_ts for the players.
@@ -3412,15 +3412,6 @@ void G_Ticker(void)
 	break;
       case ga_worlddone:
 	G_DoWorldDone();
-	break;
-      case ga_screenshot:
-	if (clean_screenshot)
-	{
-	  G_CleanScreenshot();
-	  clean_screenshot = false;
-	}
-	V_ScreenShot();
-	gameaction = ga_nothing;
 	break;
       case ga_reloadlevel:
 	G_ReloadLevel();
@@ -3511,7 +3502,7 @@ void G_Ticker(void)
 	      // carrying it can no longer be rolled back.
 
 	      if (netgame && i != consoleplayer)
-		HU_ChatChar(gametic / ticdup, i, cmd->chatchar);
+		RB_ChatChar(gametic / ticdup, i, cmd->chatchar);
 
 	      // check for turbo cheats
 	      // killough 2/14/98, 2/20/98 -- only warn in netgames and demos
@@ -3530,22 +3521,24 @@ void G_Ticker(void)
 		  // will send BACKUPTICS tics from now, and what a lockstep
 		  // peer compares against.
 		  //
-		  // The comparison, however, is only valid on the forward
-		  // (non-resim) run of a confirmed tic.
+		  // The comparison is a lockstep detector: with rollback the
+		  // samples come from predicted and resimulated states, so the
+		  // check is not reliable there. The ring is still filled (and
+		  // sent in ticcmds) for lockstep peers and Chocolate Doom
+		  // clients, which compare against our byte themselves.
 		  // The consistency ring spans a level load and the
 		  // intermission that follows it, but positions are frozen
 		  // or reset there and cannot be compared. Check only on
 		  // level tics, and only after a full ring has been
 		  // recorded in the current level.
 
-		  if (gamestate == GS_LEVEL
+		  if (!rollback_enabled
+		      && gamestate == GS_LEVEL
 		      && gametic / ticdup - levelstarttic / ticdup > BACKUPTICS
-		      && !rollback_resim
-		      && RB_TicConfirmed(gametic / ticdup)
 		      && consistancy[i][buf] != cmd->consistancy)
-		    I_Error("Desync: player %i at tic %i (got %i, expected %i, levelstarttic %i)",
+		    I_Error("Desync: player %i at tic %i (got %i, expected %i)",
 			     i, gametic / ticdup, cmd->consistancy,
-			     consistancy[i][buf], levelstarttic);
+			     consistancy[i][buf]);
 		  if (players[i].mo)
 		    consistancy[i][buf] = players[i].mo->x;
 		  else
@@ -3553,6 +3546,13 @@ void G_Ticker(void)
 		}
 	    }
 	}
+
+      // The demo bytes of the tic end here. A confirmed demo end truncates
+      // the recording to this offset, dropping the predicted tics written
+      // past the confirmed one.
+
+      if (rollback_enabled && demorecording && !demoplayback)
+        RB_RecordDemoOffset(G_DemoPointerOffset());
 
       if (demoplayback)
         ++playback_tic;
@@ -3568,10 +3568,9 @@ void G_Ticker(void)
 	    case BTS_RELOAD:
 	      if (!demoplayback) // ignore in demos
 	      {
-	        gameaction = ga_reloadlevel;
-	        if (demorecording)
+	        if (!RB_RecordReloadLevel())
 	        {
-	          quickstart_queued = true;
+	          G_ConfirmedReloadLevel();
 	        }
 	      }
 	      break;
@@ -3590,11 +3589,15 @@ void G_Ticker(void)
 	      break;
 
 	    case BTS_SAVEGAME:
-		if (!savedescription[0])
-		  strcpy(savedescription, "NET GAME");
-		savegameslot =
+	      {
+		const int slot =
 		  (players[i].cmd.buttons & BTS_SAVEMASK)>>BTS_SAVESHIFT;
-		gameaction = ga_savegame;
+
+		if (!RB_RecordSaveGame(slot))
+		{
+		  G_ConfirmedSaveGame(slot);
+		}
+	      }
 	      break;
 
 	    default:
@@ -3900,9 +3903,53 @@ void G_DoReborn(int playernum)
     }
 }
 
-void G_ScreenShot(void)
+// Commit actions requested from simulation are performed by the presentation
+// layer once the requesting tic is confirmed: a predicted tic must not
+// exit or reload the level, save a game or end the demo recording.
+
+void G_ConfirmedLevelExit(boolean secret)
 {
-  gameaction = ga_screenshot;
+    secretexit = secret;
+    gameaction = ga_completed;
+}
+
+void G_ConfirmedReloadLevel(void)
+{
+    gameaction = ga_reloadlevel;
+
+    if (demorecording)
+    {
+        quickstart_queued = true;
+    }
+}
+
+void G_ConfirmedSaveGame(int slot)
+{
+    if (!savedescription[0])
+    {
+        strcpy(savedescription, "NET GAME");
+    }
+
+    savegameslot = slot;
+    gameaction = ga_savegame;
+}
+
+void G_ConfirmedEndDemo(int demo_offset)
+{
+    if (!demorecording)
+    {
+        return;
+    }
+
+    // Drop the tics recorded after the confirmed one: their inputs may still
+    // have been predicted.
+
+    if (demo_offset >= 0)
+    {
+        G_SetDemoPointerOffset(demo_offset);
+    }
+
+    G_CheckDemoStatus();
 }
 
 //
