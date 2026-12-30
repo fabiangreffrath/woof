@@ -204,7 +204,7 @@ static boolean MN_StartsWithMapIdentifier(char *str)
 // [FG] generate a default save slot name when the user saves to an empty slot
 void MN_SetDefaultSaveName(char *name, const char *append)
 {
-    char *maplump = MapName(gameepisode, gamemap);
+    const char *maplump = G_MapName(gameepisode, gamemap);
     int maplumpnum = W_CheckNumForName(maplump);
 
     if (gamemapinfo && gamemapinfo->label

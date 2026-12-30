@@ -859,7 +859,7 @@ static boolean FileContainsMaps(const char *filename)
     {
         for (int m = 1; m < 35; ++m)
         {
-            if (CheckMapLump(MapName(1, m), filename))
+            if (CheckMapLump(G_MapName(1, m), filename))
             {
                 return true;
             }
@@ -871,7 +871,7 @@ static boolean FileContainsMaps(const char *filename)
         {
             for (int m = 1; m < 10; ++m)
             {
-                if (CheckMapLump(MapName(e, m), filename))
+                if (CheckMapLump(G_MapName(e, m), filename))
                 {
                     return true;
                 }

@@ -1722,7 +1722,7 @@ boolean M_ShortcutResponder(const event_t *ev)
             G_EnableWarp(true);
             return true;
         }
-        else if (G_GotoNextLevel(NULL, NULL))
+        else if (G_GotoNextLevel(NULL))
         {
             return true;
         }

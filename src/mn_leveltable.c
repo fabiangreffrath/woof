@@ -195,5 +195,5 @@ const char *MN_LevelTableLevelTitle(int episode, int map)
         }
     }
 
-    return MapName(episode, map);
+    return G_MapName(episode, map);
 }

@@ -19,7 +19,6 @@
 
 #include "doomstat.h"
 #include "doomtype.h"
-#include "m_misc.h"
 
 // Game Mode - identify IWAD as shareware, retail etc.
 GameMode_t gamemode = indetermined;
@@ -52,11 +51,11 @@ int comp[MBF_COMP_TOTAL], default_comp[MBF_COMP_TOTAL];    // killough 10/98
 
 // [FG] overflow emulation
 overflow_t overflow[EMU_TOTAL] = {
-  { true, false, "spechits_overflow"},
-  { true, false, "reject_overflow"},
-  { true, false, "intercepts_overflow"},
-  { true, false, "missedbackside_overflow"},
-  { true, false, "donut_overflow"}
+    {.enabled = true, .str = "spechits_overflow"      },
+    {.enabled = true, .str = "reject_overflow"        },
+    {.enabled = true, .str = "intercepts_overflow"    },
+    {.enabled = true, .str = "missedbackside_overflow"},
+    {.enabled = true, .str = "donut_overflow"         }
 };
 
 demo_version_t demo_version;        // killough 7/19/98: Boom version of demo
@@ -120,18 +119,6 @@ int center_weapon;
 
 int view_bobbing_pct;
 int weapon_bobbing_pct;
-
-char *MapName(int e, int m)
-{
-  static char name[9];
-
-  if (gamemode == commercial)
-    M_snprintf(name, sizeof(name), "MAP%02d", m);
-  else
-    M_snprintf(name, sizeof(name), "E%dM%d", e, m);
-
-  return name;
-}
 
 //----------------------------------------------------------------------------
 //

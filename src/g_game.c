@@ -50,7 +50,6 @@
 #include "g_umapinfo.h"
 #include "hu_chat.h"
 #include "hu_command.h"
-#include "hu_crosshair.h"
 #include "hu_message.h"
 #include "hu_obituary.h"
 #include "i_exit.h"
@@ -108,7 +107,6 @@
 #include "statdump.h" // [FG] StatCopy()
 #include "tables.h"
 #include "v_palette.h"
-#include "v_video.h"
 #include "w_wad.h"
 #include "wi_stuff.h"
 #include "ws_stuff.h"
@@ -1126,164 +1124,7 @@ static void G_ReloadLevel(void)
     G_BeginRecording();
 }
 
-// [FG] reload current level / go to next level
-// adapted from prboom-plus/src/e6y.c:369-449
-int G_GotoNextLevel(int *pEpi, int *pMap)
-{
-  byte doom_next[4][9] = {
-    {12, 13, 19, 15, 16, 17, 18, 21, 14},
-    {22, 23, 24, 25, 29, 27, 28, 31, 26},
-    {32, 33, 34, 35, 36, 39, 38, 41, 37},
-    {42, 49, 44, 45, 46, 47, 48, -1, 43}
-  };
-  byte doom2_next[32] = {
-     2,  3,  4,  5,  6,  7,  8,  9, 10, 11,
-    12, 13, 14, 15, 31, 17, 18, 19, 20, 21,
-    22, 23, 24, 25, 26, 27, 28, 29, 30, -1,
-    32, 16
-  };
 
-  int epsd = -1, map = -1;
-
-  if (gamemapinfo)
-  {
-    const char *next = NULL;
-
-    if (gamemapinfo->nextsecret[0])
-      next = gamemapinfo->nextsecret;
-    else if (gamemapinfo->nextmap[0])
-      next = gamemapinfo->nextmap;
-
-    if (next)
-      G_ValidateMapName(next, &epsd, &map);
-  }
-  else
-  {
-    // secret level
-    doom2_next[14] = (haswolflevels ? 31 : 16);
-
-    // shareware doom has only episode 1
-    doom_next[0][7] = (gamemode == shareware ? -1 : 21);
-
-    doom_next[2][7] = (gamemode == registered ? -1 : 41);
-
-    //doom2_next and doom_next are 0 based, unlike gameepisode and gamemap
-    epsd = gameepisode - 1;
-    map = gamemap - 1;
-
-    if (gamemode == commercial)
-    {
-      epsd = 1;
-      if (map >= 0 && map <= 31)
-        map = doom2_next[map];
-      else
-        map = gamemap + 1;
-    }
-    else
-    {
-      if (epsd >= 0 && epsd <= 3 && map >= 0 && map <= 8)
-      {
-        int next = doom_next[epsd][map];
-        epsd = next / 10;
-        map = next % 10;
-      }
-      else
-      {
-        epsd = gameepisode;
-        map = gamemap + 1;
-      }
-    }
-  }
-
-  // [FG] report next level without changing
-  if (pEpi || pMap)
-  {
-    if (pEpi)
-      *pEpi = epsd;
-    if (pMap)
-      *pMap = map;
-  }
-  else if ((gamestate == GS_LEVEL) &&
-            !deathmatch && !netgame &&
-            !demorecording && !demoplayback &&
-            !menuactive)
-  {
-    char *name = MapName(epsd, map);
-
-    if (map == -1 || W_CheckNumForName(name) == -1)
-    {
-      name = MapName(gameepisode, gamemap);
-      displaymsg("Next level not found for %s", name);
-    }
-    else
-    {
-      G_DeferedInitNew(gameskill, epsd, map);
-      return true;
-    }
-  }
-
-  return false;
-}
-
-int G_GotoPrevLevel(void)
-{
-    if (gamestate != GS_LEVEL || deathmatch || netgame || demorecording
-        || demoplayback || menuactive)
-    {
-        return false;
-    }
-
-    const int cur_epsd = gameepisode;
-    const int cur_map = gamemap;
-    struct mapentry_s *const cur_gamemapinfo = gamemapinfo;
-    int ret = false;
-
-    do
-    {
-        gamemap = cur_map;
-
-        while ((gamemap = (gamemap + 99) % 100) != cur_map)
-        {
-            int next_epsd, next_map;
-            gamemapinfo = G_LookupMapinfo(gameepisode, gamemap);
-            G_GotoNextLevel(&next_epsd, &next_map);
-
-            // do not let linear and UMAPINFO maps cross
-            if ((cur_gamemapinfo == NULL && gamemapinfo != NULL) ||
-                (cur_gamemapinfo != NULL && gamemapinfo == NULL))
-            {
-                continue;
-            }
-
-            if (next_epsd == cur_epsd && next_map == cur_map)
-            {
-                char *name = MapName(gameepisode, gamemap);
-
-                if (W_CheckNumForName(name) != -1)
-                {
-                    G_DeferedInitNew(gameskill, gameepisode, gamemap);
-                    ret = true;
-                    break;
-                }
-            }
-        }
-    } while (ret == false
-             // only check one episode in Doom 2
-             && gamemode != commercial
-             && (gameepisode = (gameepisode + 9) % 10) != cur_epsd);
-
-    gameepisode = cur_epsd;
-    gamemap = cur_map;
-    gamemapinfo = cur_gamemapinfo;
-
-    if (ret == false)
-    {
-        char *name = MapName(gameepisode, gamemap);
-        displaymsg("Previous level not found for %s", name);
-    }
-
-    return ret;
-}
 
 static boolean G_StrictModeSkipEvent(event_t *ev)
 {
@@ -1809,7 +1650,7 @@ static void G_WriteLevelStat(void)
         return;
     }
 
-    M_CopyLumpName(levelString, MapName(gameepisode, gamemap));
+    M_CopyLumpName(levelString, G_MapName(gameepisode, gamemap));
 
     FormatLevelStatTime(levelTimeString, leveltime, false);
     FormatLevelStatTime(totalTimeString, totalleveltimes + leveltime, true);
@@ -2586,7 +2427,7 @@ static uint64_t G_Signature(int sig_epi, int sig_map)
   int lump, i;
   char name[9];
 
-  M_CopyLumpName(name, MapName(sig_epi, sig_map));
+  M_CopyLumpName(name, G_MapName(sig_epi, sig_map));
 
   lump = W_CheckNumForName(name);
 
@@ -4589,7 +4430,7 @@ void G_InitNew(skill_t skill, int episode, int map, boolean from_savegame)
     episode = 1;
 
   // Disable all sanity checks if there are custom episode definitions. They do not make sense in this case.
-  if (!EpiCustom && W_CheckNumForName(MapName(episode, map)) == -1)
+  if (!EpiCustom && W_CheckNumForName(G_MapName(episode, map)) == -1)
   {
 
   if (gamemode == retail)
@@ -5475,88 +5316,6 @@ void G_CheckDemoRecordingStatus(void)
     {
         G_CheckDemoStatus();
     }
-}
-
-static boolean IsVanillaMap(int e, int m)
-{
-    if (gamemode == commercial)
-    {
-        return (e == 1 && m > 0 && m <= 32);
-    }
-    else
-    {
-        return (e > 0 && e <= 4 && m > 0 && m <= 9);
-    }
-}
-
-static inline const char * GetVanillaMapname(int episode, int map)
-{
-    return (gamemode != commercial) ? mapnames[(episode - 1) * 9 + map - 1] :
-          (gamemission == pack_tnt) ? mapnamest[map - 1] :
-         (gamemission == pack_plut) ? mapnamesp[map - 1] :
-                                      mapnames2[map - 1];
-}
-
-static inline const char * GetVanillaMapnameOverflow(int map)
-{
-    return (gamemission == doom2) ? mapnamesp[map - 33] :
-       (gamemission == pack_plut) ? mapnamest[map - 33] : "";
-}
-
-const char *G_GetLevelTitle(const mapentry_t *mapinfo, int episode, int map)
-{
-    const char *result;
-
-    if (mapinfo && mapinfo->levelname)
-    {
-        if (!(mapinfo->flags & MapInfo_LabelClear))
-        {
-            static char *string;
-            if (string)
-            {
-                free(string);
-            }
-            string = M_StringJoin(mapinfo->label ? mapinfo->label
-                                                 : mapinfo->mapname,
-                                  ": ", mapinfo->levelname);
-            result = string;
-        }
-        else
-        {
-            result = mapinfo->levelname;
-        }
-    }
-    else
-    {
-        if (IsVanillaMap(episode, map))
-        {
-            result = DEH_String(GetVanillaMapname(episode, map));
-        }
-        // WADs like pl2.wad have a MAP33, and rely on the layout in the
-        // Vanilla executable, where it is possible to overflow the end of one
-        // array into the next.
-        else if (gamemode == commercial && map >= 33 && map <= 35)
-        {
-            result = DEH_String(GetVanillaMapnameOverflow(map));
-        }
-        else
-        {
-            // initialize the map title widget with the generic map lump name
-            result = MapName(episode, map);
-        }
-    }
-
-    return result;
-}
-
-const char *G_GetGameLevelTitle(void)
-{
-    if (gamestate == GS_LEVEL)
-    {
-        return G_GetLevelTitle(gamemapinfo, gameepisode, gamemap);
-    }
-
-    I_Error("Wrong game state");
 }
 
 void G_BindGameInputVariables(void)
