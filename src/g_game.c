@@ -3548,22 +3548,24 @@ void G_Ticker(void)
 		  // will send BACKUPTICS tics from now, and what a lockstep
 		  // peer compares against.
 		  //
-		  // The comparison, however, is only valid on the forward
-		  // (non-resim) run of a confirmed tic.
+		  // The comparison is a lockstep detector: with rollback the
+		  // samples come from predicted and resimulated states, so the
+		  // check is not reliable there. The ring is still filled (and
+		  // sent in ticcmds) for lockstep peers and Chocolate Doom
+		  // clients, which compare against our byte themselves.
 		  // The consistency ring spans a level load and the
 		  // intermission that follows it, but positions are frozen
 		  // or reset there and cannot be compared. Check only on
 		  // level tics, and only after a full ring has been
 		  // recorded in the current level.
 
-		  if (gamestate == GS_LEVEL
+		  if (!rollback_enabled
+		      && gamestate == GS_LEVEL
 		      && gametic / ticdup - levelstarttic / ticdup > BACKUPTICS
-		      && !rollback_resim
-		      && RB_TicConfirmed(gametic / ticdup)
 		      && consistancy[i][buf] != cmd->consistancy)
-		    I_Error("Desync: player %i at tic %i (got %i, expected %i, levelstarttic %i)",
+		    I_Error("Desync: player %i at tic %i (got %i, expected %i)",
 			     i, gametic / ticdup, cmd->consistancy,
-			     consistancy[i][buf], levelstarttic);
+			     consistancy[i][buf]);
 		  if (players[i].mo)
 		    consistancy[i][buf] = players[i].mo->x;
 		  else
