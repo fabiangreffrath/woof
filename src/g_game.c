@@ -1703,6 +1703,9 @@ boolean secretexit;
 
 void G_ExitLevel(void)
 {
+  if (RB_RecordLevelExit(false))
+    return;
+
   secretexit = false;
   gameaction = ga_completed;
 }
@@ -1712,7 +1715,12 @@ void G_ExitLevel(void)
 
 void G_SecretExitLevel(void)
 {
-  secretexit = gamemode != commercial || haswolflevels;
+  const boolean secret = gamemode != commercial || haswolflevels;
+
+  if (RB_RecordLevelExit(secret))
+    return;
+
+  secretexit = secret;
   gameaction = ga_completed;
 }
 
@@ -3897,7 +3905,13 @@ void G_DoReborn(int playernum)
 
 // Commit actions requested from simulation are performed by the presentation
 // layer once the requesting tic is confirmed: a predicted tic must not
-// reload the level, save a game or end the demo recording.
+// exit or reload the level, save a game or end the demo recording.
+
+void G_ConfirmedLevelExit(boolean secret)
+{
+    secretexit = secret;
+    gameaction = ga_completed;
+}
 
 void G_ConfirmedReloadLevel(void)
 {

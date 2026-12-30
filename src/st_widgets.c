@@ -222,6 +222,11 @@ void ST_ResetMessages(void)
     announce_string[0] = '\0';
     author_string[0] = '\0';
 
+    // Release anything confirmed before dropping the presentation state of
+    // the previous level.
+
+    RB_DispatchEvents();
+
     HU_ResetMessages();
     HU_ResetChat();
     RB_ResetPresentation();

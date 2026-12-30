@@ -61,6 +61,9 @@ typedef struct
     boolean palette;
     int palette_layer;
 
+    boolean exit_level;
+    boolean exit_secret;
+
     boolean automap_stop;
     boolean reload_level;
     boolean savegame;
@@ -80,6 +83,11 @@ static int present_tic = -1;
 // collected into its slot, everything outside a tic is shown at once.
 
 static boolean in_tic;
+
+// The last tic that was started; dispatching between tics must not advance
+// past it into a tic that has not been simulated yet.
+
+static int last_tic = -1;
 
 // Presentation state of the local player, captured after every simulated
 // tic.
@@ -124,7 +132,7 @@ static boolean CanPresent(int tic)
         return false;
     }
 
-    return !rollback_enabled || gamestate != GS_LEVEL || RB_TicConfirmed(tic);
+    return RB_TicConfirmed(tic);
 }
 
 static boolean InLevelTic(void)
@@ -319,6 +327,65 @@ void RB_RecordDemoOffset(int offset)
     }
 }
 
+boolean RB_RecordLevelExit(boolean secret)
+{
+    if (!rollback_enabled)
+    {
+        return false;
+    }
+
+    rb_event_t *event = CurrentEvent();
+
+    if (!event)
+    {
+        return false;
+    }
+
+    event->exit_level = true;
+    event->exit_secret = secret;
+    return true;
+}
+
+int RB_PendingLevelExitTic(void)
+{
+    int pending = -1;
+
+    for (int i = 0; i < RB_EVENT_TICS; ++i)
+    {
+        const int tic = events[i].tic;
+
+        if (tic >= 0 && events[i].exit_level && (pending < 0 || tic < pending))
+        {
+            pending = tic;
+        }
+    }
+
+    return pending;
+}
+
+boolean RB_PendingLevelExit(void)
+{
+    return RB_PendingLevelExitTic() >= 0;
+}
+
+void RB_OnRollbackStart(int start_tic)
+{
+    for (int i = 0; i < RB_EVENT_TICS; ++i)
+    {
+        if (events[i].tic >= start_tic)
+        {
+            events[i].tic = -1;
+            memset(events[i].chat, 0, sizeof(events[i].chat));
+        }
+
+        if (views[i].tic >= start_tic)
+        {
+            views[i].tic = -1;
+            views[i].valid = false;
+        }
+    }
+}
+
 void RB_BeginTic(int tic)
 {
     rb_event_t *event = &events[tic % RB_EVENT_TICS];
@@ -329,6 +396,7 @@ void RB_BeginTic(int tic)
     event->demo_end_offset = -1;
 
     in_tic = true;
+    last_tic = tic;
 }
 
 void RB_EndTic(void)
@@ -359,6 +427,11 @@ static void PresentEvent(rb_event_t *event)
     if (event->palette)
     {
         ST_SetPaletteLayer(event->palette_layer);
+    }
+
+    if (event->exit_level)
+    {
+        G_ConfirmedLevelExit(event->exit_secret);
     }
 
     if (event->automap_stop)
@@ -394,12 +467,12 @@ static void PresentEvent(rb_event_t *event)
 
 void RB_DispatchEvents(void)
 {
-    const int curtic = CurrentTic();
+    const int curtic = last_tic;
 
     // A resimulation is not a new tic: its events are released afterwards,
     // when the tics it replayed are final.
 
-    if (rollback_resim)
+    if (rollback_resim || curtic < 0)
     {
         return;
     }
@@ -569,4 +642,5 @@ void RB_ResetPresentation(void)
     view_tic = -1;
     presented_view.valid = false;
     in_tic = false;
+    last_tic = -1;
 }

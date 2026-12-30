@@ -49,6 +49,7 @@ void G_CheckDemoRecordingStatus(void);
 
 void G_ConfirmedSaveGame(int slot);
 void G_ConfirmedReloadLevel(void);
+void G_ConfirmedLevelExit(boolean secret);
 void G_ConfirmedEndDemo(int demo_offset);
 void G_DeathMatchSpawnPlayer(int playernum);
 void G_InitNew(skill_t skill, int episode, int map, boolean from_savegame);

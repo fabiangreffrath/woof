@@ -65,6 +65,21 @@ boolean RB_RecordEndDemo(void);
 
 void RB_RecordDemoOffset(int offset);
 
+// Level exit request: recorded for the tic and committed (G_ConfirmedLevelExit)
+// once the tic is confirmed. Returns false when the caller must perform the
+// exit at once (no level tic / no rollback).
+
+boolean RB_RecordLevelExit(boolean secret);
+
+// The oldest recorded but not yet presented level exit, or -1.
+
+int RB_PendingLevelExitTic(void);
+boolean RB_PendingLevelExit(void);
+
+// Drop the presentation of tics that are about to be resimulated.
+
+void RB_OnRollbackStart(int start_tic);
+
 // Capture the local player's presentation state after the tic.
 
 void RB_RecordView(int tic);
