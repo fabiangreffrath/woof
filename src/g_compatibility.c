@@ -28,8 +28,8 @@
 #include "i_flickstick.h"
 #include "i_printf.h"
 #include "i_system.h"
-#include "m_array.h"
 #include "m_argv.h"
+#include "m_array.h"
 #include "m_config.h"
 #include "m_misc.h"
 #include "m_random.h"
@@ -69,17 +69,17 @@ void G_RefreshSkymapCompatibility(void)
 
 void G_UpdateCompatibility(void)
 {
-    const boolean ctriticalmode = critical || strictmode;
+    const boolean criticalcond = critical || strictmode;
 
     G_ApplyStrictCompatibilityConfig();
 
     compat.strict = strictmode;
     compat.critical = critical;
     compat.allow_reverse = !strictmode;
-    compat.allow_jump = !ctriticalmode;
-    compat.allow_air_thrust = !ctriticalmode;
-    compat.allow_pistol_start = !ctriticalmode;
-    compat.allow_direct_vertical_aiming = !ctriticalmode;
+    compat.allow_jump = !criticalcond;
+    compat.allow_air_thrust = !criticalcond;
+    compat.allow_pistol_start = !criticalcond;
+    compat.allow_direct_vertical_aiming = !criticalcond;
 
     compat.comp_blazing =
         strictmode ? comp[comp_blazing] : default_comp[comp_blazing];
@@ -231,7 +231,7 @@ static void MD5UpdateLump(int lump, struct MD5Context *md5)
     MD5Update(md5, W_CacheLumpNum(lump, PU_CACHE), W_LumpLength(lump));
 }
 
-static void GetLevelCheckSum(map_t* map, md5_checksum_t *cksum)
+static void GetLevelCheckSum(map_t *map, md5_checksum_t *cksum)
 {
     struct MD5Context md5;
 
@@ -264,7 +264,7 @@ static void GetLevelCheckSum(map_t* map, md5_checksum_t *cksum)
 // function will apply comp options to automatically fix some issues that
 // appear when playing wads in mbf21 (since this is the default).
 
-void G_ApplyLevelCompatibility(map_t* map)
+void G_ApplyLevelCompatibility(map_t *map)
 {
     static demo_version_t old_demo_version;
     static boolean restore_comp;
@@ -335,11 +335,15 @@ void G_ApplyLevelCompatibility(map_t* map)
 // killough 7/19/98: Marine's best friend :)
 static int G_GetHelpers(void)
 {
-  int j = M_CheckParm ("-dog");
+    int i = M_CheckParm("-dog");
 
-  if (!j)
-    j = M_CheckParm ("-dogs");
-  return j ? (j+1 < myargc && myargv[j+1][0] != '-') ? M_ParmArgToInt(j) : 1 : default_dogs;
+    if (!i)
+    {
+        i = M_CheckParm("-dogs");
+    }
+    return i ? (i + 1 < myargc && myargv[i + 1][0] != '-') ? M_ParmArgToInt(i)
+                                                           : 1
+             : default_dogs;
 }
 
 // [FG] support named complevels on the command line, e.g. "-complevel boom"
@@ -976,12 +980,14 @@ json_mut_t *G_WriteOptionsJSON(json_mut_doc_t *doc)
 {
     json_mut_t *obj = JS_NewObject(doc);
 
-    JS_SetInt(doc, obj, "monsters_remember", monsters_remember); // part of monster AI
+    JS_SetInt(doc, obj, "monsters_remember",
+              monsters_remember); // part of monster AI
     JS_SetInt(doc, obj, "variable_friction", variable_friction); // ice & mud
     JS_SetInt(doc, obj, "weapon_recoil", weapon_recoil); // weapon recoil
     JS_SetInt(doc, obj, "allow_pushers", allow_pushers); // MT_PUSH Things
 
-    JS_SetInt(doc, obj, "player_bobbing", player_bobbing); // whether player bobs or not
+    JS_SetInt(doc, obj, "player_bobbing",
+              player_bobbing); // whether player bobs or not
 
     // killough 3/6/98: add parameters to savegame, move around some in demos
     JS_SetInt(doc, obj, "respawnparm", respawnparm);
@@ -995,13 +1001,15 @@ json_mut_t *G_WriteOptionsJSON(json_mut_doc_t *doc)
 
     // Options new to v2.03 begin here
 
-    JS_SetInt(doc, obj, "monster_infighting", monster_infighting); // killough 7/19/98
-    JS_SetInt(doc, obj, "dogs", dogs); // killough 7/19/98
-    JS_SetInt(doc, obj, "classic_bfg", classic_bfg); // killough 7/19/98
-    JS_SetInt(doc, obj, "beta_emulation", beta_emulation); // killough 7/24/98
-    JS_SetInt(doc, obj, "distfriend", distfriend); // killough 8/8/98
+    JS_SetInt(doc, obj, "monster_infighting",
+              monster_infighting);                           // killough 7/19/98
+    JS_SetInt(doc, obj, "dogs", dogs);                       // killough 7/19/98
+    JS_SetInt(doc, obj, "classic_bfg", classic_bfg);         // killough 7/19/98
+    JS_SetInt(doc, obj, "beta_emulation", beta_emulation);   // killough 7/24/98
+    JS_SetInt(doc, obj, "distfriend", distfriend);           // killough 8/8/98
     JS_SetInt(doc, obj, "monster_backing", monster_backing); // killough 9/8/98
-    JS_SetInt(doc, obj, "monster_avoid_hazards", monster_avoid_hazards); // killough 9/9/98
+    JS_SetInt(doc, obj, "monster_avoid_hazards",
+              monster_avoid_hazards); // killough 9/9/98
     JS_SetInt(doc, obj, "monster_friction", monster_friction); // killough 10/98
     JS_SetInt(doc, obj, "help_friends", help_friends); // killough 9/9/98
     JS_SetInt(doc, obj, "dog_jumping", dog_jumping);
@@ -1272,7 +1280,8 @@ void G_ReadOptionsJSON(json_t *root)
     comp[comp_ledgeblock] = JS_GetIntegerValue(root, "comp_ledgeblock");
     comp[comp_friendlyspawn] = JS_GetIntegerValue(root, "comp_friendlyspawn");
     comp[comp_voodooscroller] = JS_GetIntegerValue(root, "comp_voodooscroller");
-    comp[comp_reservedlineflag] = JS_GetIntegerValue(root, "comp_reservedlineflag");
+    comp[comp_reservedlineflag] =
+        JS_GetIntegerValue(root, "comp_reservedlineflag");
 }
 
 void G_BindCompVariables(void)
@@ -1280,17 +1289,17 @@ void G_BindCompVariables(void)
     BIND_NUM(default_complevel, CL_MBF21, CL_VANILLA, CL_MBF21,
              "Default compatibility level (0 = Vanilla; 1 = Boom; 2 = MBF; 3 = "
              "MBF21)");
-    BIND_BOOL(autostrafe50, false, "Automatic strafe50 (SR50)");
+    BIND_BOOL_STRICT(autostrafe50, false, false, "Automatic strafe50 (SR50)");
     BIND_BOOL_CRITICAL(hangsolid, false, false,
-                     "Enable walking under solid hanging bodies");
+                       "Enable walking under solid hanging bodies");
     BIND_NUM_CRITICAL(overunder, OVERUNDER_OFF, OVERUNDER_OFF, OVERUNDER_ALL,
                       OVERUNDER_OFF,
                       "Move over/under monsters (0 = Off; 1 = Player only; 2 = "
                       "Player and Monsters)");
     BIND_BOOL_CRITICAL(blockmapfix, false, false,
-                     "Fix blockmap bug (improves hit detection)");
+                       "Fix blockmap bug (improves hit detection)");
     BIND_BOOL_CRITICAL(checksight12, false, false,
-                     "Fast blockmap-based line-of-sight calculation");
+                       "Fast blockmap-based line-of-sight calculation");
 
 #define BIND_COMP(id, v, help) \
     M_BindNum(#id, &default_comp[(id)], &comp[(id)], (v), 0, 1, wad_yes, help)
