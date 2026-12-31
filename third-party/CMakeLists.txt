@@ -8,9 +8,6 @@ add_library(md5 STATIC md5/md5.c)
 target_woof_third_party_settings(md5)
 target_include_directories(md5 SYSTEM INTERFACE md5)
 
-add_library(minimp3 INTERFACE)
-target_include_directories(minimp3 SYSTEM INTERFACE minimp3)
-
 add_library(sha1 STATIC sha1/sha1.c)
 target_woof_third_party_settings(sha1)
 target_include_directories(sha1 SYSTEM INTERFACE sha1)

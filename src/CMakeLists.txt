@@ -78,7 +78,6 @@ set(WOOF_SOURCES
     i_input.c              i_input.h
     i_main.c
     i_mbfsound.c
-    i_minimp3.c
     i_nativemusic.c
                            i_oalcommon.h
     i_oalequalizer.c       i_oalequalizer.h
@@ -265,7 +264,6 @@ target_link_libraries(
             pffft::pffft
             miniz::miniz
             spng::spng
-            minimp3
             base64
             md5
             sha1
