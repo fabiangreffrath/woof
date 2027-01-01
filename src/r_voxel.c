@@ -922,7 +922,6 @@ boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override,
 	vis->heightsec = thing->subsector->sector->heightsec;
 
 	vis->mobjflags = thing->flags;
-	vis->mobjflags2 = thing->flags2;
 	vis->mobjflags_extra = thing->flags_extra;
 	vis->scale = yscale;
 

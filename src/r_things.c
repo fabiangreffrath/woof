@@ -882,7 +882,6 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   vis->voxel_index = -1;
 
   vis->mobjflags = thing->flags;
-  vis->mobjflags2 = thing->flags2;
   vis->mobjflags_extra = thing->flags_extra;
   vis->scale = yscale;
   vis->gx = interpx;
@@ -1579,7 +1578,6 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override)
   // store information in a vissprite
   vis = &avis;
   vis->mobjflags = 0;
-  vis->mobjflags2 = 0;
   vis->mobjflags_extra = 0;
 
   // killough 12/98: fix psprite positioning problem
