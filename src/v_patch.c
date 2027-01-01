@@ -874,6 +874,29 @@ error:
     return DummyFlat(lump, tag);
 }
 
+// Multithreading requires world graphics to already be cached
+// by the time they're requested; thus, we can skip checking if they're cached
+
+patch_t *V_CachedPatchNum(int lump)
+{
+    if (lump >= numlumps)
+    {
+        I_Error("%d >= numlumps", lump);
+    }
+
+    return lumpcache[lump];
+}
+
+void *V_CachedFlatNum(int lump)
+{
+    if (lump >= numlumps)
+    {
+        I_Error("%d >= numlumps", lump);
+    }
+
+    return lumpcache[lump];
+}
+
 int V_LumpSize(int lump)
 {
     if (lump >= numlumps)

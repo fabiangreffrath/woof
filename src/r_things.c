@@ -568,7 +568,7 @@ void R_DrawVisSprite(vissprite_t *vis, int x1, int x2)
   // [MT] PU_STATIC: all sprite lumps are pre-cached at startup
   // (R_InitSpriteLumps), so this is a lock-free zone read during parallel
   // rendering.
-  patch_t  *patch = V_CachePatchNum(vis->patch+firstspritelump, PU_STATIC);
+  patch_t  *patch = V_CachedPatchNum(vis->patch + firstspritelump);
 
   // killough 4/11/98: rearrange and handle translucent sprites
   // mixed with translucent/non-translucent 2s normals

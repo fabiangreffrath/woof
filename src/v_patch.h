@@ -35,6 +35,10 @@ inline static struct patch_s *V_CachePatchName(const char *name, pu_tag tag)
 
 void *V_CacheFlatNum(int lump, pu_tag tag);
 
+// Simplified variants which assume that the lumps are already cached
+struct patch_s *V_CachedPatchNum(int lump);
+void *V_CachedFlatNum(int lump);
+
 int V_LumpSize(int lump);
 
 boolean V_LumpIsPatch(const int lump);
