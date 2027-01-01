@@ -315,6 +315,26 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
   r_context->rendered_segs++; // [MT] per-context stat
 
+  // Prevent writes to global variables
+
+  const int global_rw_x = rw_x;
+
+  const rend_fixed_t
+    global_rw_scale   = rw_scale,
+    global_topfrac    = topfrac,
+    global_bottomfrac = bottomfrac,
+    global_pixhigh    = pixhigh,
+    global_pixlow     = pixlow;
+
+  int rw_x = global_rw_x;
+
+  rend_fixed_t
+    rw_scale   = global_rw_scale,
+    topfrac    = global_topfrac,
+    bottomfrac = global_bottomfrac,
+    pixhigh    = global_pixhigh,
+    pixlow     = global_pixlow;
+
   for ( ; rw_x < rw_stopx ; rw_x++)
     {
       const fixed_t fracscale = RendFixedToFixed(rw_scale);
