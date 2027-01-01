@@ -315,15 +315,26 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
   r_context->rendered_segs++; // [MT] per-context stat
 
-  for ( ; rw_x < rw_stopx ; rw_x++)
+  // Prevent writes to global variables
+
+  int x = rw_x;
+
+  rend_fixed_t
+    scale            = rw_scale,
+    local_topfrac    = topfrac,
+    local_bottomfrac = bottomfrac,
+    local_pixhigh    = pixhigh,
+    local_pixlow     = pixlow;
+
+  for ( ; x < rw_stopx ; x++)
     {
-      const fixed_t fracscale = RendFixedToFixed(rw_scale);
+      const fixed_t fracscale = RendFixedToFixed(scale);
 
       // mark floor / ceiling areas
-      int yh, yl = HeightUnitsToIntCeil(topfrac);
+      int yh, yl = HeightUnitsToIntCeil(local_topfrac);
 
       // no space above wall?
-      int bottom, top = ceilingclip[rw_x]+1;
+      int bottom, top = ceilingclip[x]+1;
 
       if (yl < top)
         yl = top;
@@ -332,13 +343,13 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
         {
           bottom = yl-1;
 
-          if (bottom >= floorclip[rw_x])
-            bottom = floorclip[rw_x]-1;
+          if (bottom >= floorclip[x])
+            bottom = floorclip[x]-1;
 
           if (top <= bottom)
             {
-              ceilingplane->top[rw_x] = top;
-              ceilingplane->bottom[rw_x] = bottom;
+              ceilingplane->top[x] = top;
+              ceilingplane->bottom[x] = bottom;
               // covered row range for the rasteriser
               if (top < ceilingplane->miny)
                 ceilingplane->miny = top;
@@ -347,19 +358,19 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
             }
         }
 
-      yh = HeightUnitsToInt(bottomfrac);
+      yh = HeightUnitsToInt(local_bottomfrac);
 
-      bottom = floorclip[rw_x]-1;
+      bottom = floorclip[x]-1;
       if (yh > bottom)
         yh = bottom;
 
       if (markfloor)
         {
-          top  = yh < ceilingclip[rw_x] ? ceilingclip[rw_x] : yh;
+          top  = yh < ceilingclip[x] ? ceilingclip[x] : yh;
           if (++top <= bottom)
             {
-              floorplane->top[rw_x] = top;
-              floorplane->bottom[rw_x] = bottom;
+              floorplane->top[x] = top;
+              floorplane->bottom[x] = bottom;
               // covered row range for the rasteriser
               if (top < floorplane->miny)
                 floorplane->miny = top;
@@ -372,11 +383,11 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
       if (segtextured)
         {
           // calculate texture offset
-          angle_t angle =(rw_centerangle+xtoviewangle[rw_x])>>ANGLETOFINESHIFT;
+          angle_t angle =(rw_centerangle+xtoviewangle[x])>>ANGLETOFINESHIFT;
           angle &= 0xFFF; // Prevent finetangent overflow.
           texturecolumn = rw_offset-FixedMul(finetangent[angle],rw_distance);
           texturecolumn >>= FRACBITS;
-          dc_x = rw_x;
+          dc_x = x;
           dc_iscale = 0xffffffffu / (unsigned) fracscale;
         }
 
@@ -394,8 +405,8 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
           colfunc ();
 
-          ceilingclip[rw_x] = viewheight;
-          floorclip[rw_x] = -1;
+          ceilingclip[x] = viewheight;
+          floorclip[x] = -1;
         }
       else
         {
@@ -403,11 +414,11 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
           if (toptexture)
             {
               // top wall
-              int mid = HeightUnitsToInt(pixhigh);
-              pixhigh += pixhighstep;
+              int mid = HeightUnitsToInt(local_pixhigh);
+              local_pixhigh += pixhighstep;
 
-              if (mid >= floorclip[rw_x])
-                mid = floorclip[rw_x]-1;
+              if (mid >= floorclip[x])
+                mid = floorclip[x]-1;
 
               if (mid >= yl)
                 {
@@ -422,23 +433,23 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
                   colfunc ();
 
-                  ceilingclip[rw_x] = mid;
+                  ceilingclip[x] = mid;
                 }
               else
-                ceilingclip[rw_x] = yl-1;
+                ceilingclip[x] = yl-1;
             }
           else  // no top wall
             if (markceiling)
-              ceilingclip[rw_x] = yl-1;
+              ceilingclip[x] = yl-1;
 
           if (bottomtexture)          // bottom wall
             {
-              int mid = HeightUnitsToIntCeil(pixlow);
-              pixlow += pixlowstep;
+              int mid = HeightUnitsToIntCeil(local_pixlow);
+              local_pixlow += pixlowstep;
 
               // no space above wall?
-              if (mid <= ceilingclip[rw_x])
-                mid = ceilingclip[rw_x]+1;
+              if (mid <= ceilingclip[x])
+                mid = ceilingclip[x]+1;
 
               if (mid <= yh)
                 {
@@ -453,44 +464,44 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
                   colfunc ();
 
-                  floorclip[rw_x] = mid;
+                  floorclip[x] = mid;
                 }
               else
-                floorclip[rw_x] = yh+1;
+                floorclip[x] = yh+1;
             }
           else        // no bottom wall
             if (markfloor)
-              floorclip[rw_x] = yh+1;
+              floorclip[x] = yh+1;
 
           // cph - if we completely blocked further sight through this column,
           // add this info to the solid columns array for r_bsp.c
           if ((markceiling || markfloor) &&
-              (floorclip[rw_x] <= ceilingclip[rw_x] + 1))
+              (floorclip[x] <= ceilingclip[x] + 1))
           {
-            solidcol[rw_x] = 1;
+            solidcol[x] = 1;
             didsolidcol = true;
           }
 
           // save texturecol for backdrawing of masked mid texture
           if (maskedtexture)
-            maskedtexturecol[rw_x] = texturecolumn;
+            maskedtexturecol[x] = texturecolumn;
         }
 
-      rw_scale += rw_scalestep;
-      topfrac += topstep;
-      bottomfrac += bottomstep;
+      scale += rw_scalestep;
+      local_topfrac += topstep;
+      local_bottomfrac += bottomstep;
     }
 }
 
 static fixed_t R_ScaleFromGlobalAngle (angle_t visangle)
 {
-    angle_t anglea = ANG90 + (visangle - viewangle);
-    angle_t angleb = ANG90 + (visangle - rw_normalangle);
-    int     den = FixedMul(rw_distance, finesine[anglea >> ANGLETOFINESHIFT]);
-    fixed_t num = FixedMul(yprojection,  finesine[angleb >> ANGLETOFINESHIFT]);
-    fixed_t scale;
+    const angle_t anglea = ANG90 + (visangle - viewangle);
+    const angle_t angleb = ANG90 + (visangle - rw_normalangle);
 
-    scale = FixedDiv(num, den);
+    const fixed_t den = FixedMul(rw_distance, finesine[anglea >> ANGLETOFINESHIFT]);
+    const fixed_t num = FixedMul(yprojection, finesine[angleb >> ANGLETOFINESHIFT]);
+
+    fixed_t scale = FixedDiv(num, den);
 
     // Without this clamping, lines with the horizon hack
     // use the ceiling texture for both the floor and ceiling

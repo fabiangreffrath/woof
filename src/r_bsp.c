@@ -70,13 +70,6 @@ void R_ClearDrawSegs(void)
 // Clips the given range of columns
 // and includes it in the new clip list.
 //
-// 1/11/98 killough: Since a type "short" is sufficient, we
-// should use it, since smaller arrays fit better in cache.
-//
-
-typedef struct {
-  short first, last;      // killough
-} cliprange_t;
 
 // 1/11/98: Lee Killough
 //

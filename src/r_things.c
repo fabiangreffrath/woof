@@ -60,14 +60,6 @@
 #define MAXZ        (FRACUNIT*8192)
 #define BASEYCENTER 100
 
-typedef struct {
-  int x1;
-  int x2;
-  int column;
-  int topclip;
-  int bottomclip;
-} maskdraw_t;
-
 //
 // Sprite rotation 0 is facing the viewer,
 //  rotation 1 is one angle turn CLOCKWISE around the axis.
@@ -676,19 +668,13 @@ boolean flipcorpses = false;
 
 static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
 {
-  fixed_t   gzt;               // killough 3/27/98
-  fixed_t   tx, txc;
+  fixed_t   tx;
   fixed_t   xscale;
   int       x1;
   int       x2;
-  spritedef_t   *sprdef;
-  spriteframe_t *sprframe;
   int       lump;
-  vissprite_t *vis;
-  int heightsec;      // killough 3/27/98
 
   // [FG] moved declarations here
-  fixed_t tr_x, tr_y, gxt, gyt, tz;
   fixed_t interpx, interpy, interpz, interpangle;
 
   // The camera sits inside the viewer's own mobj, so it is never drawn. The
@@ -723,8 +709,8 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   }
 
   // transform the origin point
-  tr_x = interpx - viewx;
-  tr_y = interpy - viewy;
+  const fixed_t tr_x = interpx - viewx;
+  const fixed_t tr_y = interpy - viewy;
 
   // andrewj: voxel support
   if (VX_ProjectVoxel(thing, lightlevel_override,
@@ -733,18 +719,13 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
     return;
   }
 
-  gxt = FixedMul(tr_x,viewcos);
-  gyt = -FixedMul(tr_y,viewsin);
-
-  tz = gxt-gyt;
+  const fixed_t tz = FixedMul(tr_x, viewcos) + FixedMul(tr_y, viewsin);
 
   // thing is behind view plane?
   if (tz < MINZ || tz > MAXZ)
     return;
 
-  gxt = -FixedMul(tr_x,viewsin);
-  gyt = FixedMul(tr_y,viewcos);
-  tx = -(gyt+gxt);
+  tx = FixedMul(tr_x, viewsin) - FixedMul(tr_y, viewcos);
 
   // too far off the side?
   if (abs(tx) / max_project_slope > tz)
@@ -757,13 +738,14 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   if ((unsigned) thing->sprite >= num_sprites)
     I_Error ("invalid sprite number %i", thing->sprite);
 
-  sprdef = &sprites[thing->sprite];
+  const spritedef_t *const sprdef = &sprites[thing->sprite];
 
   if ((thing->frame&FF_FRAMEMASK) >= sprdef->numframes)
     I_Error ("invalid frame %i for sprite %s",
              thing->frame & FF_FRAMEMASK, sprnames[thing->sprite]);
 
-  sprframe = &sprdef->spriteframes[thing->frame & FF_FRAMEMASK];
+  const spriteframe_t *const sprframe =
+    &sprdef->spriteframes[thing->frame & FF_FRAMEMASK];
 
   boolean flip = false;
 
@@ -805,40 +787,34 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
     yscale = FixedMul(yscale, video.aspect_v_factor);
   }
 
-  txc = tx; // [FG] sprite center coordinate
+  const fixed_t txc = tx; // [FG] sprite center coordinate
 
   // calculate edges of the shape
   // [crispy] fix sprite offsets for mirrored sprites
   tx -= flip ? spritewidth[lump] - spriteoffset[lump] : spriteoffset[lump];
   x1 = (centerxfrac + FixedMul64(tx, xscale)) >>FRACBITS;
 
-    // off the right side?
-  if (x1 > viewwidth)
+  // [MT] Clip the sprite to this render context's column slab. Adjacent
+  // contexts project the same mobj independently and each draws only its
+  // own slice, so sprites crossing a slab boundary come out seamless.
+
+  // off the right side?
+  if (x1 >= r_context->endcol)
     return;
 
   // [Alaux] Calculate this early
   // to check if the right edge of the sprite goes past the left one
-  const int vx1 = x1 < 0 ? 0 : x1;
+  const int vx1 = x1 < r_context->startcol ? r_context->startcol : x1;
 
-  tx +=  spritewidth[lump];
+  tx += spritewidth[lump];
   x2 = ((centerxfrac + FixedMul64(tx, xscale)) >> FRACBITS) - 1;
 
-    // off the left side
-    // [Alaux] Or past the left edge of the sprite
+  // off the left side
+  // [Alaux] Or past the left edge of the sprite
   if (x2 < vx1)
     return;
 
-  // [MT] Clip the sprite to this render context's column slab. Adjacent
-  // contexts project the same mobj independently and each draws only its
-  // own slice, so sprites crossing a slab boundary come out seamless.
-  const int cx1 = MAX(vx1, r_context->startcol);
-  int cx2 = (x2 >= viewwidth) ? viewwidth - 1 : x2;
-  cx2 = MIN(cx2, r_context->endcol - 1);
-
-  if (cx2 < cx1)
-    return;
-
-  gzt = interpz + spritetopoffset[lump];
+  const fixed_t gzt = interpz + spritetopoffset[lump]; // killough 3/27/98
 
   // [Alaux] Calculate this early so we can perform height clipping
   // using multiplications instead of divisions
@@ -863,7 +839,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   // from the viewer, by either water or fake ceilings
   // killough 4/11/98: improve sprite clipping for underwater/fake ceilings
 
-  heightsec = thing->subsector->sector->heightsec;
+  const int heightsec = thing->subsector->sector->heightsec; // killough 3/27/98
 
   if (heightsec != -1)   // only clip things which are in special sectors
     {
@@ -882,7 +858,7 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   R_MarkThingRendered(thing);
 
   // store information in a vissprite
-  vis = R_NewVisSprite ();
+  vissprite_t *const vis = R_NewVisSprite ();
 
   // killough 3/27/98: save sector for special clipping later
   vis->heightsec = heightsec;
@@ -890,16 +866,15 @@ static void R_ProjectSprite(mobj_t* thing, int lightlevel_override)
   vis->voxel_index = -1;
 
   vis->mobjflags = thing->flags;
-  vis->mobjflags2 = thing->flags2;
   vis->mobjflags_extra = thing->flags_extra;
   vis->scale = yscale;
   vis->gx = interpx;
   vis->gy = interpy;
   vis->gz = interpz;
-  vis->gzt = gzt;                          // killough 3/27/98
+  vis->gzt = gzt; // killough 3/27/98
   vis->texturemid = gzt - viewz;
-  vis->x1 = cx1;
-  vis->x2 = cx2;
+  vis->x1 = vx1;
+  vis->x2 = (x2 >= r_context->endcol) ? r_context->endcol-1 : x2;
   vis->color = thing->bloodcolor;
 
   const fixed_t iscale = FixedDiv(FRACUNIT, xscale);
@@ -1587,7 +1562,6 @@ void R_DrawPSprite(pspdef_t *psp, int lightlevel_override)
   // store information in a vissprite
   vis = &avis;
   vis->mobjflags = 0;
-  vis->mobjflags2 = 0;
   vis->mobjflags_extra = 0;
 
   // killough 12/98: fix psprite positioning problem

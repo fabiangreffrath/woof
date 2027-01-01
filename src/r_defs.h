@@ -455,7 +455,6 @@ typedef struct vissprite_s
   fixed_t texturemid;
   int patch;
   int mobjflags;
-  int mobjflags2;
   int mobjflags_extra; // Woof!
 
   // for color translation and shadow draw, maxbright frames as well
