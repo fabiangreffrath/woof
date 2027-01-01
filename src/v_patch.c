@@ -698,10 +698,12 @@ static void TranslatePatch(patch_t *patch, const byte *translate)
 
 patch_t *V_CachePatchNum(int lump, pu_tag tag)
 {
-    if (lump >= numlumps)
+#ifdef RANGECHECK
+    if ((unsigned) lump >= numlumps)
     {
         I_Error("%d >= numlumps", lump);
     }
+#endif
 
     if (lumpcache[lump])
     {
@@ -819,10 +821,12 @@ error:
 
 void *V_CacheFlatNum(int lump, pu_tag tag)
 {
-    if (lump >= numlumps)
+#ifdef RANGECHECK
+    if ((unsigned) lump >= numlumps)
     {
         I_Error("%d >= numlumps", lump);
     }
+#endif
 
     if (lumpcache[lump])
     {
@@ -874,12 +878,41 @@ error:
     return DummyFlat(lump, tag);
 }
 
+// Multithreading requires world graphics to already be cached
+// by the time they're requested; thus, we can skip checking if they're cached
+
+patch_t *V_CachedPatchNum(int lump)
+{
+#ifdef RANGECHECK
+    if ((unsigned) lump >= numlumps)
+    {
+        I_Error("%d >= numlumps", lump);
+    }
+#endif
+
+    return lumpcache[lump];
+}
+
+void *V_CachedFlatNum(int lump)
+{
+#ifdef RANGECHECK
+    if ((unsigned) lump >= numlumps)
+    {
+        I_Error("%d >= numlumps", lump);
+    }
+#endif
+
+    return lumpcache[lump];
+}
+
 int V_LumpSize(int lump)
 {
-    if (lump >= numlumps)
+#ifdef RANGECHECK
+    if ((unsigned) lump >= numlumps)
     {
         I_Error("%i >= numlumps", lump);
     }
+#endif
 
     return lumpinfo[lump].fmt_size ? lumpinfo[lump].fmt_size
                                    : lumpinfo[lump].size;

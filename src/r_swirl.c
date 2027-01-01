@@ -125,7 +125,7 @@ byte *R_DistortedFlat(int flatnum)
 
         // [MT] flats are pre-cached PU_STATIC; no Z_ChangeTag() afterwards -
         // this runs on render worker threads.
-        normalflat = V_CacheFlatNum(flatnum, PU_STATIC);
+        normalflat = V_CachedFlatNum(flatnum);
 
         for (i = 0; i < FLATSIZE; i++)
         {

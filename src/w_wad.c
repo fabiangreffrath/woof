@@ -437,7 +437,7 @@ static inline int LumpLength(int lump)
 int W_LumpLength (int lump)
 {
 #ifdef RANGECHECK
-  if (lump >= numlumps)
+  if ((unsigned)lump >= numlumps)
     I_Error ("%i >= numlumps",lump);
 #endif
 
@@ -480,7 +480,7 @@ static inline void ReadLumpSize(int lump, void *dest, int size)
 void W_ReadLumpSize(int lump, void *dest, int size)
 {
 #ifdef RANGECHECK
-    if (lump >= numlumps)
+    if ((unsigned)lump >= numlumps)
     {
         I_Error("%i >= numlumps", lump);
     }

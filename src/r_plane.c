@@ -763,8 +763,7 @@ static void do_draw_plane(visplane_t *pl)
         }
         else
         {
-            source = V_CacheFlatNum(firstflat + flattranslation[pl->picnum],
-                                    PU_STATIC);
+            source = V_CachedFlatNum(firstflat + flattranslation[pl->picnum]);
         }
     }
     else
