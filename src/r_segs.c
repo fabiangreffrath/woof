@@ -320,18 +320,18 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
   int x = rw_x;
 
   rend_fixed_t
-    scale       = rw_scale,
-    ltopfrac    = topfrac,
-    lbottomfrac = bottomfrac,
-    lpixhigh    = pixhigh,
-    lpixlow     = pixlow;
+    scale            = rw_scale,
+    local_topfrac    = topfrac,
+    local_bottomfrac = bottomfrac,
+    local_pixhigh    = pixhigh,
+    local_pixlow     = pixlow;
 
   for ( ; x < rw_stopx ; x++)
     {
       const fixed_t fracscale = RendFixedToFixed(scale);
 
       // mark floor / ceiling areas
-      int yh, yl = HeightUnitsToIntCeil(ltopfrac);
+      int yh, yl = HeightUnitsToIntCeil(local_topfrac);
 
       // no space above wall?
       int bottom, top = ceilingclip[x]+1;
@@ -358,7 +358,7 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
             }
         }
 
-      yh = HeightUnitsToInt(lbottomfrac);
+      yh = HeightUnitsToInt(local_bottomfrac);
 
       bottom = floorclip[x]-1;
       if (yh > bottom)
@@ -414,8 +414,8 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
           if (toptexture)
             {
               // top wall
-              int mid = HeightUnitsToInt(lpixhigh);
-              lpixhigh += pixhighstep;
+              int mid = HeightUnitsToInt(local_pixhigh);
+              local_pixhigh += pixhighstep;
 
               if (mid >= floorclip[x])
                 mid = floorclip[x]-1;
@@ -444,8 +444,8 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
 
           if (bottomtexture)          // bottom wall
             {
-              int mid = HeightUnitsToIntCeil(lpixlow);
-              lpixlow += pixlowstep;
+              int mid = HeightUnitsToIntCeil(local_pixlow);
+              local_pixlow += pixlowstep;
 
               // no space above wall?
               if (mid <= ceilingclip[x])
@@ -488,8 +488,8 @@ static void R_RenderSegLoop(const lighttable_t * const thiscolormap)
         }
 
       scale += rw_scalestep;
-      ltopfrac += topstep;
-      lbottomfrac += bottomstep;
+      local_topfrac += topstep;
+      local_bottomfrac += bottomstep;
     }
 }
 
