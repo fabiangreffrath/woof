@@ -20,7 +20,6 @@
 #ifndef __R_BSP__
 #define __R_BSP__
 
-#include "i_thread.h"
 #include "r_defs.h"
 
 // [MT] All of the following are mutated during BSP traversal, which now runs

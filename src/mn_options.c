@@ -1693,7 +1693,10 @@ static void BindItem(mn_item_t *item)
             I_Error("Could not find config variable \"%s\"", item->cfg);
         }
 
-        item->disabled = item->def->strict_active;
+        if (item->def->strict != CFG_STRICT_NONE)
+        {
+            item->disabled = item->def->strict_active;
+        }
     }
 
     if (item->get_choices)

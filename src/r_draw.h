@@ -21,7 +21,6 @@
 #define __R_DRAW__
 
 #include "doomtype.h"
-#include "i_thread.h"
 #include "m_fixed.h"
 
 // [MT] The column/span drawer state below is the hot per-pixel state of the

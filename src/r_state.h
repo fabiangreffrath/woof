@@ -21,7 +21,6 @@
 #define __R_STATE__
 
 // Need data structure definitions.
-#include "i_thread.h"
 #include "r_defs.h"
 
 struct player_s;
