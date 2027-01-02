@@ -28,6 +28,7 @@
 #include "d_think.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
 #include "i_printf.h"
 #include "i_system.h"
 #include "i_video.h"
@@ -944,7 +945,7 @@ void R_InvulMode(void)
   if (colormaps == NULL || beta_emulation)
     return;
 
-  switch (STRICTMODE(invul_mode))
+  switch (invul_mode)
   {
     case INVUL_VANILLA:
       default_comp[comp_skymap] = 1;
@@ -959,6 +960,8 @@ void R_InvulMode(void)
       memcpy(&colormaps[0][PLAYPAL_SIZE * 32], invul_gray, PLAYPAL_SIZE);
       break;
   }
+
+  G_RefreshSkymapCompatibility();
 }
 
 void R_InitColormaps(void)

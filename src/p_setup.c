@@ -28,8 +28,10 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_demo.h"
 #include "g_game.h"
 #include "g_compatibility.h"
+#include "g_umapinfo.h"
 #include "i_printf.h"
 #include "i_system.h"
 #include "info.h"
@@ -1224,7 +1226,7 @@ void P_SetupLevel(int episode, int map_num, skill_t skill, boolean from_savegame
   //    W_Reload ();     killough 1/31/98: W_Reload obsolete
 
   // find map name
-  M_CopyLumpName(lumpname, MapName(episode, map_num));
+  M_CopyLumpName(lumpname, G_MapName(episode, map_num));
 
   lumpnum = W_GetNumForName(lumpname);
 

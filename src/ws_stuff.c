@@ -17,13 +17,9 @@
 
 #include <SDL3/SDL.h>
 
-#include "g_game.h"
-#include "i_input.h"
-#include "i_timer.h"
+#include "doomstat.h"
 #include "m_config.h"
 #include "m_input.h"
-#include "mn_options.h"
-#include "r_main.h"
 #include "ws_stuff.h"
 
 #define NUM_GROUPS 4

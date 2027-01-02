@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "g_game.h"
+#include "g_input.h"
 #include "i_flickstick.h"
 #include "i_gamepad.h"
 #include "i_gyro.h"

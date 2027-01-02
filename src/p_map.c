@@ -668,7 +668,7 @@ static boolean PIT_CheckThing(mobj_t *thing) // killough 3/26/98: make static
   // RjY
   // comperr_hangsolid, an attempt to handle blocking hanging bodies
   // A solid hanging body will allow sufficiently small things underneath it.
-  if (CRITICAL(hangsolid) &&
+  if (hangsolid &&
       !((~thing->flags) & (MF_SOLID | MF_SPAWNCEILING)) // solid and hanging
       // invert everything, then both bits should be clear
       && tmthing->z + tmthing->height <= thing->z) // head height <= base
@@ -2111,7 +2111,7 @@ boolean PIT_ChangeSector(mobj_t *thing)
 {
   mobj_t *mo;
   mobj_t *const above =
-      (CRITICAL(overunder) != OVERUNDER_OFF) ? P_LinkedAbove(thing) : NULL;
+      (overunder != OVERUNDER_OFF) ? P_LinkedAbove(thing) : NULL;
 
   if (P_ThingHeightClip(thing))
   {

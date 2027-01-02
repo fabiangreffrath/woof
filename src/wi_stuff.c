@@ -2293,7 +2293,7 @@ static void WI_drawStats(void)
 {
   // line height
   int lh;
-  int maplump = W_CheckNumForName(MapName(wbs->epsd + 1, wbs->last + 1));
+  int maplump = W_CheckNumForName(G_MapName(wbs->epsd + 1, wbs->last + 1));
 
   lh = (3*SHORT(num[0]->height))/2;
 

@@ -15,6 +15,7 @@
 #ifndef G_UMAPINFO_H
 #define G_UMAPINFO_H
 
+#include "d_player.h"
 #include "doomtype.h"
 
 typedef enum
@@ -82,5 +83,14 @@ boolean G_ValidateMapName(const char *mapname, int *episode, int *map);
 void G_ParseMapInfo(int lumpnum);
 
 boolean G_IsSecretMap(int episode, int map);
+
+const char *G_MapName(int episode, int map);
+
+boolean G_GotoNextLevel(level_t *level);
+
+boolean G_GotoPrevLevel(void);
+
+const char *G_GetLevelTitle(const mapentry_t *mapinfo, int episode, int map);
+const char *G_GetGameLevelTitle(void);
 
 #endif

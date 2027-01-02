@@ -118,7 +118,7 @@ void P_SetPspritePtr(player_t *player, pspdef_t *psp, statenum_t stnum)
         }
 
         // killough 7/19/98: Pre-Beta BFG
-        if (stnum == S_BFG1 && (STRICTMODE(classic_bfg) || beta_emulation))
+        if (stnum == S_BFG1 && (classic_bfg || beta_emulation))
         {
             stnum = S_OLDBFG1; // Skip to alternative weapon frame
         }
@@ -1186,7 +1186,7 @@ boolean psp_interp;
 void P_MovePsprites(player_t *player)
 {
   pspdef_t *psp = player->psprites;
-  const int center_weapon_strict = STRICTMODE(center_weapon);
+  const int center_weapon_strict = center_weapon;
   int i;
 
   psp[ps_weapon].oldsx2 = psp[ps_weapon].sx2;

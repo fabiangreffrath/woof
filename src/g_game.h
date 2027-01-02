@@ -17,10 +17,8 @@
 #ifndef __G_GAME__
 #define __G_GAME__
 
-#include "doomdef.h"
-#include "doomstat.h"
 #include "doomtype.h"
-#include "g_input.h"
+#include "g_skillinfo.h"
 #include "m_fixed.h"
 
 struct event_s;
@@ -41,8 +39,6 @@ void G_PrepGyroTiccmd(void);
 void G_ClearInput(void);
 boolean G_MovementResponder(struct event_s *ev);
 boolean G_Responder(struct event_s *ev);
-boolean G_CheckDemoStatus(void);
-void G_CheckDemoRecordingStatus(void);
 
 // Commit actions requested by simulation (special ticcmd buttons, demo end):
 // the presentation layer calls these once the requesting tic is confirmed.
@@ -55,7 +51,6 @@ void G_DeathMatchSpawnPlayer(int playernum);
 void G_InitNew(skill_t skill, int episode, int map, boolean from_savegame);
 void G_SimplifiedInitNew(int episode, int map);
 void G_DeferedInitNew(skill_t skill, int episode, int map);
-void G_DeferedPlayDemo(const char *demo);
 void G_LoadAutoSave(char *name, boolean is_command);
 void G_LoadGame(char *name, int slot, int page, boolean is_command); // killough 5/15/98
 void G_ForcedLoadGame(void);           // killough 5/15/98: forced loadgames
@@ -65,57 +60,26 @@ boolean G_AutoSaveEnabled(void);
 boolean G_LoadAutoSaveDeathUse(void);
 boolean G_LoadGameDeathUse(void);
 void G_ClearPendingSaveSlot(int slot);
-void G_RecordDemo(const char *name);              // Only called by startup code.
-void G_BeginRecording(void);
-void G_PlayDemo(char *name);
 void G_ExitLevel(void);
 void G_SecretExitLevel(void);
 void G_WorldDone(void);
 void G_Ticker(void);
-void G_ReloadDefaults(boolean keep_demover); // killough 3/1/98: loads game defaults
 char *G_AutoSaveName(void);
 char *G_SaveGameName(int, int); // killough 3/22/98: sets savegame filename
 char *G_MBFSaveGameName(int, int); // MBF savegame filename
 void G_RefreshFastMonsters(void);        // killough 4/10/98: sets -fast parameters
 void G_DoNewGame(void);
 void G_DoReborn(int playernum);
-byte *G_ReadOptions(byte *demo_p);         // killough 3/1/98
-byte *G_ReadOptionsMBF21(byte *demo_p);
-byte *G_WriteOptions(byte *demo_p);        // killough 3/1/98
 void G_PlayerReborn(int player);
 void G_DoVictory(void);
 
-void G_EnableWarp(boolean warp);
 void G_SetTimeScale(void);
 void G_Rewind(void);
-
-demo_version_t G_GetNamedComplevel(const char *arg);
-const char *G_GetCurrentComplevelName(void);
-
-int G_GotoNextLevel(int *pEpi, int *pMap);
-int G_GotoPrevLevel(void);
-
-const char *G_GetLevelTitle(const struct mapentry_s *mapinfo,
-                            int episode, int map);
-const char *G_GetGameLevelTitle(void);
 
 void G_BindGameInputVariables(void);
 void G_BindGameVariables(void);
 void G_BindEnemVariables(void);
-void G_BindCompVariables(void);
 void G_BindWeapVariables(void);
-
-typedef enum
-{
-  CL_NONE = -1,
-  CL_VANILLA,
-  CL_BOOM,
-  CL_MBF,
-  CL_MBF21,
-  CL_ID24,
-} complevel_t;
-
-extern complevel_t force_complevel, default_complevel;
 
 // ID24 exit line specials
 extern boolean reset_inventory;
@@ -138,7 +102,6 @@ extern boolean freelook;
 extern fixed_t forwardmove[2];
 extern fixed_t default_sidemove[2];
 extern fixed_t *sidemove;
-extern const fixed_t angleturn[3];
 
 extern int  default_skill;      //jff 3/24/98 default skill
 extern boolean haswolflevels;  //jff 4/18/98 wolf levels present
@@ -153,12 +116,6 @@ extern int bodyque_capacity;
 void G_ResizeBodyQueue(int size);
 
 extern boolean secretexit;
-
-// Position of demo_p inside the recording buffer, and its restoration. Used
-// by the keyframe to rewind the demo together with the world.
-
-int G_DemoPointerOffset(void);
-void G_SetDemoPointerOffset(int offset);
 
 #endif
 

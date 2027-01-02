@@ -292,7 +292,7 @@ boolean (*P_CheckSight)(mobj_t *t1, mobj_t *t2) = P_CheckSight_MBF;
 
 void P_UpdateCheckSight(void)
 {
-  P_CheckSight = CRITICAL(checksight12) ? P_CheckSight_12 : P_CheckSight_MBF;
+    P_CheckSight = checksight12 ? P_CheckSight_12 : P_CheckSight_MBF;
 }
 
 //

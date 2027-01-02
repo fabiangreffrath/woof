@@ -22,7 +22,6 @@
 #include "doomstat.h"
 #include "doomtype.h"
 #include "i_system.h"
-#include "i_thread.h"
 #include "m_fixed.h"
 #include "r_defs.h"
 #include "tables.h"

@@ -19,6 +19,7 @@
 #include "doomstat.h"
 #include "doomtype.h"
 #include "hu_crosshair.h"
+#include "g_compatibility.h"
 #include "i_printf.h"
 #include "i_system.h"
 #include "i_video.h"
@@ -387,6 +388,8 @@ void VX_Init (void)
 {
 	int spr, frame;
 
+	M_RestoreStrictConfig();
+
 	all_voxels = Z_Malloc(num_sprites * sizeof(*all_voxels), PU_STATIC, NULL);
 
 	voxel_maxradius = Z_Calloc(num_sprites, sizeof(*voxel_maxradius),
@@ -426,6 +429,8 @@ void VX_Init (void)
 	{
 		I_Printf (VB_INFO, "done.");
 	}
+
+	G_ApplyStrictCompatibilityConfig();
 }
 
 //------------------------------------------------------------------------
@@ -494,7 +499,7 @@ void VX_UpdateBudget (void)
 {
 	vx_budget_dist = VX_MAX_DIST;
 
-	if (! STRICTMODE(voxels_rendering))
+	if (! voxels_rendering)
 		return;
 
 	int64_t cost[VX_BUDGET_BUCKETS] = {0};
@@ -747,7 +752,7 @@ boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override,
                          fixed_t gx, fixed_t gy, fixed_t gz, angle_t angle,
                          fixed_t tran_x, fixed_t tran_y)
 {
-	if (! STRICTMODE(voxels_rendering))
+	if (! voxels_rendering)
 		return false;
 
 	// does the voxel model exist?
@@ -974,7 +979,7 @@ boolean VX_ProjectVoxel (struct mobj_s *thing, int lightlevel_override,
 	vis->color = thing->bloodcolor;
 
 	// [Alaux] Lock crosshair on target
-	if (STRICTMODE(hud_crosshair_lockon) && thing == crosshair_target)
+	if (hud_crosshair_lockon && thing == crosshair_target)
 	{
 		int x = (centerxfrac + FixedMul(tx, xscale)) >> FRACBITS;
 		int y = (centeryfrac + FixedMul(viewz - gz - crosshair_target->actualheight / 2, yscale)) >> FRACBITS;
@@ -1367,8 +1372,8 @@ void VX_DrawVoxel (vissprite_t * spr)
 
 void VX_BindVoxelVariables (void)
 {
-	M_BindBool("voxels_rendering", &default_voxels_rendering, &voxels_rendering,
-               true, wad_no, "Allow voxel models");
+	M_BindBoolStrict("voxels_rendering", &default_voxels_rendering, &voxels_rendering,
+               true, wad_no, CFG_STRICT, false, "Allow voxel models");
 	BIND_BOOL(voxel_mipmapping, true,
 			  "Use voxel mipmaps (faster, slightly lower fidelity)");
 	BIND_NUM(voxel_budget_cells, 500, 100, 4000,

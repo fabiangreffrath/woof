@@ -18,11 +18,10 @@
 #include <math.h>
 #include <string.h>
 
-#include "d_main.h"
+#include "g_compatibility.h"
 #include "rb_rollback.h"
 #include "g_game.h"
 #include "i_gamepad.h"
-#include "i_timer.h"
 #include "i_video.h"
 #include "m_config.h"
 #include "r_main.h"
@@ -46,7 +45,7 @@ static int (*RoundSide)(double side);
 
 void G_UpdateSideMove(void)
 {
-    if (strictmode)
+    if (compat.strict)
     {
         RoundSide = RoundSide_Strict;
         sidemove = default_sidemove;

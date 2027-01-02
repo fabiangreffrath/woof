@@ -17,6 +17,7 @@
 
 #include <math.h>
 
+#include "doomstat.h"
 #include "dsdh_main.h"
 #include "g_game.h"
 #include "i_sound.h"

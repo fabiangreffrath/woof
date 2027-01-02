@@ -68,8 +68,6 @@ typedef struct
 
 extern GameVersions_t gameversions[];
 
-extern char *MapName(int e, int m);
-
 // Set if homebrew PWAD stuff has been added.
 extern  boolean modifiedgame;
 
@@ -283,6 +281,7 @@ extern  int totalleveltimes; // [FG] total time for all completed levels
 extern  boolean usergame;
 extern  boolean demoplayback;
 extern  boolean demorecording;
+extern  boolean netdemo;
 
 // Round angleturn in ticcmds to the nearest 256.  This is used when
 // recording Vanilla demos in netgames.
@@ -313,16 +312,6 @@ extern  int       playback_skiptics;
 #define PLAYBACK_SKIP (playback_warp >= 0 || playback_skiptics || playback_nextlevel)
 
 extern  boolean   frozen_mode;
-
-extern  boolean   strictmode;
-
-#define STRICTMODE(x) (strictmode ? 0 : (x))
-
-#define STRICTMODE_COMP(x) (strictmode ? comp[x] : default_comp[x])
-
-extern  boolean   critical;
-
-#define CRITICAL(x) (critical || strictmode ? 0 : (x))
 
 extern  gamestate_t  gamestate;
 

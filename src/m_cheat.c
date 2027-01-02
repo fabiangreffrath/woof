@@ -30,6 +30,7 @@
 #include "doomdata.h"
 #include "doomdef.h"
 #include "doomstat.h"
+#include "g_compatibility.h"
 #include "g_game.h"
 #include "g_skillinfo.h"
 #include "g_umapinfo.h"
@@ -602,13 +603,11 @@ static void cheat_behold(void)
 // 'clev' change-level cheat
 static void cheat_clev0(void)
 {
-  int epsd, map;
-  char *cur, *next;
+  char *cur = M_StringDuplicate(G_MapName(gameepisode, gamemap));
 
-  cur = M_StringDuplicate(MapName(gameepisode, gamemap));
-
-  G_GotoNextLevel(&epsd, &map);
-  next = MapName(epsd, map);
+  level_t level;
+  G_GotoNextLevel(&level);
+  const char *next = G_MapName(level.episode, level.map);
 
   if (W_CheckNumForName(next) != -1)
     displaymsg("Current: %s, Next: %s", cur, next);
@@ -643,15 +642,13 @@ static void cheat_clev(char *buf)
   entry = G_LookupMapinfo(epsd, map);
   if (!entry)
   {
-    char *next;
-
     // Chex.exe always warps to episode 1.
     if (gameversion == exe_chex)
     {
       epsd = 1;
     }
 
-    next = MapName(epsd, map);
+    const char *next = G_MapName(epsd, map);
 
     if (W_CheckNumForName(next) == -1)
     {
@@ -1326,7 +1323,7 @@ static const struct
 
 boolean M_CheatResponder(event_t *ev)
 {
-    if (strictmode && demorecording)
+    if (compat.strict && demorecording)
     {
         return false;
     }

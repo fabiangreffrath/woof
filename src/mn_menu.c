@@ -33,6 +33,8 @@
 #include "doomkeys.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
+#include "g_demo.h"
 #include "g_game.h"
 #include "g_skillinfo.h"
 #include "g_umapinfo.h"
@@ -1516,7 +1518,7 @@ boolean M_ShortcutResponder(const event_t *ev)
         // return true; // [FG] don't let toggles eat keys
     }
 
-    if (M_InputActivated(input_freelook))
+    if (M_InputActivated(input_freelook) && !compat.strict)
     {
         freelook = !freelook;
         togglemsg("Free Look %s", freelook ? "On" : "Off");
@@ -1524,7 +1526,7 @@ boolean M_ShortcutResponder(const event_t *ev)
         // return true; // [FG] don't let toggles eat keys
     }
 
-    if (M_InputActivated(input_speed_up) && !D_CheckNetConnect() && !strictmode)
+    if (M_InputActivated(input_speed_up) && !D_CheckNetConnect() && !compat.strict)
     {
         realtic_clock_rate += 10;
         realtic_clock_rate = CLAMP(realtic_clock_rate, 10, 1000);
@@ -1534,7 +1536,7 @@ boolean M_ShortcutResponder(const event_t *ev)
     }
 
     if (M_InputActivated(input_speed_down) && !D_CheckNetConnect()
-        && !strictmode)
+        && !compat.strict)
     {
         realtic_clock_rate -= 10;
         realtic_clock_rate = CLAMP(realtic_clock_rate, 10, 1000);
@@ -1544,7 +1546,7 @@ boolean M_ShortcutResponder(const event_t *ev)
     }
 
     if (M_InputActivated(input_speed_default) && !D_CheckNetConnect()
-        && !strictmode)
+        && !compat.strict)
     {
         realtic_clock_rate = 100;
         displaymsg("Game Speed: %d", realtic_clock_rate);
@@ -1722,7 +1724,7 @@ boolean M_ShortcutResponder(const event_t *ev)
             G_EnableWarp(true);
             return true;
         }
-        else if (G_GotoNextLevel(NULL, NULL))
+        else if (G_GotoNextLevel(NULL))
         {
             return true;
         }

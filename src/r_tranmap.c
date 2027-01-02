@@ -25,8 +25,8 @@
 
 #include "d_iwad.h"
 #include "doomdef.h"
-#include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
 #include "i_exit.h"
 #include "i_printf.h"
 #include "m_argv.h"
@@ -225,7 +225,7 @@ void R_InitTranMap(void)
     }
 
     // Some things look better with added luminosity :)
-    main_addimap = strictmode ? main_tranmap : GenerateTranmapData(1.0, 0.5);
+    main_addimap = compat.strict ? main_tranmap : GenerateTranmapData(1.0, 0.5);
 
     I_Printf(VB_INFO, "Playpal checksum: %s", playpal_string);
 

@@ -32,11 +32,10 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
-#include "g_game.h"
+#include "g_compatibility.h"
 #include "g_umapinfo.h"
 #include "hu_chat.h"
 #include "hu_command.h"
-#include "hu_message.h"
 #include "hu_obituary.h"
 #include "i_video.h"
 #include "info.h"
@@ -47,7 +46,6 @@
 #include "m_misc.h"
 #include "m_random.h"
 #include "m_swap.h"
-#include "mn_menu.h"
 #include "p_inter.h"
 #include "p_mobj.h"
 #include "p_user.h"
@@ -1334,7 +1332,7 @@ static void UpdateElem(sbarelem_t *elem, player_t *player)
             break;
 
         case sbe_minimap:
-            elem->enabled = (minimap && !automapactive && !strictmode);
+            elem->enabled = (minimap && !automapactive && !compat.strict);
             break;
 
         default:
@@ -2272,7 +2270,7 @@ static void DoPaletteStuff(player_t *player)
         }
     }
 
-    if (STRICTMODE(palette_changes == PAL_CHANGE_OFF))
+    if (palette_changes == PAL_CHANGE_OFF)
     {
         layer = PAL_LAYER_BASE;
     }
@@ -2290,7 +2288,7 @@ static void DoPaletteStuff(player_t *player)
             layer = (damagecount + 7) >> 3;
             layer = MIN(layer, PAL_LAYER_DAMAGE_COUNT - 1);
             // tune down a bit so the menu remains legible
-            if (menuactive || paused || STRICTMODE(palette_changes == PAL_CHANGE_REDUCED))
+            if (menuactive || paused || palette_changes == PAL_CHANGE_REDUCED)
             {
                 layer = (layer + 1) / 2;
             }
@@ -2301,7 +2299,7 @@ static void DoPaletteStuff(player_t *player)
     {
         layer = (player->bonuscount + 7) >> 3;
         layer = MIN(layer, PAL_LAYER_ITEM_COUNT - 1);
-        if (STRICTMODE(palette_changes == PAL_CHANGE_REDUCED))
+        if (palette_changes == PAL_CHANGE_REDUCED)
         {
             layer = (layer + 1) / 2;
         }
@@ -2502,7 +2500,7 @@ int ST_FullscreenStatusbar(void)
 
 void WI_UpdateWidgets(void)
 {
-    if (st_cmd_elem && STRICTMODE(hud_command_history))
+    if (st_cmd_elem && hud_command_history)
     {
         ST_UpdateWidget(st_cmd_elem, &players[displayplayer]);
         UpdateLines(st_cmd_elem);
@@ -2520,7 +2518,7 @@ void WI_DrawWidgets(void)
         DrawWidget(0, 0, NULL, NULL, false, &time);
     }
 
-    if (st_cmd_elem && STRICTMODE(hud_command_history))
+    if (st_cmd_elem && hud_command_history)
     {
         DrawWidget(st_cmd_x, st_cmd_y, NULL, NULL, false, st_cmd_elem);
     }
@@ -2558,10 +2556,11 @@ void ST_BindSTSVariables(void)
     BIND_NUM(hud_crosshair, 0, 0, HU_CROSSHAIRS - 1, "Crosshair");
     BIND_BOOL(hud_crosshair_health, false,
               "Change crosshair color based on player health");
-    BIND_NUM(hud_crosshair_target, 0, 0, 2,
+    BIND_NUM_STRICT(hud_crosshair_target, 0, 0, 2, 0,
              "Change crosshair color when locking on target (1 = Highlight; 2 "
              "= Health)");
-    BIND_BOOL(hud_crosshair_lockon, false, "Lock crosshair on target");
+    BIND_BOOL_STRICT(hud_crosshair_lockon, false, false,
+             "Lock crosshair on target");
     BIND_NUM(hud_crosshair_color, CR_GRAY, CR_BRICK, CR_NONE,
              "Default crosshair color");
     BIND_NUM(hud_crosshair_target_color, CR_YELLOW, CR_BRICK, CR_NONE,

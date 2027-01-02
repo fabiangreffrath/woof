@@ -19,6 +19,7 @@
 #include "d_think.h"
 #include "doomdef.h"
 #include "doomstat.h"
+#include "g_demo.h"
 #include "g_game.h"
 #include "i_system.h"
 #include "m_arena.h"

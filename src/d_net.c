@@ -25,6 +25,8 @@
 #include "doomdef.h"
 #include "doomstat.h"
 #include "doomtype.h"
+#include "g_compatibility.h"
+#include "g_demo.h"
 #include "g_game.h"
 #include "g_input.h"
 #include "hu_message.h"
@@ -153,6 +155,8 @@ static void LoadGameSettings(nw_gamesettings_t *settings)
     {
         G_ReadOptions(settings->options);
     }
+
+    G_UpdateCompatibility();
 
     deathmatch = settings->deathmatch;
     startepisode = settings->episode;

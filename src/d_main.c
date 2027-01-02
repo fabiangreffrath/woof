@@ -57,7 +57,9 @@
 #include "f_finale.h"
 #include "f_wipe.h"
 #include "g_compatibility.h"
+#include "g_demo.h"
 #include "g_game.h"
+#include "g_input.h"
 #include "g_skillinfo.h"
 #include "hu_crosshair.h"
 #include "g_umapinfo.h"
@@ -859,7 +861,7 @@ static boolean FileContainsMaps(const char *filename)
     {
         for (int m = 1; m < 35; ++m)
         {
-            if (CheckMapLump(MapName(1, m), filename))
+            if (CheckMapLump(G_MapName(1, m), filename))
             {
                 return true;
             }
@@ -871,7 +873,7 @@ static boolean FileContainsMaps(const char *filename)
         {
             for (int m = 1; m < 10; ++m)
             {
-                if (CheckMapLump(MapName(e, m), filename))
+                if (CheckMapLump(G_MapName(e, m), filename))
                 {
                     return true;
                 }
@@ -1501,7 +1503,7 @@ void D_SetBloodColor(void)
         return;
     }
 
-    if (STRICTMODE(colored_blood))
+    if (colored_blood)
     {
         mobjinfo[MT_HEAD].bloodcolor = 3;    // Blue
         mobjinfo[MT_BRUISER].bloodcolor = 2; // Green
@@ -2364,11 +2366,13 @@ void D_BindMiscVariables(void)
               "Screen wipe effect (0 = None; 1 = Melt; 2 = Crossfade; 3 = "
               "Fizzlefade)");
 
-    BIND_NUM(palette_changes, PAL_CHANGE_ON, PAL_CHANGE_OFF, PAL_CHANGE_REDUCED,
-             "Palette changes when taking damage or picking up items (0 = Off; "
-             "1 = On; 2 = Reduced)");
+    BIND_NUM_STRICT(palette_changes,
+        PAL_CHANGE_ON, PAL_CHANGE_OFF, PAL_CHANGE_REDUCED,
+        PAL_CHANGE_ON,
+         "Palette changes when taking damage or picking up items (0 = Off; "
+         "1 = On; 2 = Reduced)");
     BIND_NUM(organize_savefiles, -1, -1, 1, "Organize save files");
-    BIND_BOOL(colored_blood, false, "Allow colored blood");
+    BIND_BOOL_STRICT(colored_blood, false, false, "Allow colored blood");
 }
 
 //----------------------------------------------------------------------------

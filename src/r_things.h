@@ -21,7 +21,6 @@
 #define __R_THINGS__
 
 #include "doomtype.h"
-#include "i_thread.h"
 #include "m_fixed.h"
 #include "p_mobj.h"
 #include "r_defs.h"

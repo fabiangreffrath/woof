@@ -20,7 +20,6 @@
 #ifndef __R_PLANE__
 #define __R_PLANE__
 
-#include "i_thread.h"
 #include "m_fixed.h"
 #include "r_defs.h"
 #include "tables.h"
